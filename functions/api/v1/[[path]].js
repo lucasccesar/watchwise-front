@@ -31,7 +31,16 @@ export async function onRequest({ request, env }) {
 
   try {
     const upstreamRequest = new Request(targetUrl, request);
-    const upstreamResponse = await fetch(upstreamRequest, { cache: 'no-store' });
+    const logout = request.method === 'POST' && requestUrl.pathname === '/api/v1/auth/logout';
+    const upstreamResponse = await fetch(upstreamRequest, {
+      cache: 'no-store',
+      ...(logout ? { redirect: 'manual' } : {}),
+    });
+    if (logout && upstreamResponse.status >= 300 && upstreamResponse.status < 400
+        && (upstreamResponse.status !== 307
+          || upstreamResponse.headers.get('Location') !== '/api/v1/auth/refresh/logout')) {
+      return errorResponse(502, 'A API retornou um destino inválido para o encerramento da sessão.');
+    }
     const responseHeaders = new Headers(upstreamResponse.headers);
     const setCookies = upstreamResponse.headers.getSetCookie?.() ?? [];
 
