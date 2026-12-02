@@ -1,8 +1,8 @@
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, take } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
 import { ContentImageAction, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
@@ -14,6 +14,8 @@ import { ListProgressData, ListSeriesProgress, ListsApiService } from '../../dat
 
 type ProgressSort = 'watched' | 'remaining' | 'title';
 type ListProgressItem = ListProgressData['items'][number];
+type SyncState = 'current' | 'updating' | 'confirmed-read-failed' | 'uncertain-read-failed' | 'unconfirmed' | 'checked';
+type PendingMark = { seasonNumber: number; episodeNumber: number; uncertain: boolean };
 
 @Component({
   selector: 'app-list-progress',
@@ -23,10 +25,10 @@ type ListProgressItem = ListProgressData['items'][number];
   templateUrl: './list-progress.component.html',
   styleUrl: './list-progress.component.css',
 })
-export class ListProgressComponent {
+export class ListProgressComponent implements OnDestroy {
   protected readonly copy = messageCatalog['pt-BR'].listProgressPage;
   protected readonly homeCopy = messageCatalog['pt-BR'].home;
-  protected readonly listId = inject(ActivatedRoute).snapshot.paramMap.get('listId') ?? '';
+  protected readonly listId = signal('');
   protected readonly data = signal<ListProgressData | null>(null);
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly errorMessage = signal('');
@@ -34,6 +36,23 @@ export class ListProgressComponent {
   protected readonly descending = signal(true);
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly savingSeriesId = signal<string | null>(null);
+  protected readonly syncState = signal<SyncState>('current');
+  protected readonly syncCanRetry = computed(() => {
+    const state = this.syncState();
+    return state === 'confirmed-read-failed' || state === 'uncertain-read-failed' || state === 'unconfirmed';
+  });
+  protected readonly syncMessage = computed(() => {
+    switch (this.syncState()) {
+      case 'updating': return this.copy.syncUpdating;
+      case 'confirmed-read-failed': return this.copy.syncConfirmedReadFailed;
+      case 'uncertain-read-failed': return this.copy.syncUncertainReadFailed;
+      case 'unconfirmed': return this.copy.syncUnconfirmed;
+      case 'checked': return this.copy.syncChecked;
+      case 'current': return '';
+    }
+  });
+  protected readonly hierarchyItems = computed(() => (this.data()?.items ?? [])
+    .filter(({ content }) => content.type === 'SEASON' || content.type === 'EPISODE'));
   protected readonly seriesItems = computed(() => {
     const items = (this.data()?.items ?? []).filter((item) => item.content.type === 'SERIES' && item.seriesProgress);
     const ordered = [...items];
@@ -57,43 +76,112 @@ export class ListProgressComponent {
   private readonly session = inject(AuthSessionService);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastNotificationsService);
-  private request?: Subscription;
+  private readonly route = inject(ActivatedRoute);
+  private readonly pendingMarks = signal<ReadonlyMap<string, PendingMark>>(new Map());
+  private readonly routeRequest: Subscription;
+  private readRequest?: Subscription;
+  private writeRequest?: Subscription;
 
   constructor() {
-    if (!this.listId || !this.session.user()) {
+    this.routeRequest = this.route.paramMap.subscribe(params => this.openList(params.get('listId') ?? ''));
+  }
+
+  ngOnDestroy(): void {
+    this.routeRequest.unsubscribe();
+    this.cancelRequests();
+  }
+
+  private cancelRequests(): void {
+    this.writeRequest?.unsubscribe();
+    this.readRequest?.unsubscribe();
+  }
+
+  private openList(id: string): void {
+    if (!id || !this.session.user()) {
+      this.cancelRequests();
+      this.data.set(null);
       void this.router.navigateByUrl('/login');
       return;
     }
+    if (id === this.listId()) return;
+    this.cancelRequests();
+    this.listId.set(id);
+    this.data.set(null);
+    this.sort.set('watched');
+    this.descending.set(true);
+    this.expanded.set(new Set());
+    this.savingSeriesId.set(null);
+    this.pendingMarks.set(new Map());
+    this.syncState.set('current');
     this.load();
   }
 
-  protected load(preserveExisting = false): void {
-    this.request?.unsubscribe();
-    const keepCurrentView = preserveExisting && this.status() === 'ready' && this.data() !== null;
-    const expandedItems = this.expanded();
-    if (!keepCurrentView) {
+  protected load(): void {
+    this.readProgress(false);
+  }
+
+  protected refreshProgress(): void {
+    if (this.syncCanRetry() && this.savingSeriesId() === null) {
+      this.readProgress(true);
+    }
+  }
+
+  private readProgress(keepCurrentView: boolean): void {
+    this.readRequest?.unsubscribe();
+    if (keepCurrentView) {
+      this.syncState.set('updating');
+    } else {
       this.status.set('loading');
       this.errorMessage.set('');
     }
-    this.request = this.api.getProgress(this.listId).subscribe({
+    this.readRequest = this.api.getProgress(this.listId()).pipe(take(1)).subscribe({
       next: (data) => {
         this.data.set(data);
-        const validIds = new Set(this.seriesItems().map((item) => item.id));
-        const retained = keepCurrentView ? [...expandedItems].filter((id) => validIds.has(id)) : [];
-        this.expanded.set(new Set(retained.length ? retained : this.seriesItems()[0]?.id ? [this.seriesItems()[0].id] : []));
+        const series = this.seriesItems();
+        if (keepCurrentView) {
+          const validIds = new Set(series.map(item => item.id));
+          this.expanded.update(expanded => new Set([...expanded].filter(id => validIds.has(id))));
+        } else {
+          this.expanded.set(new Set(series[0] ? [series[0].id] : []));
+        }
+        this.resolvePendingMarks(series);
         this.status.set('ready');
       },
       error: (error: unknown) => {
-        if (keepCurrentView) {
-          this.toasts.error(this.copy.actionError);
+        const unavailable = error instanceof HttpErrorResponse && [401, 403, 404].includes(error.status);
+        if (keepCurrentView && !unavailable) {
+          const uncertain = [...this.pendingMarks().values()].some(mark => mark.uncertain);
+          this.syncState.set(uncertain ? 'uncertain-read-failed' : 'confirmed-read-failed');
           return;
         }
+        this.data.set(null);
         this.status.set('error');
         this.errorMessage.set(error instanceof HttpErrorResponse && error.status === 0
           ? this.homeCopy.actionConnectionError
           : this.homeCopy.genericError);
       },
     });
+  }
+
+  private resolvePendingMarks(series: ListProgressItem[]): void {
+    const pending = this.pendingMarks();
+    const hadUncertain = [...pending.values()].some(mark => mark.uncertain);
+    if (!hadUncertain) {
+      if (pending.size) this.pendingMarks.set(new Map());
+      this.syncState.set('current');
+      return;
+    }
+
+    const unresolved = new Map<string, PendingMark>();
+    for (const item of series) {
+      const mark = pending.get(item.id);
+      const next = item.seriesProgress?.nextEpisode;
+      if (mark?.uncertain && next?.seasonNumber === mark.seasonNumber && next.episodeNumber === mark.episodeNumber) {
+        unresolved.set(item.id, mark);
+      }
+    }
+    this.pendingMarks.set(unresolved);
+    this.syncState.set(unresolved.size ? 'unconfirmed' : 'checked');
   }
 
   protected chooseSort(sort: ProgressSort): void { this.sort.set(sort); }
@@ -159,12 +247,22 @@ export class ListProgressComponent {
     const path = item.seriesProgress?.nextEpisode?.stillPath;
     return tmdbImageUrl(path, 'w500');
   }
+  protected markDisabled(item: ListProgressItem): boolean {
+    const state = this.syncState();
+    return this.status() !== 'ready' || this.savingSeriesId() !== null || this.pendingMarks().has(item.id)
+      || state === 'confirmed-read-failed' || state === 'uncertain-read-failed'
+      || item.seriesProgress?.nextEpisode?.availableToWatch === false;
+  }
+
   protected markWatched(item: ListProgressItem): void {
-    const progress = item.seriesProgress;
+    // Route changes and refreshes can replace the item while an interaction is queued.
+    const current = this.data()?.items.find(candidate => candidate.id === item.id);
+    const progress = current?.seriesProgress;
     const episode = progress?.nextEpisode;
-    if (!progress || !episode || episode.availableToWatch === false || this.savingSeriesId()) return;
-    this.savingSeriesId.set(item.id);
-    this.contentApi.createSeriesDiaryEntry({
+    if (!current || !progress || !episode || this.markDisabled(current)) return;
+
+    this.savingSeriesId.set(current.id);
+    this.writeRequest = this.contentApi.createSeriesDiaryEntry({
       content: {
         type: 'EPISODE',
         seriesTmdbId: progress.seriesTmdbId,
@@ -172,12 +270,48 @@ export class ListProgressComponent {
         episodeNumber: episode.episodeNumber,
       },
       watchedDate: new Date().toISOString().slice(0, 10),
-    }).subscribe({
-      next: () => { this.savingSeriesId.set(null); this.load(true); },
-      error: () => { this.savingSeriesId.set(null); this.toasts.error(this.copy.actionError); },
+    }).pipe(take(1)).subscribe({
+      next: () => this.refreshAfterMark(current.id, episode.seasonNumber, episode.episodeNumber, false),
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && [400, 401, 403, 404, 422, 429].includes(error.status)) {
+          this.savingSeriesId.set(null);
+          this.toasts.error(this.copy.actionError);
+          return;
+        }
+        this.refreshAfterMark(current.id, episode.seasonNumber, episode.episodeNumber, true);
+      },
     });
   }
-  protected progressHasRows(): boolean { return this.seriesItems().length > 0 || (this.data()?.movieProgress.totalItems ?? 0) > 0; }
+
+  private refreshAfterMark(itemId: string, seasonNumber: number, episodeNumber: number, uncertain: boolean): void {
+    this.pendingMarks.update(pending => new Map(pending).set(itemId, { seasonNumber, episodeNumber, uncertain }));
+    this.savingSeriesId.set(null);
+    this.readProgress(true);
+  }
+
+  protected seasonsForSeries(progress: ListSeriesProgress) {
+    return [...progress.seasonProgress, ...(progress.completedSeasonProgress ?? [])]
+      .sort((a, b) => a.seasonNumber - b.seasonNumber);
+  }
+
+  protected hierarchyItemRoute(item: ListProgressItem): (string | number)[] | null {
+    const { type, seriesTmdbId, seasonNumber, episodeNumber } = item.content;
+    if (!seriesTmdbId || seasonNumber === null) return null;
+    const route = ['/content/series', seriesTmdbId, 'season', seasonNumber];
+    if (type === 'SEASON') return route;
+    return episodeNumber === null ? null : [...route, 'episode', episodeNumber];
+  }
+
+  protected hierarchyItemTitle(item: ListProgressItem): string {
+    const { type, seasonNumber, episodeNumber } = item.content;
+    const season = seasonNumber === 0 ? this.copy.specials : `${this.copy.season} ${seasonNumber ?? '—'}`;
+    return type === 'SEASON' ? season : `${season} · ${this.copy.episode} ${episodeNumber ?? '—'}`;
+  }
+
+  protected progressHasRows(): boolean {
+    return this.seriesItems().length > 0 || this.hierarchyItems().length > 0
+      || (this.data()?.movieProgress.totalItems ?? 0) > 0;
+  }
   protected movieProgressPercent(): number {
     const movies = this.data()?.movieProgress;
     if (!movies?.totalItems) return 0;

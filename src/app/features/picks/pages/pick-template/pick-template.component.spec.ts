@@ -169,3 +169,38 @@ describe('PickTemplateComponent option loading', () => {
     work.destroy();
   });
 });
+
+describe('PickTemplateComponent community sorting', () => {
+  it.each(['response', 'error'])('ignores a superseded community %s', outcome => {
+    const work = open();
+    work.resolve(routeFor(), detail([]));
+    finishIndependent(work);
+    work.component['refreshCommunity']('POPULAR');
+    const old = work.calls.at(-1)!;
+    work.component['refreshCommunity']('RECENT');
+    work.resolve(routeFor() + '/picks/view', page('current'));
+
+    if (outcome === 'error') old.response.error(denied());
+    else old.response.next(page('obsolete'));
+
+    expect(work.component['communitySort']()).toBe('RECENT');
+    expect(work.component['communityPicks']()).toEqual(page('current').content);
+    expect(work.component['error']()).toBe('');
+    work.destroy();
+  });
+
+  it.each(['retry', 'different template', 'destroy'])('cancels a pending community sort on %s', action => {
+    const work = open();
+    work.resolve(routeFor(), detail([]));
+    finishIndependent(work);
+    work.component['refreshCommunity']('POPULAR');
+    const pending = work.calls.at(-1)!;
+
+    if (action === 'retry') work.component['load']();
+    else if (action === 'different template') work.paramMap.next(convertToParamMap({ templateId: 'b' }));
+    else work.destroy();
+
+    expect(pending.response.observed).toBe(false);
+    if (action !== 'destroy') work.destroy();
+  });
+});

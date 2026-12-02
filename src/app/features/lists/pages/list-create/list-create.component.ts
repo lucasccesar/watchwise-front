@@ -7,9 +7,11 @@ import { SearchApiService, SearchContentView } from '../../../search-content/dat
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { PublicationAttempt } from '../../../../core/publication/publication-attempt';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 
 type ListCreateKind = 'MOVIES_AND_SERIES' | 'SEASONS' | 'EPISODES';
+type ListPublication = { name: string; description?: string; visibility: ListVisibility; items: ListContentReference[] };
 type ListComposerItem = {
   key: string;
   reference?: ListContentReference;
@@ -106,11 +108,14 @@ export class ListCreateComponent implements OnDestroy {
   private readonly contentApi = inject(ContentApiService);
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
+  protected readonly publication = new PublicationAttempt<ListPublication>('list', () => this.session.user()?.id);
+  protected readonly publicationCopy = messageCatalog['pt-BR'].publication;
   private searchTimer?: ReturnType<typeof setTimeout>;
   private searchRequest?: Subscription;
   private selectionRequest?: Subscription;
   private listRequest?: Subscription;
   private nextItemKey = 0;
+  private importVersion = 0;
 
   constructor() {
     const listId = this.route.pathFromRoot.map((route) => route.snapshot.paramMap.get('listId')).find((value) => value !== null) ?? null;
@@ -301,15 +306,26 @@ export class ListCreateComponent implements OnDestroy {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    const version = ++this.importVersion;
     this.formError.set('');
     void file.text().then((text) => {
+      if (version !== this.importVersion) return;
       const parsed: unknown = JSON.parse(text);
       const rawItems = Array.isArray(parsed) ? parsed : (parsed as { items?: unknown } | null)?.items;
       if (!Array.isArray(rawItems)) throw new Error('Missing items');
-      const imported = rawItems.map((item) => this.parseImportedItem(item));
-      if (!imported.length || imported.some((item) => item === null)) throw new Error('Invalid items');
-      const merged = [...this.selectedItems()];
-      for (const item of imported as Array<NonNullable<(typeof imported)[number]>>) {
+      const parsedItems = rawItems.map((item) => this.parseImportedItem(item));
+      const imported = parsedItems.filter(item => item !== null);
+      if (!imported.length || imported.length !== parsedItems.length) throw new Error('Invalid items');
+      const family = (item: Omit<ListComposerItem, 'key'>): ListCreateKind =>
+        item.reference?.type === 'SEASON' ? 'SEASONS' : item.reference?.type === 'EPISODE' ? 'EPISODES' : 'MOVIES_AND_SERIES';
+      const kind = family(imported[0]);
+      if (imported.some(item => family(item) !== kind)
+        || (kind !== this.kind() && (this.isEditing() || this.selectedItems().length))) {
+        this.formError.set(this.publicationCopy.incompatibleListItems);
+        return;
+      }
+      const merged = [...(kind === this.kind() ? this.selectedItems() : this.itemDraftsByKind().get(kind) ?? [])];
+      for (const item of imported) {
         if (!merged.some((existing) => existing.reference && this.referenceKey(existing.reference) === this.referenceKey(item.reference!))) {
           merged.push({ ...item, key: `item-${++this.nextItemKey}` });
         }
@@ -318,8 +334,11 @@ export class ListCreateComponent implements OnDestroy {
         this.formError.set(this.copy.itemLimit);
         return;
       }
+      this.setKind(kind);
       this.selectedItems.set(merged);
-    }).catch(() => this.formError.set(this.copy.invalidImport));
+    }).catch(() => {
+      if (version === this.importVersion) this.formError.set(this.copy.invalidImport);
+    });
   }
 
   protected submit(event: Event): void {
@@ -329,31 +348,28 @@ export class ListCreateComponent implements OnDestroy {
       this.formError.set(this.copy.nameRequired);
       return;
     }
-    if (name.length > 100 || this.creating()) return;
+    if (name.length > 100 || this.creating() || this.publication.busy()) return;
     const request = {
       name,
       description: this.description().trim(),
       visibility: this.visibility(),
     };
-    this.creating.set(true);
     this.formError.set('');
     if (this.isEditing()) {
+      this.creating.set(true);
       this.saveExistingList(this.editListId()!, request);
       return;
     }
-    const createRequest = this.selectedItems().length
-      ? this.listsApi.createListWithItems({ ...request, description: request.description || undefined, items: this.selectedItems().map((item) => item.reference!) })
-      : this.listsApi.createList({ ...request, description: request.description || undefined });
-    createRequest.subscribe({
-      next: (list) => {
-        this.creating.set(false);
-        void this.router.navigate(['/lists', list.id]);
-      },
-      error: () => {
-        this.creating.set(false);
-        this.toasts.error(this.copy.createError);
-      },
-    });
+    this.publish({ ...request, description: request.description || undefined,
+      items: this.selectedItems().map((item) => item.reference!) });
+  }
+
+  protected publish(body?: ListPublication): void {
+    this.publication.publish(body, ({ items, ...request }, key) => items.length
+      ? this.listsApi.createListWithItems({ ...request, items }, key)
+      : this.listsApi.createList(request, key),
+    id => { void this.router.navigate(['/lists', id]); },
+    () => this.toasts.error(this.copy.createError));
   }
 
   protected retryLoadList(): void {
@@ -365,6 +381,8 @@ export class ListCreateComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.importVersion++;
+    this.publication.destroy();
     if (this.searchTimer) clearTimeout(this.searchTimer);
     this.searchRequest?.unsubscribe();
     this.selectionRequest?.unsubscribe();

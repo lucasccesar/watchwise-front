@@ -6,10 +6,13 @@ import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ContentApiService, ContentEpisodeSelection, ContentSeasonSelection } from '../../../content/data-access/content-api.service';
 import { SearchApiService, SearchContentView, SearchPersonView, SearchView } from '../../../search-content/data-access/search-api.service';
-import { PicksApiService, PickCreationSelection, PicksTemplateCategoryInput } from '../../data-access/picks-api.service';
+import { PicksApiService, PickCreationSelection, PicksTemplateCategoryInput, PicksTemplateCreation } from '../../data-access/picks-api.service';
+import { AuthSessionService } from '../../../../core/session/session.service';
+import { PublicationAttempt } from '../../../../core/publication/publication-attempt';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
+import { hasValidPickDateRange, isPickCoverUrl, pickTemplateLimits } from './pick-template-limits';
 
 type PickType = 'MOVIE' | 'SERIES' | 'EPISODE' | 'PERSON';
 type CategoryGroup = 'PRIMARY' | 'SECONDARY';
@@ -39,7 +42,6 @@ export class PickCreateComponent implements OnDestroy {
   protected readonly eligibilityEndDate = signal('');
   protected readonly categories = signal<DraftCategory[]>([]);
   protected readonly formError = signal('');
-  protected readonly creating = signal(false);
   protected readonly activeCategoryKey = signal<string | null>(null);
   protected readonly optionQuery = signal('');
   protected readonly optionSearchBusy = signal(false);
@@ -61,6 +63,11 @@ export class PickCreateComponent implements OnDestroy {
   private readonly searchApi = inject(SearchApiService);
   private readonly contentApi = inject(ContentApiService);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly session = inject(AuthSessionService);
+  protected readonly publication = new PublicationAttempt<PicksTemplateCreation>('picks-template', () => this.session.user()?.id);
+  protected readonly creating = this.publication.busy;
+  protected readonly publicationCopy = messageCatalog['pt-BR'].publication;
+  protected readonly limits = pickTemplateLimits;
   private nextCategoryId = 0;
   private nextOptionId = 0;
 
@@ -75,7 +82,7 @@ export class PickCreateComponent implements OnDestroy {
   }
   protected nextStep(): void {
     this.formError.set('');
-    if (this.step() === 1 && !this.name().trim()) { this.formError.set(this.copy.nameRequired); return; }
+    if (this.step() === 1 && !this.validateGeneralFields()) return;
     if (this.step() === 2) {
       if (!this.categories().length || this.categories().some((item) => !item.name.trim())) { this.formError.set(this.copy.categoryNameRequired); return; }
     }
@@ -95,6 +102,7 @@ export class PickCreateComponent implements OnDestroy {
   protected setEligibilityEnd(event: Event): void { this.eligibilityEndDate.set((event.target as HTMLInputElement).value); }
   protected addCategory(): void {
     const items = this.categories();
+    if (items.length >= this.limits.categories) return;
     this.categories.set([...items, { key: `draft-${++this.nextCategoryId}`, name: '', description: '', group: items.length < 3 ? 'PRIMARY' : 'SECONDARY', allowedType: 'MOVIE', optionMode: 'OPEN', options: [], pendingNames: [] }]);
   }
   protected removeCategory(key: string): void { this.categories.update((items) => items.filter((item) => item.key !== key)); }
@@ -141,20 +149,53 @@ export class PickCreateComponent implements OnDestroy {
   protected optionNames(category: DraftCategory): string { return category.options.map((option) => option.label).join(' · '); }
   protected hasFixedCategories(): boolean { return this.categories().some((category) => category.optionMode === 'FIXED'); }
   protected submit(): void {
-    if (this.creating()) return;
+    if (this.creating() || this.publication.pending()) return;
     const name = this.name().trim(); const categories = this.categories();
-    if (!name) { this.step.set(1); this.formError.set(this.copy.nameRequired); return; }
-    if (!categories.length || categories.some((item) => !item.name.trim())) { this.step.set(2); this.formError.set(this.copy.categoryNameRequired); return; }
+    if (!this.validateGeneralFields()) { this.step.set(1); return; }
+    if (!categories.length || categories.length > this.limits.categories || categories.some((item) =>
+      !item.name.trim() || item.name.trim().length > this.limits.name || item.description.trim().length > this.limits.description)) {
+      this.step.set(2); this.formError.set(this.copy.categoryNameRequired); return;
+    }
     if (categories.some((item) => item.optionMode === 'FIXED' && (!item.options.length || item.pendingNames.length))) { this.step.set(3); this.formError.set(this.copy.optionsRequired); return; }
     const requestCategories: PicksTemplateCategoryInput[] = categories.map((item, index) => ({
       name: item.name.trim(), description: item.description.trim() || null, group: item.group, displayOrder: index + 1, allowedType: item.allowedType, optionMode: item.optionMode,
       ...(item.optionMode === 'FIXED' ? { options: item.options.map((option) => ({ target: option.target })) } : {}),
     }));
-    this.creating.set(true); this.formError.set('');
-    this.api.createTemplate({ name, description: this.description().trim() || null, coverImage: this.coverImage().trim() || null, eligibilityStartDate: this.limitByDate() ? this.eligibilityStartDate() || null : null, eligibilityEndDate: this.limitByDate() ? this.eligibilityEndDate() || null : null, categories: requestCategories }).subscribe({
-      next: (template) => { this.creating.set(false); void this.router.navigate(['/picks/templates', template.id]); },
-      error: (error: unknown) => { this.creating.set(false); this.toasts.error(error instanceof HttpErrorResponse && error.status === 0 ? this.picksCopy.connectionError : this.copy.createError); },
-    });
+    const fixedOptions = requestCategories.flatMap(category => (category.options ?? [])
+      .map(option => JSON.stringify([category.allowedType, option.target])));
+    if (fixedOptions.length > this.limits.totalOptions || new Set(fixedOptions).size > this.limits.distinctTargets
+      || requestCategories.some(category => (category.options?.length ?? 0) > this.limits.optionsPerCategory)) {
+      this.step.set(3);
+      this.formError.set(this.publicationCopy.tooManyOptions);
+      return;
+    }
+    this.formError.set('');
+    this.publish({ name, description: this.description().trim() || null, coverImage: this.coverImage().trim() || null,
+      eligibilityStartDate: this.limitByDate() ? this.eligibilityStartDate() || null : null,
+      eligibilityEndDate: this.limitByDate() ? this.eligibilityEndDate() || null : null, categories: requestCategories });
+  }
+
+  protected publish(body?: PicksTemplateCreation): void {
+    this.publication.publish(body, (request, key) => this.api.createTemplate(request, key),
+      id => { void this.router.navigate(['/picks/templates', id]); },
+      error => this.toasts.error(error instanceof HttpErrorResponse && error.status === 0 ? this.picksCopy.connectionError : this.copy.createError));
+  }
+
+  private validateGeneralFields(): boolean {
+    const name = this.name().trim();
+    const cover = this.coverImage().trim();
+    if (!name || name.length > this.limits.name) {
+      this.formError.set(this.importCopy.invalidTitle);
+    } else if (this.description().trim().length > this.limits.description) {
+      this.formError.set(this.importCopy.invalidField.replace('{path}', 'description'));
+    } else if (cover && !isPickCoverUrl(cover)) {
+      this.formError.set(this.importCopy.invalidCover);
+    } else if (this.limitByDate() && !hasValidPickDateRange(this.eligibilityStartDate(), this.eligibilityEndDate())) {
+      this.formError.set(this.importCopy.invalidEligibility);
+    } else {
+      return true;
+    }
+    return false;
   }
 
   private patchCategory(key: string, patch: Partial<DraftCategory>): void { this.categories.update((items) => items.map((item) => item.key === key ? { ...item, ...patch } : item)); }
@@ -170,15 +211,24 @@ export class PickCreateComponent implements OnDestroy {
     const category = this.activeCategory(); const query = this.optionQuery().trim(); if (!category || !query || this.optionSearchBusy()) return;
     const scope = category.allowedType === 'PERSON' ? 'PERSON' : category.allowedType === 'MOVIE' ? 'MOVIE' : 'SERIES';
     this.optionSearchBusy.set(true); this.optionSearchError.set('');
-    this.searchApi.search(query, scope).subscribe({ next: (result) => { this.optionSearchBusy.set(false); this.setResults(result); }, error: () => { this.optionSearchBusy.set(false); this.optionSearchError.set(this.copy.createError); } });
+    this.optionRequest = this.searchApi.search(query, scope).subscribe({
+      next: result => { this.optionSearchBusy.set(false); this.setResults(result); },
+      error: () => { this.optionSearchBusy.set(false); this.optionSearchError.set(this.copy.createError); },
+    });
   }
   private setResults(result: SearchView): void { this.optionResults.set({ contents: result.contents ?? [], people: result.people ?? [] }); }
   private seriesRequest?: Subscription;
   private episodeRequest?: Subscription;
+  private optionRequest?: Subscription;
 
-  ngOnDestroy(): void { this.clearEpisodeRequests(); }
+  ngOnDestroy(): void {
+    this.publication.destroy();
+    this.clearEpisodeRequests();
+  }
 
   private clearEpisodeRequests(): void {
+    this.optionRequest?.unsubscribe();
+    this.optionSearchBusy.set(false);
     this.seriesRequest?.unsubscribe(); this.episodeRequest?.unsubscribe();
     this.seasonEpisodes.set([]); this.optionSearchBusy.set(false);
   }

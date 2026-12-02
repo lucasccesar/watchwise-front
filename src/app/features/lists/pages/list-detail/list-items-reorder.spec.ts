@@ -230,3 +230,21 @@ describe('ListDetailComponent continuous item reordering', () => {
     expect(api.reorderListItems.mock.calls[1][1].moves.length).toBeLessThanOrEqual(100);
   });
 });
+
+describe('ListDetailComponent progress action', () => {
+  it.each(['MOVIE_OR_SERIES', 'SEASON', 'EPISODE', 'MIXED', null])('offers progress for content scope %s', (itemScope) => {
+    const component = createComponent({
+      getDetail: vi.fn().mockReturnValue(of({ ...detail, itemScope })),
+      getComments: vi.fn().mockReturnValue(of({ content: [], hasNext: false })),
+    });
+    expect(component['canOpenProgress']()).toBe(true);
+  });
+
+  it('does not offer progress for nested scope even when no child was visible in the page', () => {
+    const component = createComponent({
+      getDetail: vi.fn().mockReturnValue(of({ ...detail, itemScope: 'LIST' })),
+      getComments: vi.fn().mockReturnValue(of({ content: [], hasNext: false })),
+    });
+    expect(component['canOpenProgress']()).toBe(false);
+  });
+});

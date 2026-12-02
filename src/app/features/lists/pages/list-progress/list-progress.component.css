@@ -24,6 +24,12 @@
 .list-progress-movie-main p { grid-column: 1 / -1; margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .list-progress-movie-main strong { color: var(--color-text); }
 .list-progress-movie-time { margin: 10px 0 0; color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.list-progress-hierarchy { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
+.list-progress-hierarchy-item { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.list-progress-hierarchy-item > a { color: var(--color-primary); }
+.list-progress-hierarchy-item > p { margin: var(--space-1) 0; overflow-wrap: anywhere; }
+.list-progress-hierarchy-summary, .list-progress-hierarchy-state { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.list-progress-hierarchy-state { display: block; margin-top: var(--space-1); }
 .list-progress-controls { display: flex; min-height: 50px; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; color: var(--color-text-tertiary); font-size: var(--font-size-sm); }
 .list-progress-controls > button { min-height: 34px; padding: 0 11px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; }
 .list-progress-controls > button:hover, .list-progress-controls > button.active { border-color: var(--color-border); background: var(--color-surface-secondary); color: var(--color-text); }
@@ -98,3 +104,13 @@
   .list-progress-controls .list-progress-direction { width: 31px; }
 }
 @media (prefers-reduced-motion: reduce) { .list-progress-spinner { animation: none; } }
+
+.list-progress-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.list-progress-sync p { margin: 0; }

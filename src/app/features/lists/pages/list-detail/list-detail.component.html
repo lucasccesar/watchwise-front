@@ -92,7 +92,9 @@
             <button #listMenuButton class="list-detail-more" type="button" [attr.aria-label]="copy.actions" [attr.aria-expanded]="listMenuOpen()" (click)="toggleListMenu()" data-ww-ellipsis-trigger><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
             @if (listMenuOpen()) {
               <div class="list-detail-menu" role="menu" data-ww-menu [attr.aria-label]="copy.actions">
-                <button type="button" role="menuitem" data-ww-menu-item (click)="openProgress()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7" /></svg>{{ copy.progress }}</button>
+                @if (canOpenProgress()) {
+                  <button type="button" role="menuitem" data-ww-menu-item (click)="openProgress()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7" /></svg>{{ copy.progress }}</button>
+                }
                 <button type="button" role="menuitem" data-ww-menu-item (click)="copyLink()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7m2.7 6.4a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7" /></svg>{{ copy.copyLink }}</button>
                 <button type="button" role="menuitem" data-ww-menu-item (click)="openSharePreview()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4" /></svg>{{ copy.sharePreview }}</button>
                 @if (canManage()) {

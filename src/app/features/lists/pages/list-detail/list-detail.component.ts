@@ -292,7 +292,16 @@ export class ListDetailComponent implements OnDestroy {
     });
   }
   protected toggleListMenu(): void { this.listMenuOpen.update((value) => !value); }
-  protected openProgress(): void { void this.router.navigate(['/lists', this.listId(), 'progress']); this.listMenuOpen.set(false); }
+  protected readonly canOpenProgress = computed(() => {
+    const list = this.detail();
+    return list !== null && list.itemScope !== 'LIST';
+  });
+
+  protected openProgress(): void {
+    if (!this.canOpenProgress()) return;
+    void this.router.navigate(['/lists', this.listId(), 'progress']);
+    this.listMenuOpen.set(false);
+  }
 
   protected typeLabel(): string {
     const labels: Record<Exclude<ListContentType, null>, string> = {

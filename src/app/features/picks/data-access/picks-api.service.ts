@@ -339,8 +339,9 @@ export class PicksApiService {
     return this.http.post<PicksCommentPreview>(`/api/v1/picks/${encodeURIComponent(pickId)}/comments`, request);
   }
 
-  createTemplate(request: PicksTemplateCreation): Observable<PicksTemplateDetail> {
-    return this.http.post<PicksTemplateDetail>('/api/v1/picks-templates', request);
+  createTemplate(request: PicksTemplateCreation, key?: string): Observable<PicksTemplateDetail> {
+    return this.http.post<PicksTemplateDetail>('/api/v1/picks-templates', request,
+      key ? { headers: { 'Idempotency-Key': key } } : {});
   }
 
   likeTemplate(templateId: string): Observable<void> {

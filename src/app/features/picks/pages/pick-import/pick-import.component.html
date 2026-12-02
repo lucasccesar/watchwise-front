@@ -10,7 +10,7 @@
       <textarea id="pick-import-json-text" spellcheck="false" [value]="jsonText()" (input)="updateJson($event)" [attr.aria-label]="copy.jsonLabel"></textarea>
       @if (fileError()) { <p class="pick-import-error" role="alert">{{ fileError() }}</p> }
       @if (validation().errors.length) { <ul class="pick-import-errors">@for (error of validation().errors; track error) { <li>{{ error }}</li> }</ul> }
-      <div class="pick-import-tools"><button type="button" (click)="resetExample()">{{ copy.resetExample }}</button><button type="button" (click)="downloadExample()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 18v2h14v-2" /></svg>{{ copy.downloadExample }}</button></div>
+      <div class="pick-import-tools"><button type="button" (click)="clearFile()">{{ copy.clearInput }}</button><button type="button" (click)="resetExample()">{{ copy.resetExample }}</button><button type="button" (click)="downloadExample()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 18v2h14v-2" /></svg>{{ copy.downloadExample }}</button></div>
     </section>
 
     <aside class="pick-import-reference">

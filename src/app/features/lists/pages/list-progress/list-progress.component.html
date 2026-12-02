@@ -1,7 +1,7 @@
 <main class="list-progress-page" aria-labelledby="list-progress-title">
   @if (data(); as list) {
     <header class="list-progress-heading">
-      <nav class="list-progress-breadcrumb" aria-label="Navegação estrutural"><a routerLink="/lists">{{ list.name }}</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg><a [routerLink]="['/lists', listId]">{{ copy.breadcrumb }}</a></nav>
+      <nav class="list-progress-breadcrumb" aria-label="Navegação estrutural"><a routerLink="/lists">{{ list.name }}</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg><a [routerLink]="['/lists', listId()]">{{ copy.breadcrumb }}</a></nav>
       <h1 id="list-progress-title">{{ list.name }}</h1>
       @if (list.description) { <p>{{ list.description }}</p> }
     </header>
@@ -21,6 +21,14 @@
   } @else if (status() === 'error') {
     <section class="list-progress-state" role="alert"><h2>{{ copy.errorTitle }}</h2><p>{{ errorMessage() }}</p><button type="button" (click)="load()">{{ copy.retry }}</button></section>
   } @else if (data(); as list) {
+    @if (syncState() !== 'current') {
+      <section class="list-progress-sync" [attr.role]="syncCanRetry() ? 'alert' : 'status'">
+        <p>{{ syncMessage() }}</p>
+        @if (syncCanRetry()) {
+          <button type="button" [disabled]="savingSeriesId() !== null" (click)="refreshProgress()">{{ copy.syncRetry }}</button>
+        }
+      </section>
+    }
     @if (list.movieProgress.totalItems > 0) {
       <section class="list-progress-movies" aria-labelledby="list-progress-movies-title">
         <header><h2 id="list-progress-movies-title">{{ copy.movies }}</h2><span>{{ list.movieProgress.totalItems }}</span></header>
@@ -58,9 +66,9 @@
                 <button class="list-progress-expand" type="button" [attr.aria-expanded]="seasonsExpanded(item.id)" (click)="toggleSeasons(item.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="seasonsExpanded(item.id) ? 'm6 14 6-6 6 6' : 'm6 10 6 6 6-6'" /></svg>{{ seasonsExpanded(item.id) ? copy.hideSeasons : copy.viewSeasons }}</button>
                 @if (seasonsExpanded(item.id)) {
                   <div class="list-progress-season-list" [attr.aria-label]="copy.seasons">
-                    @for (season of progress.seasonProgress; track season.seasonNumber) {
+                    @for (season of seasonsForSeries(progress); track season.seasonNumber) {
                       <div class="list-progress-season"><span>{{ copy.season }} {{ season.seasonNumber }}</span><span>{{ season.watchedEpisodeCount | number }}/{{ season.totalEpisodeCount | number }} {{ copy.episodes }}</span><div class="list-progress-season-track" role="progressbar" [attr.aria-valuenow]="season.watchedPercentage" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="season.watchedPercentage"></span></div><strong>{{ season.watchedPercentage | number:'1.0-0' }}%</strong></div>
-                    } @empty { <p>{{ copy.seasons }} indisponíveis.</p> }
+                    } @empty { <p>{{ copy.noSeasonProgress }}</p> }
                   </div>
                 }
                 @if (next) {
@@ -69,7 +77,7 @@
                       <span class="list-progress-next-image">@if (episodeImage(item)) { <img [src]="episodeImage(item)" alt="" loading="lazy" /> } @else { <span>{{ seriesTitle(item) }}</span> }</span>
                       <span class="list-progress-next-copy"><strong>{{ next.title || copy.episodeUnavailable }}</strong><small>T{{ next.seasonNumber }} · E{{ next.episodeNumber }}</small><small>{{ episodeDate(next.releaseDate) }} · {{ duration(next.runtimeMinutes) }}</small></span>
                     </a>
-                    <button class="list-progress-mark" type="button" [disabled]="savingSeriesId() === item.id || next.availableToWatch === false" (click)="markWatched(item)">{{ savingSeriesId() === item.id ? copy.saving : copy.markWatched }}</button>
+                    <button class="list-progress-mark" type="button" [disabled]="markDisabled(item)" (click)="markWatched(item)">{{ savingSeriesId() === item.id ? copy.saving : copy.markWatched }}</button>
                   </div>
                 } @else if (progress.watchedPercentage === 100) {
                   <p class="list-progress-caught-up">{{ copy.allCaughtUp }} · {{ copy.finished.replace('{date}', progress.lastWatchedDate ? date(progress.lastWatchedDate) : copy.releaseUnknown) }}</p>
@@ -78,6 +86,37 @@
             </article>
           }
         }
+      </section>
+    }
+    @if (hierarchyItems().length) {
+      <section class="list-progress-series" aria-labelledby="list-progress-hierarchy-title">
+        <header class="list-progress-section-heading">
+          <h2 id="list-progress-hierarchy-title">{{ copy.hierarchy }}</h2>
+        </header>
+        <p class="list-progress-hierarchy-summary">
+          {{ list.watchedItems | number }}/{{ list.totalItems | number }} {{ copy.itemsWatched }}
+          · {{ list.watchedPercentage | number:'1.0-0' }}%
+        </p>
+        <ul class="list-progress-hierarchy">
+          @for (item of hierarchyItems(); track item.id) {
+            <li class="list-progress-hierarchy-item">
+              @if (hierarchyItemRoute(item); as route) {
+                <a [routerLink]="route">{{ hierarchyItemTitle(item) }}</a>
+              } @else {
+                <span>{{ hierarchyItemTitle(item) }}</span>
+              }
+              @if (item.description) { <p>{{ item.description }}</p> }
+              @if (item.seasonProgress; as season) {
+                <span class="list-progress-hierarchy-state">
+                  {{ season.watchedEpisodeCount | number }}/{{ season.totalEpisodeCount ?? '—' }} {{ copy.episodes }}
+                  · {{ season.watchedPercentage === null ? '—' : (season.watchedPercentage | number:'1.0-0') + '%' }}
+                </span>
+              } @else if (item.content.type === 'SEASON') {
+                <span class="list-progress-hierarchy-state">{{ copy.noSeasonProgress }}</span>
+              }
+            </li>
+          }
+        </ul>
       </section>
     }
     @if (!progressHasRows()) { <section class="list-progress-state list-progress-empty ww-empty-panel ww-empty-panel--page"><h2>{{ copy.emptyTitle }}</h2><p>{{ copy.emptyDescription }}</p></section> }

@@ -172,11 +172,12 @@
         }
       </section>
 
+      @if (!isEditing() && publication.pending() && !publication.busy()) { <p role="status">{{ publicationCopy.pending }}</p><button type="button" (click)="publish()">{{ publicationCopy.recover }}</button> }
       @if (formError()) { <p class="list-create-error" role="alert">{{ formError() }}</p> }
 
       <footer class="list-create-actions">
         <a [routerLink]="cancelRoute()">{{ copy.cancel }}</a>
-        <button type="submit" [disabled]="!name().trim() || creating()">{{ creating() ? (isEditing() ? copy.savingChanges : copy.creating) : (isEditing() ? copy.saveChanges : copy.createList) }}</button>
+        <button type="submit" [disabled]="!name().trim() || creating() || (!isEditing() && publication.pending())">{{ (creating() || publication.busy()) ? (isEditing() ? copy.savingChanges : copy.creating) : (isEditing() ? copy.saveChanges : copy.createList) }}</button>
       </footer>
     </form>
     }

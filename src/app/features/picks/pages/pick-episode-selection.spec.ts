@@ -3,6 +3,7 @@ import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthSessionService } from '../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../content/data-access/content-api.service';
 import { SearchApiService } from '../../search-content/data-access/search-api.service';
@@ -21,6 +22,7 @@ describe('Picks episode selection', () => {
       getSeriesSeasons: vi.fn().mockReturnValue(of(seasons)), getSeasonEpisodes: vi.fn().mockReturnValue(of([episode])),
     };
     const injector = Injector.create({ providers: [
+      { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer-fixture' }) } },
       { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'template' } } } },
       { provide: Router, useValue: {} }, { provide: ContentApiService, useValue: api },

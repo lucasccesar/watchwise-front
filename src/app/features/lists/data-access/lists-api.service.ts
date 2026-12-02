@@ -282,55 +282,39 @@ export interface ListProgressEpisode {
   availableToWatch: boolean | null;
 }
 
+export interface ListSeasonProgress {
+  seasonNumber: number;
+  watchedEpisodeCount: number;
+  totalEpisodeCount: number | null;
+  watchedPercentage: number | null;
+}
+
 export interface ListSeriesProgress {
   seriesTmdbId: string;
-  maxSeasonNumber: number;
-  maxEpisodeNumber: number;
   lastWatchedDate: string | null;
   watchedEpisodeCount: number;
   totalEpisodeCount: number | null;
   watchedPercentage: number | null;
   lastWatchedSeasonNumber: number | null;
   lastWatchedEpisodeNumber: number | null;
-  watchedRuntimeMinutes: number | null;
-  totalReleasedEpisodeCount: number | null;
-  totalKnownRuntime: number | null;
-  lastReleasedEpisodeDate: string | null;
   remainingEpisodeCount: number | null;
   remainingRuntimeMinutes: number | null;
   customPosterUrl: string | null;
-  title: string | null;
-  releaseYear: number | null;
-  posterPath: string | null;
+  title?: string | null;
+  releaseYear?: number | null;
+  posterPath?: string | null;
   seriesTitle: string | null;
   seriesPosterPath: string | null;
   lastWatchedEpisodeTitle: string | null;
   nextEpisode: ListProgressEpisode | null;
-  seasonProgress: Array<{
-    seasonNumber: number;
-    watchedEpisodeCount: number;
-    totalEpisodeCount: number;
-    watchedPercentage: number;
-    watchedRuntimeMinutes: number | null;
-    remainingEpisodeCount: number | null;
-    remainingRuntimeMinutes: number | null;
-  }>;
+  seasonProgress: ListSeasonProgress[];
+  completedSeasonProgress?: ListSeasonProgress[];
 }
 
 export interface ListProgressData {
   id: string;
   name: string;
   description: string | null;
-  visibility: ListVisibility;
-  createdAt: string;
-  updatedAt: string;
-  likesCount: number;
-  likedByMe: boolean;
-  itemsCount: number;
-  commentsCount: number;
-  totalRuntimeMinutes: number;
-  rank: number | null;
-  itemScope: string | null;
   totalItems: number;
   watchedItems: number;
   watchedPercentage: number;
@@ -351,22 +335,12 @@ export interface ListProgressData {
   };
   items: Array<{
     id: string;
-    content: { type: 'MOVIE' | 'SERIES' | 'SEASON' | 'EPISODE'; tmdbId: string | null; seriesTmdbId: string | null; seasonNumber: number | null; episodeNumber: number | null };
+    content: { id: string; type: 'MOVIE' | 'SERIES' | 'SEASON' | 'EPISODE'; tmdbId: string | null; seriesTmdbId: string | null; seasonNumber: number | null; episodeNumber: number | null };
     position: number;
     description: string | null;
-    createdAt: string;
-    updatedAt: string;
     customPosterUrl: string | null;
     seriesProgress: ListSeriesProgress | null;
-    seasonProgress: {
-      seasonNumber: number;
-      watchedEpisodeCount: number;
-      totalEpisodeCount: number | null;
-      watchedPercentage: number | null;
-      watchedRuntimeMinutes: number | null;
-      remainingEpisodeCount: number | null;
-      remainingRuntimeMinutes: number | null;
-    } | null;
+    seasonProgress: ListSeasonProgress | null;
   }>;
 }
 
@@ -422,12 +396,14 @@ export class ListsApiService {
     );
   }
 
-  createList(request: { name: string; description?: string; visibility: ListVisibility }): Observable<{ id: string; name: string; visibility: ListVisibility }> {
-    return this.http.post<{ id: string; name: string; visibility: ListVisibility }>('/api/v1/users/me/lists', request);
+  createList(request: { name: string; description?: string; visibility: ListVisibility }, key?: string): Observable<{ id: string; name: string; visibility: ListVisibility }> {
+    return this.http.post<{ id: string; name: string; visibility: ListVisibility }>('/api/v1/users/me/lists', request,
+      key ? { headers: { 'Idempotency-Key': key } } : {});
   }
 
-  createListWithItems(request: { name: string; description?: string; visibility: ListVisibility; items: ListContentReference[] }): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>('/api/v1/users/me/lists/bulk', request);
+  createListWithItems(request: { name: string; description?: string; visibility: ListVisibility; items: ListContentReference[] }, key?: string): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>('/api/v1/users/me/lists/bulk', request,
+      key ? { headers: { 'Idempotency-Key': key } } : {});
   }
 
   addItem(listId: string, content: ListContentReference, position: number | null = null): Observable<unknown> {
@@ -461,7 +437,9 @@ export class ListsApiService {
   }
 
   getProgress(listId: string): Observable<ListProgressData> {
-    return this.http.get<ListProgressData>(`/api/v1/lists/${encodeURIComponent(listId)}/progress`);
+    return this.http.get<ListProgressData>(`/api/v1/lists/${encodeURIComponent(listId)}/progress`, {
+      params: { view: 'screen' },
+    });
   }
 
   createComment(listId: string, request: { text: string; parentCommentId?: string | null; containsSpoiler?: boolean }): Observable<ListComment> {

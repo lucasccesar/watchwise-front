@@ -1,8 +1,9 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { of, Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
 import { SearchApiService } from '../../../search-content/data-access/search-api.service';
@@ -28,16 +29,20 @@ class DraftEditor extends PickCreateComponent {
   submitDraft(): void {
     this.submit();
   }
+
+  recover(): void { this.publish(); }
+  hasPending(): boolean { return this.publication.pending(); }
 }
 
-function setup() {
-  const createTemplate = vi.fn().mockReturnValue(of({ id: 'template-id' }));
+function setup(response = of({ id: 'template-id' })) {
+  const createTemplate = vi.fn().mockReturnValue(response);
   const navigate = vi.fn();
   const injector = Injector.create({ providers: [
     { provide: Router, useValue: { navigate } },
     { provide: PicksApiService, useValue: { createTemplate } },
     { provide: SearchApiService, useValue: {} },
     { provide: ContentApiService, useValue: {} },
+    { provide: AuthSessionService, useValue: { user: () => ({ id: 'actor-fixture' }) } },
     { provide: ToastNotificationsService, useValue: {} },
   ] });
   const editor = runInInjectionContext(injector, () => new DraftEditor());
@@ -45,6 +50,14 @@ function setup() {
 }
 
 describe('Pick template creation category order', () => {
+  beforeEach(() => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('sends the first order as one and keeps the template creation payload', () => {
@@ -61,8 +74,29 @@ describe('Pick template creation category order', () => {
         name: 'Melhor filme', description: null, group: 'PRIMARY', displayOrder: 1,
         allowedType: 'MOVIE', optionMode: 'OPEN',
       }],
-    });
+    }, expect.any(String));
     expect(navigate).toHaveBeenCalledExactlyOnceWith(['/picks/templates', 'template-id']);
+  });
+
+  it('keeps the original body and key after exit and ignores the old response', () => {
+    vi.stubGlobal('history', { state: {} });
+    const response = new Subject<{ id: string }>();
+    const original = setup(response);
+    original.editor.setTitle('Original');
+    original.editor.append('Categoria');
+    original.editor.submitDraft();
+    const originalCall = original.createTemplate.mock.calls[0];
+    original.editor.ngOnDestroy();
+    response.next({ id: 'old-response' });
+    expect(original.navigate).not.toHaveBeenCalled();
+
+    const revisited = setup();
+    expect(revisited.editor.hasPending()).toBe(true);
+    expect(revisited.createTemplate).not.toHaveBeenCalled();
+    revisited.editor.recover();
+    expect(revisited.createTemplate).toHaveBeenCalledExactlyOnceWith(...originalCall);
+    expect(revisited.editor.hasPending()).toBe(false);
+    expect(revisited.navigate).toHaveBeenCalledWith(['/picks/templates', 'template-id']);
   });
 
   it('uses the final draft order after removing and appending a category again', () => {

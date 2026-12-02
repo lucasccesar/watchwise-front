@@ -56,6 +56,7 @@ export class PickTemplateComponent {
   private readonly toasts = inject(ToastNotificationsService);
   private readonly destroyRef = inject(DestroyRef);
   private loading?: Subscription;
+  private communityRefresh?: Subscription;
 
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(
@@ -74,6 +75,7 @@ export class PickTemplateComponent {
       if (templateId) this.load();
       else {
         this.loading?.unsubscribe();
+        this.communityRefresh?.unsubscribe();
         void this.router.navigateByUrl('/picks');
       }
     });
@@ -81,6 +83,7 @@ export class PickTemplateComponent {
 
   protected load(): void {
     this.loading?.unsubscribe();
+    this.communityRefresh?.unsubscribe();
     this.status.set('loading'); this.error.set('');
     this.detail.set(null);
     this.optionViews.set(new Map());
@@ -110,7 +113,16 @@ export class PickTemplateComponent {
     });
   }
 
-  protected refreshCommunity(sort: CommunitySort): void { this.communitySort.set(sort); this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort }).subscribe({ next: (page) => this.communityPicks.set(page.content), error: () => this.error.set(this.copy.communityLoadError) }); }
+  protected refreshCommunity(sort: CommunitySort): void {
+    this.communityRefresh?.unsubscribe();
+    this.communitySort.set(sort);
+    this.communityRefresh = this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => this.communityPicks.set(page.content),
+        error: () => this.error.set(this.copy.communityLoadError),
+      });
+  }
   protected template(): PicksTemplateDetail | null { return this.detail(); }
   protected creatorName(template: PicksTemplateDetail): string { return template.creator?.name || template.creator?.username || this.picksCopy.unknownCreator; }
   protected authorRoute(template: PicksTemplateDetail): string[] { return ['/users', template.creator?.username ?? '']; }

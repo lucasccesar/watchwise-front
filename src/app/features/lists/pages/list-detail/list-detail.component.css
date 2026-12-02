@@ -353,8 +353,8 @@ a.list-detail-item-title:hover { text-decoration: underline; }
   .list-detail-stats svg { width: 14px; height: 14px; }
   .list-detail-direction { width: 36px; min-height: 36px; }
   .list-detail-more { width: 36px; height: 36px; }
-  .list-detail-page-bar { width: calc(100% - 32px); min-height: 62px; grid-template-columns: 1fr; gap: 4px; margin-bottom: 16px; }
-  .list-detail-page-bar .list-detail-pagination { grid-column: 1; }
+  .list-detail-page-bar { width: calc(100% - 32px); min-height: 62px; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 16px; }
+  .list-detail-page-bar .list-detail-pagination { grid-column: 1; flex-wrap: wrap; }
   .list-detail-page-label { grid-column: 1; justify-self: center; text-align: center; }
   .list-detail-reorder-banner { width: calc(100% - 32px); align-items: flex-start; flex-wrap: wrap; padding: 12px; }
   .list-detail-reorder-banner > div:nth-child(2) { flex: 1 1 calc(100% - 38px); }
