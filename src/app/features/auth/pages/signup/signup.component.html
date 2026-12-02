@@ -5,6 +5,7 @@
   </div>
 
   <div class="signup-card">
+    @if (!registrationEmail()) {
     <form
       [formGroup]="form"
       (ngSubmit)="submit()"
@@ -175,16 +176,6 @@
       @if (serverError(); as error) {
         <p class="auth-form-message auth-form-message--error" role="alert">{{ error }}</p>
       }
-      @if (registrationEmail(); as email) {
-        <p class="auth-form-message auth-form-message--success" role="status">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <path d="m8 12 2.5 2.5L16 9" />
-          </svg>
-          {{ copy.registrationAccepted }} <strong>{{ email }}</strong>.
-        </p>
-      }
-
       <button
         class="auth-submit-button"
         type="submit"
@@ -213,6 +204,26 @@
       </button>
       <p class="google-unavailable">{{ copy.googleUnavailable }}</p>
     </form>
+    } @else {
+      <form (submit)="$event.preventDefault(); confirmRegistration()" novalidate>
+        <p class="auth-form-message auth-form-message--success" role="status">
+          {{ copy.registrationAccepted }} <strong>{{ registrationEmail() }}</strong>.
+        </p>
+        <label for="signup-confirmation-code">Código de confirmação</label>
+        <input id="signup-confirmation-code" class="auth-input" autocomplete="one-time-code" maxlength="128"
+          [formControl]="registrationCode" [readOnly]="isSubmitting()" />
+        @if (verificationError(); as message) {
+          <p class="auth-form-message auth-form-message--error" role="alert">{{ message }}</p>
+        }
+        @if (verificationStatus(); as message) {
+          <p class="auth-form-message" role="status">{{ message }}</p>
+        }
+        <button type="submit" class="auth-submit-button" [disabled]="isSubmitting()">Confirmar cadastro</button>
+        <button type="button" class="auth-link" (click)="resendRegistration()" [disabled]="isSubmitting()">Reenviar código</button>
+        <button type="button" class="auth-link" (click)="restartRegistration()" [disabled]="isSubmitting()">Iniciar novo cadastro</button>
+      </form>
+    }
+
   </div>
 
   <p class="auth-switch-prompt">

@@ -37,6 +37,22 @@ export class AuthApiService {
     return this.http.post<void>('/api/v1/auth/register', account);
   }
 
+  requestPasswordReset(email: string): Observable<void> {
+    return this.http.post<void>('/api/v1/auth/password-reset/request', { email });
+  }
+
+  confirmPasswordReset(token: string, password: string): Observable<void> {
+    return this.http.post<void>('/api/v1/auth/password-reset/confirm', { token, password });
+  }
+
+  confirmRegistration(token: string): Observable<void> {
+    return this.http.post<void>('/api/v1/auth/confirm-email', { token });
+  }
+
+  resendRegistration(email: string): Observable<void> {
+    return this.http.post<void>('/api/v1/auth/confirm-email/resend', { email });
+  }
+
   logout(): Observable<void> {
     return this.http.post<void>('/api/v1/auth/logout', null);
   }

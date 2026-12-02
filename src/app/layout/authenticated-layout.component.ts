@@ -90,12 +90,17 @@ export class AuthenticatedLayoutComponent {
     }
 
     this.isSigningOut.set(true);
+    this.session.beginSignOut();
     this.authApi
       .logout()
-      .pipe(finalize(() => this.isSigningOut.set(false)))
+      .pipe(finalize(() => {
+        this.session.endSignOut();
+        this.isSigningOut.set(false);
+      }))
       .subscribe({
         next: () => {
           this.session.clear();
+          this.shellState.clearHomeState();
           this.closeAccountMenu();
           void this.router.navigateByUrl('/login', { replaceUrl: true });
         },

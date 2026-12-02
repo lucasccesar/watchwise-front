@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, OnDestroy, signal } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -10,7 +10,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Observable, Subject, finalize, takeUntil } from 'rxjs';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { AuthApiService } from '../../data-access/auth-api.service';
 
@@ -33,13 +33,17 @@ function maxUtf8Bytes(maxBytes: number): ValidatorFn {
   styleUrl: './signup.component.css',
   templateUrl: './signup.component.html',
 })
-export class SignupComponent {
+export class SignupComponent implements OnDestroy {
+  private readonly destroyed = new Subject<void>();
   protected readonly copy = messageCatalog['pt-BR'].auth.signup;
   protected readonly showPassword = signal(false);
   protected readonly hasSubmitted = signal(false);
   protected readonly isSubmitting = signal(false);
   protected readonly serverError = signal<string | null>(null);
   protected readonly registrationEmail = signal<string | null>(null);
+  protected readonly registrationCode = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(128)] });
+  protected readonly verificationError = signal<string | null>(null);
+  protected readonly verificationStatus = signal<string | null>(null);
 
   protected readonly form = new FormGroup({
     name: new FormControl('', {
@@ -159,11 +163,10 @@ export class SignupComponent {
 
   protected clearStatus(): void {
     this.serverError.set(null);
-    this.registrationEmail.set(null);
   }
 
   protected submit(): void {
-    if (this.isSubmitting()) return;
+    if (this.isSubmitting() || this.registrationEmail()) return;
 
     this.hasSubmitted.set(true);
     this.clearStatus();
@@ -184,7 +187,7 @@ export class SignupComponent {
     this.isSubmitting.set(true);
     this.authApi
       .register(account)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .pipe(takeUntil(this.destroyed), finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => this.registrationEmail.set(account.email),
         error: (error: unknown) => {
@@ -195,6 +198,55 @@ export class SignupComponent {
           this.serverError.set(this.messageFor(error));
         },
       });
+  }
+
+  protected confirmRegistration(): void {
+    const code = this.registrationCode.value.trim();
+    if (!this.registrationEmail() || this.isSubmitting()) return;
+    if (!code || this.registrationCode.invalid) {
+      this.verificationError.set('Informe o código de confirmação.');
+      return;
+    }
+    this.verifyRegistration(this.authApi.confirmRegistration(code), () => {
+      this.registrationCode.reset();
+      void this.router.navigateByUrl('/home');
+    });
+  }
+
+  protected resendRegistration(): void {
+    const email = this.registrationEmail();
+    if (!email || this.isSubmitting()) return;
+    this.verifyRegistration(this.authApi.resendRegistration(email), () => {
+      this.verificationStatus.set('Se a solicitação ainda estiver válida, você receberá um novo código.');
+    });
+  }
+
+  protected restartRegistration(): void {
+    if (this.isSubmitting()) return;
+    this.registrationEmail.set(null);
+    this.registrationCode.reset();
+    this.verificationError.set(null);
+    this.verificationStatus.set(null);
+  }
+
+  private verifyRegistration(operation: Observable<void>, success: () => void): void {
+    this.isSubmitting.set(true);
+    this.verificationError.set(null);
+    this.verificationStatus.set(null);
+    operation.pipe(takeUntil(this.destroyed), finalize(() => this.isSubmitting.set(false))).subscribe({
+      next: success,
+      error: (error: unknown) => {
+        const status = error instanceof HttpErrorResponse ? error.status : 0;
+        if (status === 400) this.verificationError.set('Código inválido ou expirado. Você pode solicitar outro.');
+        else if (status === 429) this.verificationError.set('Muitas tentativas. Aguarde antes de tentar novamente.');
+        else this.verificationError.set('Não foi possível confirmar o resultado. Confira seu e-mail antes de tentar novamente.');
+      },
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed.next();
+    this.destroyed.complete();
   }
 
   private isAlreadyAuthenticated(error: unknown): boolean {

@@ -23,3 +23,18 @@ describe('AuthApiService registration', () => {
     expect(http.post).toHaveBeenCalledWith('/api/v1/auth/register', payload);
   });
 });
+
+describe('Password recovery contract', () => {
+  it('uses the two public endpoints without storing the code in a URL', () => {
+    const http = { post: vi.fn().mockReturnValue(of(undefined)) };
+    const service = new AuthApiService(http as unknown as HttpClient);
+
+    service.requestPasswordReset('user@example.invalid').subscribe();
+    service.confirmPasswordReset('synthetic-code', 'SyntheticPass1').subscribe();
+
+    expect(http.post.mock.calls).toEqual([
+      ['/api/v1/auth/password-reset/request', { email: 'user@example.invalid' }],
+      ['/api/v1/auth/password-reset/confirm', { token: 'synthetic-code', password: 'SyntheticPass1' }],
+    ]);
+  });
+});

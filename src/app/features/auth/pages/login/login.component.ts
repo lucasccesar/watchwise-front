@@ -3,6 +3,7 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  OnDestroy,
   ViewChild,
   signal,
 } from '@angular/core';
@@ -13,7 +14,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { ReplaySubject, finalize, takeUntil } from 'rxjs';
 import { AuthApiService } from '../../data-access/auth-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { GoogleIdentityService } from '../../data-access/google-identity.service';
@@ -27,7 +28,8 @@ import { messageCatalog } from '../../../../shared/i18n/messages';
   styleUrl: './login.component.css',
   templateUrl: './login.component.html',
 })
-export class LoginComponent implements AfterViewInit {
+export class LoginComponent implements AfterViewInit, OnDestroy {
+  private readonly destroyed = new ReplaySubject<void>(1);
   protected readonly copy = messageCatalog['pt-BR'].auth.login;
   protected readonly googleClientId = GOOGLE_OAUTH_CLIENT_ID;
   protected readonly showPassword = signal(false);
@@ -115,7 +117,7 @@ export class LoginComponent implements AfterViewInit {
 
     this.authApi
       .login({ identifier: identifier.trim(), password, rememberMe })
-      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .pipe(takeUntil(this.destroyed), finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: (user) => {
           this.session.setUser(user);
@@ -140,7 +142,7 @@ export class LoginComponent implements AfterViewInit {
     this.isSubmitting.set(true);
     this.authApi
       .loginWithGoogle(idToken)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .pipe(takeUntil(this.destroyed), finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: (user) => {
           this.session.setUser(user);
@@ -154,6 +156,11 @@ export class LoginComponent implements AfterViewInit {
           this.serverError.set(this.messageFor(error, 'google'));
         },
       });
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed.next();
+    this.destroyed.complete();
   }
 
   private isAlreadyAuthenticated(error: unknown): boolean {

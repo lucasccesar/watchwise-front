@@ -60,6 +60,57 @@ describe('AuthSessionService restoration', () => {
     expect(service.user()).toBeNull();
   });
 
+  it('clearing discards an in-flight identity before it can restore the session', () => {
+    const { http, service } = setup();
+    const response = new Subject<typeof user>();
+    http.get.mockReturnValue(response);
+    const served = vi.fn();
+    service.ensureUser().subscribe(served);
+    service.clear();
+
+    response.next(user);
+    response.complete();
+
+    expect(served).toHaveBeenCalledWith(null);
+    expect(service.user()).toBeNull();
+  });
+
+  it('stops refresh-driven restoration throughout sign-out and can retry after uncertainty', () => {
+    const { http, service } = setup();
+    const refresh = new Subject<void>();
+    http.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })))
+      .mockReturnValueOnce(of(user));
+    http.post.mockReturnValue(refresh);
+    const served = vi.fn();
+    service.ensureUser().subscribe(served);
+
+    service.beginSignOut();
+    service.ensureUser().subscribe(value => expect(value).toBeNull());
+    refresh.next();
+    refresh.complete();
+    expect(served).toHaveBeenCalledWith(null);
+    expect(http.get).toHaveBeenCalledTimes(1);
+    expect(service.user()).toBeNull();
+
+    service.endSignOut();
+    service.ensureUser().subscribe(value => expect(value).toEqual(user));
+  });
+
+  it('ignores a late profile response after a confirmed logout', () => {
+    const { http, service } = setup();
+    service.setUser(user);
+    service.beginSignOut();
+    service.clear();
+    service.endSignOut();
+    service.updateUser({ ...user, name: 'Late response' });
+
+    service.ensureUser().subscribe(value => expect(value).toBeNull());
+    expect(http.get).not.toHaveBeenCalled();
+    expect(service.user()).toBeNull();
+    service.setUser(user);
+    expect(service.user()).toEqual(user);
+  });
+
   it('reads a different identity after clearing and preserves updates in memory', () => {
     const { http, service } = setup();
     const next = { ...user, id: 'other', username: 'other' };

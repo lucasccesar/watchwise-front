@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { SignupComponent } from './signup.component';
 
@@ -52,6 +52,39 @@ describe('SignupComponent', () => {
       submit(): void;
     };
   }
+
+  it('serializes reenvio and ignores a late confirmation after leaving the page', () => {
+    const resend = new Subject<void>();
+    const confirmation = new Subject<void>();
+    const api = {
+      register: vi.fn(() => of(undefined)),
+      resendRegistration: vi.fn(() => resend),
+      confirmRegistration: vi.fn(() => confirmation),
+    };
+    const router = { navigateByUrl: vi.fn() };
+    const component = new SignupComponent(api as never, router as never);
+    const state = component as unknown as {
+      registrationEmail: { set(value: string): void };
+      registrationCode: { setValue(value: string): void };
+      resendRegistration(): void;
+      confirmRegistration(): void;
+    };
+    state.registrationEmail.set('synthetic@example.invalid');
+    state.registrationCode.setValue('synthetic-code');
+    state.resendRegistration();
+    state.resendRegistration();
+    state.confirmRegistration();
+    expect(api.resendRegistration).toHaveBeenCalledTimes(1);
+    expect(api.confirmRegistration).not.toHaveBeenCalled();
+
+    resend.next();
+    resend.complete();
+    state.confirmRegistration();
+    expect(api.confirmRegistration).toHaveBeenCalledWith('synthetic-code');
+    component.ngOnDestroy();
+    confirmation.next();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
 
   it('requires all profile fields, a valid password and terms acceptance', () => {
     const signup = createSignup();

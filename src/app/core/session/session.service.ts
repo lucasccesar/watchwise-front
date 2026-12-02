@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
-import { Observable, catchError, finalize, of, shareReplay, switchMap, tap } from 'rxjs';
+import { Observable, Subject, catchError, defaultIfEmpty, finalize, of, shareReplay, switchMap, takeUntil, tap } from 'rxjs';
 import type { AuthenticatedUser } from '../../features/auth/data-access/auth-api.service';
 
 export interface SessionUser {
@@ -22,24 +22,44 @@ const SESSION_IDENTITY_URL = '/api/v1/users/me/session';
 export class AuthSessionService {
   private readonly userState = signal<SessionUser | null>(null);
   private restoreRequest: Observable<SessionUser | null> | null = null;
+  private readonly discardRestore = new Subject<void>();
+  private signingOut = false;
+  private signedOut = false;
 
   readonly user = this.userState.asReadonly();
 
   constructor(private readonly http: HttpClient) {}
 
   setUser(user: AuthenticatedUser): void {
+    this.signedOut = false;
     this.userState.set(user);
   }
 
   updateUser(user: SessionUser): void {
-    this.userState.set(user);
+    if (!this.signingOut && !this.signedOut) {
+      this.userState.set(user);
+    }
+  }
+
+  beginSignOut(): void {
+    this.signingOut = true;
+    this.discardRestore.next();
+  }
+
+  endSignOut(): void {
+    this.signingOut = false;
   }
 
   clear(): void {
+    this.signedOut ||= this.signingOut;
+    this.discardRestore.next();
     this.userState.set(null);
   }
 
   ensureUser(): Observable<SessionUser | null> {
+    if (this.signingOut || this.signedOut) {
+      return of(null);
+    }
     const currentUser = this.userState();
     if (currentUser) {
       return of(currentUser);
@@ -49,6 +69,8 @@ export class AuthSessionService {
     }
 
     const request = this.fetchCurrentUser().pipe(
+      takeUntil(this.discardRestore),
+      defaultIfEmpty(null),
       finalize(() => {
         if (this.restoreRequest === request) {
           this.restoreRequest = null;
