@@ -155,10 +155,10 @@ export class DiaryComponent implements OnDestroy {
     theaterOnly: this.theaterOnly(), sort: this.sortOrder(),
   }));
   protected readonly entries = computed<DiaryTimelineEntry[]>(() => this.isReviewsPage
-    ? filterDiaryEntries(this.diaryEntries(), this.activeDiaryFilters())
+    ? this.diaryEntries()
     : this.filteredTimelineEntries());
   protected readonly visibleEntries = computed(() => this.entries());
-  protected readonly visibleReviewEntries = computed(() => filterDiaryEntries(this.diaryEntries(), this.activeDiaryFilters()));
+  protected readonly visibleReviewEntries = this.diaryEntries.asReadonly();
   protected readonly groups = computed(() => this.groupByDay(this.visibleEntries()));
   protected readonly displayGroups = computed<DiaryDayGroup[]>(() => this.grouped() ? this.groups() : [
     { key: 'flat', date: new Date(0), entries: this.visibleEntries() },
@@ -312,6 +312,7 @@ export class DiaryComponent implements OnDestroy {
       page: this.readServerPage(user.id, requestedPage),
     }).subscribe({
       next: ({ summary, page }) => {
+        if (this.session.user()?.id !== user.id) return;
         this.summary.set(summary);
         const backdropPath = summary.latestWatchedBackdropPath;
         this.heroBackdropPath.set(backdropPath);
@@ -325,6 +326,7 @@ export class DiaryComponent implements OnDestroy {
         this.status.set('ready');
       },
       error: (error: unknown) => {
+        if (this.session.user()?.id !== user.id) return;
         if (keepCurrentView) {
           this.toasts.error(this.homeCopy.genericError);
           return;
@@ -1432,29 +1434,32 @@ export class DiaryComponent implements OnDestroy {
   }
 
   private readServerPage(userId: string, pageNumber: number): Observable<DiaryTimelinePage> {
-    const readPage = (page: number): Observable<DiaryTimelinePage> => {
-      if (this.isReviewsPage) {
-        return this.diaryApi.getReviewsPage(userId, page, this.reviewsPageSize).pipe(map((response) => ({
-          ...response,
-          content: response.content.map((entry) => ({ kind: 'PERSISTED_ENTRY' as const, entry })),
-        })));
-      }
-      const typeFilter = this.typeFilter();
-      const type = typeFilter === 'all' ? undefined : ({
+    const typeFilter = this.typeFilter();
+    const filters = {
+      type: typeFilter === 'all' ? undefined : ({
         movies: 'MOVIE',
         series: 'SERIES',
         seasons: 'SEASON',
         episodes: 'EPISODE',
-      } as const)[typeFilter];
+      } as const)[typeFilter],
+      dateFrom: this.dateFrom() || undefined,
+      dateTo: this.dateTo() || undefined,
+      scoreFrom: this.ratingApplied() ? this.ratingMin() : undefined,
+      scoreTo: this.ratingApplied() ? this.ratingMax() : undefined,
+      sortBy: ({ newest: 'NEWEST', oldest: 'OLDEST', highest: 'RATING_DESC', lowest: 'RATING_ASC' } as const)[this.sortOrder()],
+    };
+    const reviewFilters = { ...filters, theaterOnly: this.theaterOnly() };
+    const readPage = (page: number): Observable<DiaryTimelinePage> => {
+      if (this.isReviewsPage) {
+        return this.diaryApi.getReviewsPage(userId, page, this.reviewsPageSize, reviewFilters).pipe(map((response) => ({
+          ...response,
+          content: response.content.map((entry) => ({ kind: 'PERSISTED_ENTRY' as const, entry })),
+        })));
+      }
       return this.diaryApi.getDiaryTimelinePage(userId, {
         page,
         size: this.pageSize,
-        type,
-        dateFrom: this.dateFrom() || undefined,
-        dateTo: this.dateTo() || undefined,
-        scoreFrom: this.ratingApplied() ? this.ratingMin() : undefined,
-        scoreTo: this.ratingApplied() ? this.ratingMax() : undefined,
-        sortBy: ({ newest: 'NEWEST', oldest: 'OLDEST', highest: 'RATING_DESC', lowest: 'RATING_ASC' } as const)[this.sortOrder()],
+        ...filters,
       });
     };
 
@@ -1474,14 +1479,23 @@ export class DiaryComponent implements OnDestroy {
   private reloadServerPage(pageNumber: number): void {
     const user = this.session.user();
     if (!user) return;
+    if (this.isReviewsPage) {
+      if (this.status() !== 'ready') {
+        this.load();
+        return;
+      }
+      this.request?.unsubscribe();
+    }
     this.diaryRequest?.unsubscribe();
     this.cursorLoading.set(true);
     this.diaryRequest = this.readServerPage(user.id, pageNumber).subscribe({
       next: (result) => {
+        if (this.session.user()?.id !== user.id) return;
         this.applyServerPage(result);
         this.cursorLoading.set(false);
       },
       error: () => {
+        if (this.session.user()?.id !== user.id) return;
         this.cursorLoading.set(false);
         this.toasts.error(this.homeCopy.genericError);
       },

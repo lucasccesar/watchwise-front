@@ -7,6 +7,16 @@ export type DiaryContentType = 'MOVIE' | 'EPISODE' | 'SEASON' | 'SERIES';
 export type DiarySortBy = 'NEWEST' | 'OLDEST' | 'RATING_DESC' | 'RATING_ASC';
 export type ProgressSortBy = 'LAST_WATCHED' | 'LAST_RELEASED' | 'REMAINING_EPISODES' | 'REMAINING_RUNTIME';
 
+export interface DiaryReviewFilters {
+  type?: DiaryContentType;
+  dateFrom?: string;
+  dateTo?: string;
+  scoreFrom?: number;
+  scoreTo?: number;
+  theaterOnly?: boolean;
+  sortBy?: DiarySortBy;
+}
+
 export interface DiaryReviewsSummary {
   totalMinutesWatchedMovies: number;
   totalMinutesWatchedEpisodes: number;
@@ -239,8 +249,8 @@ export class DiaryApiService {
     );
   }
 
-  getReviewsPage(userId: string, page: number, size: number): Observable<DiaryRecordPage> {
-    return this.getUserReviewsPage(userId, page, size).pipe(map(response => ({
+  getReviewsPage(userId: string, page: number, size: number, filters?: DiaryReviewFilters): Observable<DiaryRecordPage> {
+    return this.getUserReviewsPage(userId, page, size, filters).pipe(map(response => ({
       ...response,
       content: response.content.map(({ source, ...record }) => ({
         ...record,
@@ -250,8 +260,15 @@ export class DiaryApiService {
     })));
   }
 
-  getUserReviewsPage(userId: string, page: number, size: number): Observable<DiaryReviewApiPage> {
-    const params = new HttpParams().set('page', page).set('size', size);
+  getUserReviewsPage(userId: string, page: number, size: number, filters?: DiaryReviewFilters): Observable<DiaryReviewApiPage> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (filters?.type) params = params.set('type', filters.type);
+    if (filters?.dateFrom) params = params.set('dateFrom', filters.dateFrom);
+    if (filters?.dateTo) params = params.set('dateTo', filters.dateTo);
+    if (filters?.scoreFrom !== undefined) params = params.set('scoreFrom', filters.scoreFrom);
+    if (filters?.scoreTo !== undefined) params = params.set('scoreTo', filters.scoreTo);
+    if (filters?.theaterOnly) params = params.set('theaterOnly', true);
+    if (filters?.sortBy) params = params.set('sortBy', filters.sortBy);
     return this.http.get<DiaryReviewApiPage>(
       `/api/v1/users/${encodeURIComponent(userId)}/reviews`,
       { params },

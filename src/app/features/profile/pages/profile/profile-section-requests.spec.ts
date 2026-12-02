@@ -1,0 +1,231 @@
+import '@angular/compiler';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injector, runInInjectionContext } from '@angular/core';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { BehaviorSubject, of, Subject } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthSessionService } from '../../../../core/session/session.service';
+import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
+import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
+import { ContentApiService } from '../../../content/data-access/content-api.service';
+import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
+import { ListsApiService } from '../../../lists/data-access/lists-api.service';
+import { PicksApiService } from '../../../picks/data-access/picks-api.service';
+import { SearchApiService } from '../../../search-content/data-access/search-api.service';
+import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
+import { ProfileApiService } from '../../data-access/profile-api.service';
+import { ProfileComponent } from './profile.component';
+
+function createPage(section: string, seriesTmdbId: string | undefined = undefined) {
+  const params = new BehaviorSubject(convertToParamMap({ username: 'alice', seriesTmdbId }));
+  const routeData = new BehaviorSubject({ profileSection: section });
+  const pending: Subject<unknown>[] = [];
+  const read = () => vi.fn((..._args: unknown[]) => {
+    const response = new Subject<unknown>();
+    pending.push(response);
+    return response;
+  });
+  const profileApi = {
+    getUser: vi.fn((id: string) => of<{ id: string; username: string; isProfilePublic?: boolean; viewerRelation?: string }>({ id, username: id })),
+    getEpisodeMap: read(),
+    getEpisodeGrid: read(),
+    getAllTimeStats: read(),
+  };
+  const picksApi = { getUserPicks: read() };
+  const diaryApi = { getDiaryPage: read() };
+  const watchlistApi = { getView: read() };
+  const listsApi = { getUserListsView: read() };
+  const denied = new Set<string>();
+  const searchApi = { search: vi.fn((username: string) => of({
+    users: [{ id: username, username, profileDetailsVisible: !denied.has(username) }],
+  })) };
+  const injector = Injector.create({providers: [
+    { provide: ActivatedRoute, useValue: {
+      paramMap: params, data: routeData,
+      get snapshot() { return { paramMap: params.value }; },
+    }},
+    { provide: Router, useValue: {} },
+    { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    { provide: ProfileApiService, useValue: profileApi },
+    { provide: DiaryApiService, useValue: diaryApi },
+    { provide: ListsApiService, useValue: listsApi },
+    { provide: WatchlistApiService, useValue: watchlistApi },
+    { provide: PicksApiService, useValue: picksApi },
+    { provide: SearchApiService, useValue: searchApi },
+    { provide: ContentApiService, useValue: {} },
+    { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
+    { provide: ConfirmationDialogService, useValue: {} },
+  ]});
+  const page = runInInjectionContext(injector, () => new ProfileComponent()) as any;
+  const open = (username: string, seriesTmdbId?: string) => params.next(convertToParamMap({ username, seriesTmdbId }));
+  return { page, routeData, profileApi, listsApi, searchApi, diaryApi, pending, denied, open, injector };
+}
+
+describe('Profile section requests', () => {
+  it('uses the USER default sort and rejects MY-only sort values', () => {
+    const { page, listsApi, open } = createPage('lists');
+    expect(listsApi.getUserListsView).toHaveBeenLastCalledWith('alice', expect.not.objectContaining({
+      sortBy: expect.any(String),
+    }));
+    page.setProfileListSort('rank');
+    page.setProfileListSort('updatedAt');
+    expect(listsApi.getUserListsView).toHaveBeenCalledTimes(1);
+    page.setProfileListSort('name');
+    expect(listsApi.getUserListsView).toHaveBeenLastCalledWith('alice', expect.objectContaining({ sortBy: 'name' }));
+    open('bob');
+    expect(listsApi.getUserListsView.mock.lastCall?.[1]).toMatchObject({ sortBy: undefined });
+  });
+
+  it('preserves the current grid when an older series finishes after it', () => {
+    const { page, pending, open, profileApi } = createPage('episode-ratings-map-show', '100');
+    open('alice', '101');
+    expect(profileApi.getEpisodeGrid).toHaveBeenLastCalledWith('alice', '101');
+    pending[1].next({ seriesTmdbId: '101' });
+    pending[0].next({ seriesTmdbId: '100' });
+    expect(page.episodeGrid()).toEqual({ seriesTmdbId: '101' });
+    expect(pending[0].observed).toBe(false);
+  });
+
+  it('ignores an old map read and its error while the current map loads', () => {
+    const { page, pending, open } = createPage('episode-ratings-map');
+    open('bob');
+    pending[0].next({ series: ['alice'] });
+    expect(page.episodeMap()).toBeNull();
+    expect(page.episodeMapLoading()).toBe(true);
+    pending[0].error(new HttpErrorResponse({ status: 503 }));
+    expect(page.status()).toBe('ready');
+    pending[1].next({ series: ['bob'] });
+    expect(page.episodeMap()).toEqual({ series: ['bob'] });
+    expect(page.episodeMapLoading()).toBe(false);
+  });
+
+  it('cancels old Picks when the next profile is private or blocked', () => {
+    const { page, pending, denied, open } = createPage('picks');
+    denied.add('bob');
+    open('bob');
+    pending[0].next({ content: ['alice'] });
+    expect(page.status()).toBe('private');
+    expect(page.picks()).toBeNull();
+    expect(pending).toHaveLength(1);
+    open('alice');
+    pending[1].next({ content: ['fresh'] });
+    expect(page.picks()).toEqual({ content: ['fresh'] });
+  });
+
+  it('ignores a former Picks page and tears down reads on exit', () => {
+    const { page, pending } = createPage('picks');
+    page.currentPage.set(2);
+    page.loadSectionData();
+    pending[0].error(new HttpErrorResponse({ status: 500 }));
+    expect(page.status()).toBe('ready');
+    expect(pending[1].observed).toBe(true);
+    page.ngOnDestroy();
+    expect(pending[1].observed).toBe(false);
+    pending[1].next({ content: ['late'] });
+    expect(page.picks()).toBeNull();
+  });
+
+  it('checks the fresh profile response when visibility changed after search', () => {
+    const { page, profileApi, pending, open } = createPage('picks');
+    profileApi.getUser.mockReturnValueOnce(of({
+      id: 'bob', username: 'bob', isProfilePublic: false, viewerRelation: 'NOT_FOLLOWING',
+    }));
+    open('bob');
+    expect(page.status()).toBe('private');
+    expect(pending).toHaveLength(1);
+    expect(pending[0].observed).toBe(false);
+  });
+
+  it('continues to cancel the Watchlist source when users change', () => {
+    const { page, pending, open } = createPage('watchlist');
+    open('bob');
+    const expected = { items: ['bob'], availableGenres: ['Drama'] };
+    pending[1].next(expected);
+    pending[0].next({ items: ['alice'], availableGenres: ['Ação'] });
+    expect(pending[0].observed).toBe(false);
+    expect(page.watchlist()).toEqual(expected);
+    expect(page.watchlistGenreOptions()).toEqual(['Drama']);
+  });
+
+  it('cancels identity resolution on exit before it can request a dependent profile', () => {
+    const { page, profileApi, searchApi, pending, open } = createPage('picks');
+    const delayed = new Subject<{ users: { id: string; username: string; profileDetailsVisible: boolean }[] }>();
+    searchApi.search.mockReturnValueOnce(delayed);
+    open('bob');
+    expect(delayed.observed).toBe(true);
+    page.ngOnDestroy();
+    expect(delayed.observed).toBe(false);
+    delayed.next({ users: [{ id: 'bob', username: 'bob', profileDetailsVisible: true }] });
+    expect(profileApi.getUser).toHaveBeenCalledExactlyOnceWith('alice');
+    expect(pending).toHaveLength(1);
+  });
+
+  it('preserves loading and current error behavior on the map', () => {
+    const { page, pending } = createPage('episode-ratings-map');
+    expect(page.episodeMapLoading()).toBe(true);
+    pending[0].error(new HttpErrorResponse({ status: 503 }));
+    expect(page.status()).toBe('error');
+    expect(page.episodeMapLoading()).toBe(false);
+  });
+});
+
+
+describe('History request context', () => {
+  it('keeps both streams on the new profile when older responses are delivered later', () => {
+    const { page, pending, open } = createPage('history');
+    open('bob');
+    pending[3].next({ content: ['bob'] });
+    expect(page.diary()).toEqual({ content: ['bob'] });
+    expect(page.allTime()).toBeNull();
+    pending[2].next({ totalMoviesWatched: 1 });
+    pending[0].next({ totalMoviesWatched: 99 });
+    pending[1].next({ content: ['alice'] });
+    expect(page.diary()).toEqual({ content: ['bob'] });
+    expect(page.allTime()).toEqual({ totalMoviesWatched: 1 });
+    expect(pending.slice(0, 2).every(x => !x.observed)).toBe(true);
+  });
+
+  it('restarts both streams for filter and page changes and ignores obsolete errors', () => {
+    const { page, pending, profileApi, diaryApi } = createPage('history');
+    page.setHistoryType('MOVIE');
+    expect(diaryApi.getDiaryPage).toHaveBeenLastCalledWith('alice', expect.objectContaining({ type: 'MOVIE' }));
+    page.currentPage.set(2);
+    page.loadSectionData();
+    pending[1].error(new HttpErrorResponse({ status: 503 }));
+    pending[2].error(new HttpErrorResponse({ status: 503 }));
+    pending[5].next({ content: ['page-2'] });
+    pending[4].next({ totalMoviesWatched: 22 });
+    expect(page.status()).toBe('ready');
+    expect(page.diary()).toEqual({ content: ['page-2'] });
+    expect(page.allTime()).toEqual({ totalMoviesWatched: 22 });
+    expect(profileApi.getAllTimeStats).toHaveBeenCalledTimes(3);
+  });
+
+  it('allows the list to render when the current summary fails', () => {
+    const { page, pending } = createPage('history');
+    pending[0].error(new HttpErrorResponse({ status: 503 }));
+    pending[1].next({ content: ['current'] });
+    expect(page.status()).toBe('ready');
+    expect(page.diary()).toEqual({ content: ['current'] });
+    expect(page.allTime()).toBeNull();
+  });
+
+  it('cancels both History streams on teardown', () => {
+    const { page, pending } = createPage('history');
+    page.ngOnDestroy();
+    expect(pending.every(x => !x.observed)).toBe(true);
+  });
+
+  it('never starts another History read for a private destination', () => {
+    const { page, pending, denied, open, profileApi, diaryApi } = createPage('history');
+    denied.add('bob');
+    open('bob');
+    pending[0].next({ totalMoviesWatched: 9 });
+    pending[1].next({ content: ['old-data'] });
+    expect(page.status()).toBe('private');
+    expect(page.allTime()).toBeNull();
+    expect(page.diary()).toBeNull();
+    expect(profileApi.getAllTimeStats).toHaveBeenCalledTimes(1);
+    expect(diaryApi.getDiaryPage).toHaveBeenCalledTimes(1);
+  });
+});

@@ -822,17 +822,12 @@
               <a class="profile-subpage-owner" [routerLink]="selectedSectionUrl('')">@if (profile()?.profilePicture; as picture) { <img [src]="picture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }{{ userName() }}</a>
               <h1 class="ww-detail-hero-title">{{ copy.tabs.lists }}</h1>
               <p class="profile-subpage-accent">{{ copy.listCount.replace('{count}', asText(lists()?.totalElements ?? 0)) }}</p>
-              <p>As listas que {{ userName() }} criou e as listas de outras pessoas que marcou com gostei, reunidas em um só lugar.</p>
+              <p>Listas criadas por {{ userName() }}.</p>
             </div>
           </header>
           <div class="profile-list-toolbar profile-data-toolbar ww-filter-surface">
             <strong class="profile-data-toolbar-count">{{ listsCopy.listCount.replace('{count}', asText(lists()?.totalElements ?? 0)) }}</strong>
             <div class="profile-toolbar-controls profile-toolbar-controls--desktop">
-              <select class="profile-toolbar-select" aria-label="Origem das listas" [value]="listSource()" (change)="setProfileListSource($any($event.target).value)" data-ww-select-trigger>
-                <option value="ALL">{{ listsCopy.allLists }}</option>
-                <option value="CREATED">{{ listsCopy.myLists }}</option>
-                <option value="LIKED">{{ listsCopy.likedLists }}</option>
-              </select>
               <select class="profile-toolbar-select" [attr.aria-label]="listsCopy.allTypes" [value]="listItemType() ?? 'ALL'" (change)="setProfileListType($any($event.target).value)" data-ww-select-trigger>
                 <option value="ALL">{{ listsCopy.allTypes }}</option>
                 <option value="MOVIE">{{ listsCopy.movies }}</option>
@@ -842,14 +837,15 @@
                 <option value="LIST">{{ listsCopy.nestedLists }}</option>
               </select>
               <select class="profile-toolbar-select" aria-label="Ordenar listas" [value]="listSort()" (change)="setProfileListSort($any($event.target).value)" data-ww-select-trigger>
-                <option value="rank">{{ listsCopy.sortDefault }}</option>
-                <option value="updatedAt">{{ listsCopy.sortRecent }}</option>
+                <option value="">{{ listsCopy.sortDefault }}</option>
                 <option value="name">{{ listsCopy.sortName }}</option>
                 <option value="likesCount">{{ listsCopy.sortLikes }}</option>
                 <option value="itemsCount">{{ listsCopy.sortItems }}</option>
                 <option value="commentsCount">{{ listsCopy.sortComments }}</option>
               </select>
-              <button class="profile-toolbar-direction" type="button" [attr.aria-label]="listSortDirection() === 'desc' ? listsCopy.ascending : listsCopy.descending" (click)="toggleProfileListDirection()">{{ listSortDirection() === 'desc' ? '↓' : '↑' }}</button>
+              @if (listSort()) {
+                <button class="profile-toolbar-direction" type="button" [attr.aria-label]="listSortDirection() === 'desc' ? listsCopy.ascending : listsCopy.descending" (click)="toggleProfileListDirection()">{{ listSortDirection() === 'desc' ? '↓' : '↑' }}</button>
+              }
             </div>
             <button class="profile-toolbar-filter-trigger" type="button" [attr.aria-label]="listsCopy.filters" [attr.aria-expanded]="profileFiltersOpen()" aria-haspopup="dialog" (click)="toggleProfileFilters()" data-ww-select-trigger>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7L4 5Z" /></svg>
@@ -859,9 +855,8 @@
             <app-dialog-backdrop placement="bottom" (dismiss)="closeProfileFilters()">
               <section class="profile-toolbar-dialog ww-dialog-panel" role="dialog" appModalFocus (modalDismiss)="closeProfileFilters()" aria-modal="true" aria-labelledby="profile-list-filter-title" (click)="$event.stopPropagation()">
                 <header><h2 id="profile-list-filter-title">{{ listsCopy.filters }}</h2></header>
-                <label>{{ listsCopy.allLists }}<select [value]="listSource()" (change)="setProfileListSource($any($event.target).value)" data-ww-select-trigger><option value="ALL">{{ listsCopy.allLists }}</option><option value="CREATED">{{ listsCopy.myLists }}</option><option value="LIKED">{{ listsCopy.likedLists }}</option></select></label>
                 <label>{{ listsCopy.allTypes }}<select [value]="listItemType() ?? 'ALL'" (change)="setProfileListType($any($event.target).value)" data-ww-select-trigger><option value="ALL">{{ listsCopy.allTypes }}</option><option value="MOVIE">{{ listsCopy.movies }}</option><option value="SERIES">{{ listsCopy.series }}</option><option value="SEASON">{{ listsCopy.seasons }}</option><option value="EPISODE">{{ listsCopy.episodes }}</option><option value="LIST">{{ listsCopy.nestedLists }}</option></select></label>
-                <label>Ordenar por<select [value]="listSort()" (change)="setProfileListSort($any($event.target).value)" data-ww-select-trigger><option value="rank">{{ listsCopy.sortDefault }}</option><option value="updatedAt">{{ listsCopy.sortRecent }}</option><option value="name">{{ listsCopy.sortName }}</option><option value="likesCount">{{ listsCopy.sortLikes }}</option><option value="itemsCount">{{ listsCopy.sortItems }}</option><option value="commentsCount">{{ listsCopy.sortComments }}</option></select></label>
+                <label>Ordenar por<select [value]="listSort()" (change)="setProfileListSort($any($event.target).value)" data-ww-select-trigger><option value="">{{ listsCopy.sortDefault }}</option><option value="name">{{ listsCopy.sortName }}</option><option value="likesCount">{{ listsCopy.sortLikes }}</option><option value="itemsCount">{{ listsCopy.sortItems }}</option><option value="commentsCount">{{ listsCopy.sortComments }}</option></select></label>
                 <button class="profile-toolbar-dialog-done" type="button" (click)="closeProfileFilters()">Concluir</button>
               </section>
             </app-dialog-backdrop>

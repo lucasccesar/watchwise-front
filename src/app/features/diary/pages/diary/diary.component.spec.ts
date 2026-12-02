@@ -52,7 +52,8 @@ describe('Diary control state', () => {
     const { api } = diary(reviews);
     expect(api.getReviewsSummary).toHaveBeenCalledExactlyOnceWith('viewer');
     if (reviews) {
-      expect(api.getReviewsPage).toHaveBeenCalledExactlyOnceWith('viewer', 1, 15);
+      expect(api.getReviewsPage).toHaveBeenCalledExactlyOnceWith('viewer', 1, 15,
+        expect.objectContaining({ sortBy: 'NEWEST' }));
       expect(api.getDiaryTimelinePage).not.toHaveBeenCalled();
     } else {
       expect(api.getDiaryTimelinePage).toHaveBeenCalledExactlyOnceWith('viewer', expect.objectContaining({ page: 1, size: 30, sortBy: 'NEWEST' }));

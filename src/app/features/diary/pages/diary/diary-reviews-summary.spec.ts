@@ -21,6 +21,9 @@ class TestDiary extends DiaryComponent {
   read = this.load;
   nextPage = this.goToPage;
   filterType = this.setTypeFilter;
+  sortReviews = this.setSort;
+  currentPage = this.page;
+  total = this.serverTotalElements;
 }
 
 const summary = {
@@ -44,21 +47,22 @@ function setup(reviews = true) {
   const reviewPage = new Subject<DiaryRecordPage>();
   const diaryApi = {
     getReviewsSummary: vi.fn(() => summaryReply),
-    getReviewsPage: vi.fn(() => reviewPage),
+    getReviewsPage: vi.fn((_userId: string, _page: number, _size: number, _criteria?: unknown) => reviewPage),
     getDiaryTimelinePage: vi.fn<() => Observable<DiaryTimelinePage>>(() => of(empty)),
   };
   const homeApi = { getHomeSummary: vi.fn(() => of(summary)) };
+  const session = { user: vi.fn(() => ({ id: 'viewer', username: 'viewer' })) };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } } } },
     { provide: Router, useValue: { navigateByUrl: vi.fn() } },
-    { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer', username: 'viewer' }) } },
+    { provide: AuthSessionService, useValue: session },
     { provide: HomeApiService, useValue: homeApi },
     { provide: DiaryApiService, useValue: diaryApi },
     { provide: ContentApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { error: vi.fn() } },
     { provide: ConfirmationDialogService, useValue: {} },
   ] });
-  return { component: runInInjectionContext(injector, () => new TestDiary()), diaryApi, homeApi, summaryReply, reviewPage };
+  return { component: runInInjectionContext(injector, () => new TestDiary()), diaryApi, homeApi, summaryReply, reviewPage, session };
 }
 
 describe('Reviews summary', () => {
@@ -75,7 +79,8 @@ describe('Reviews summary', () => {
     const { component, homeApi, diaryApi, summaryReply, reviewPage } = setup();
     expect(diaryApi.getReviewsSummary).toHaveBeenCalledExactlyOnceWith('viewer');
     expect(homeApi.getHomeSummary).not.toHaveBeenCalled();
-    expect(diaryApi.getReviewsPage).toHaveBeenCalledExactlyOnceWith('viewer', 1, 15);
+    expect(diaryApi.getReviewsPage).toHaveBeenCalledExactlyOnceWith('viewer', 1, 15,
+      expect.objectContaining({ sortBy: 'NEWEST' }));
     reviewPage.next({ ...empty, totalElements: 16, totalPages: 2, hasNext: true, content: [record] });
     reviewPage.complete();
     expect(component.state()).toBe('loading');
@@ -90,12 +95,17 @@ describe('Reviews summary', () => {
     const next = new Subject<DiaryRecordPage>();
     diaryApi.getReviewsPage.mockReturnValue(next);
     component.nextPage(2);
-    expect(diaryApi.getReviewsPage).toHaveBeenLastCalledWith('viewer', 2, 15);
+    expect(diaryApi.getReviewsPage).toHaveBeenLastCalledWith('viewer', 2, 15,
+      expect.objectContaining({ sortBy: 'NEWEST' }));
     next.next({ ...empty, totalElements: 16, totalPages: 2, page: 2, content: [{ ...record, id: 'review-2' }] });
     expect(component.cards().map(card => card.id)).toEqual(['review-2']);
+    const filtered = new Subject<DiaryRecordPage>();
+    diaryApi.getReviewsPage.mockReturnValue(filtered);
     component.filterType('series');
+    filtered.next(empty);
     expect(component.cards()).toHaveLength(0);
-    expect(diaryApi.getReviewsPage).toHaveBeenLastCalledWith('viewer', 1, 15);
+    expect(diaryApi.getReviewsPage).toHaveBeenLastCalledWith('viewer', 1, 15,
+      expect.objectContaining({ type: 'SERIES' }));
     expect(diaryApi.getReviewsSummary).toHaveBeenCalledTimes(1);
     component.ngOnDestroy();
     expect(next.observed).toBe(false);
@@ -171,6 +181,72 @@ describe('Reviews summary', () => {
     expect(component.state()).toBe('ready');
     expect(component.cards()).toHaveLength(0);
     expect(component.banner()).toBeNull();
+  });
+
+  it('requests episode filters and sorting before pagination and ignores an obsolete reply', () => {
+    const { component, diaryApi, summaryReply, reviewPage } = setup();
+    summaryReply.next(summary);
+    summaryReply.complete();
+    reviewPage.next({ ...empty, totalElements: 45, totalPages: 3, content: [record] });
+    reviewPage.complete();
+
+    const obsolete = new Subject<DiaryRecordPage>();
+    diaryApi.getReviewsPage.mockReturnValue(obsolete);
+    component.filterType('episodes');
+    expect(diaryApi.getReviewsPage).toHaveBeenLastCalledWith('viewer', 1, 15,
+      expect.objectContaining({ type: 'EPISODE', sortBy: 'NEWEST' }));
+
+    const sorted = new Subject<DiaryRecordPage>();
+    diaryApi.getReviewsPage.mockReturnValue(sorted);
+    component.sortReviews('highest');
+    expect(obsolete.observed).toBe(false);
+    expect(diaryApi.getReviewsPage).toHaveBeenLastCalledWith('viewer', 1, 15,
+      expect.objectContaining({ type: 'EPISODE', sortBy: 'RATING_DESC' }));
+    const episode = { ...record, content: { ...record.content, type: 'EPISODE' as const } };
+    sorted.next({ ...empty, totalElements: 31, totalPages: 3, content: [{ ...episode, id: 'z' }, { ...episode, id: 'a' }] });
+    obsolete.next({ ...empty, content: [record] });
+    expect(component.cards().map(card => card.id)).toEqual(['z', 'a']);
+    expect(component.total()).toBe(31);
+    expect(component.totals()).toEqual(summary);
+
+    const vanishedPage = new Subject<DiaryRecordPage>();
+    const lastPage = new Subject<DiaryRecordPage>();
+    diaryApi.getReviewsPage.mockReturnValueOnce(vanishedPage).mockReturnValueOnce(lastPage);
+    component.nextPage(3);
+    vanishedPage.next({ ...empty, page: 3, totalPages: 2, totalElements: 16 });
+    expect(diaryApi.getReviewsPage).toHaveBeenLastCalledWith('viewer', 2, 15,
+      expect.objectContaining({ type: 'EPISODE', sortBy: 'RATING_DESC' }));
+    lastPage.next({ ...empty, page: 2, totalPages: 2, totalElements: 16, content: [episode] });
+    expect(component.currentPage()).toBe(2);
+    expect(component.total()).toBe(16);
+    component.ngOnDestroy();
+  });
+
+  it('drops replies started for a previous signed-in owner', () => {
+    const view = setup();
+    view.session.user.mockReturnValue({ id: 'other', username: 'other' });
+    view.reviewPage.next({ ...empty, totalElements: 1, totalPages: 1, content: [record] });
+    view.reviewPage.complete();
+    view.summaryReply.next(summary);
+    view.summaryReply.complete();
+    expect(view.component.cards()).toEqual([]);
+    expect(view.component.totals()).toBeNull();
+    view.component.ngOnDestroy();
+  });
+
+  it('keeps the unfiltered shared HTTP contract and sends optional server criteria', () => {
+    const get = vi.fn((_path: string, _options: { params: { toString(): string } }) => of(empty));
+    const service = new DiaryApiService({ get } as unknown as HttpClient);
+    service.getUserReviewsPage('owner/id', 2, 15).subscribe();
+    service.getReviewsPage('owner/id', 1, 15, {
+      type: 'EPISODE', dateFrom: '2025-01-02', dateTo: '2025-01-31', scoreFrom: 8,
+      scoreTo: 10, theaterOnly: true, sortBy: 'RATING_ASC',
+    }).subscribe();
+    expect(get.mock.calls[0][0]).toBe('/api/v1/users/owner%2Fid/reviews');
+    expect(get.mock.calls[0][1].params.toString()).toBe('page=2&size=15');
+    expect(get.mock.calls[1][1].params.toString()).toBe(
+      'page=1&size=15&type=EPISODE&dateFrom=2025-01-02&dateTo=2025-01-31&scoreFrom=8&scoreTo=10&theaterOnly=true&sortBy=RATING_ASC',
+    );
   });
 
   it.each(['summaryReply', 'reviewPage'] as const)('keeps the existing error state on %s failure', key => {
