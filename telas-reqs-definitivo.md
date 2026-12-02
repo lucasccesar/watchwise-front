@@ -928,47 +928,39 @@ item mesmo quando o card estiver parcial ou indisponível. Não fazer
 
 **Diary Reviews**
 
-A tela lista as entradas do diário que possuem review, em formato paginado e
-ordenadas pela data da review. O `userId` é o dono do diário consultado.
+A tela lista resenhas escritas de filmes e episódios registrados no diário
+e resenhas publicadas de séries e temporadas. O `userId` identifica o titular
+da coleção. Revisualizações com texto permanecem registros distintos.
 
 ## Requisições para montar a tela
 
 ### 1. Cabeçalho e totais
 
-Usar as mesmas chamadas do Diary History:
-
 ```http
-GET /users/{userId}
-GET /users/{userId}/summary/home
+GET /users/{userId}/summary/diary-reviews
 ```
 
 Os totais são históricos e não devem ser recalculados contando somente as
 reviews da página atual.
 
-### 2. Opções de filtro de série
+### 2. Lista paginada de reviews
 
 ```http
-GET /users/{userId}/diary/series
+GET /users/{userId}/reviews?page=1&size=15&sortBy=NEWEST
 ```
 
-Reutilizar `seriesTmdbId`, `title` e `entriesCount` no seletor de série.
-
-### 3. Lista paginada de reviews
-
-```http
-GET /users/{userId}/diary?type=<type>&dateFrom=<YYYY-MM-DD>&dateTo=<YYYY-MM-DD>&hasReview=true&seriesTmdbId=<seriesTmdbId>&scoreFrom=<1-10>&scoreTo=<1-10>&sortBy=NEWEST&page=1&size=20
-```
-
-Usar `hasReview=true` para excluir entradas sem texto. A tela pode filtrar por
-tipo, série, intervalo de data e faixa de nota. `sortBy=NEWEST` corresponde à
-ordenação por data da review mostrada no design; `OLDEST`, `RATING_DESC` e
-`RATING_ASC` também são suportados. Não há ordenação server-side por título.
+A tela envia os filtros ativos de tipo, intervalo de data, faixa de nota e
+sessão de cinema. A API seleciona somente registros com texto elegível,
+filtra, ordena e calcula o total antes de recortar a página. As ordens
+`NEWEST`, `OLDEST`, `RATING_DESC` e `RATING_ASC` usam o dia exibido e
+desempatam pelo ID crescente. Em ordenação por nota, as notas ausentes ficam
+no fim. O resumo histórico mantém seus totais ao trocar filtros.
 
 Cada item já retorna os dados sociais necessários para o card:
 `likesCount`, `likedByMe` e `commentsCount`, além de `score`, `comment`,
 `watchedDate`, `watchNumber`, `watchedInTheater` e `customPosterUrl`.
 
-### 4. Cards visuais das reviews
+### 3. Cards visuais das reviews
 
 Cada item da página já traz `card` opcional. Ele é aditivo e separado do texto
 da review, likes, comentários, spoilers e companions. O cliente não deve chamar
@@ -976,17 +968,17 @@ da review, likes, comentários, spoilers e companions. O cliente não deve chama
 
 ## Ações iniciadas pela tela
 
-Ao selecionar uma review, navegar para **Review** com o `diaryEntryId`. A lista
-já fornece `commentsCount`; não buscar os comentários de todas as reviews no
-carregamento da listagem.
+Ao selecionar uma resenha do Diário, navegar para **Review** com o
+`diaryEntryId`. Resenhas publicadas de séries e temporadas conservam a
+identificação e as ações da origem `CONTENT_REVIEW`. A lista fornece
+`commentsCount`; as discussões são lidas nos respectivos detalhes.
 
 ## Ordem recomendada de carregamento
 
-1. Disparar em paralelo o cabeçalho, o resumo/home, as opções de série e a
-   primeira página filtrada de `diary`.
-2. Renderizar os cards textuais e indicadores sociais.
-3. Renderizar os cards e indicadores sociais já entregues.
-4. Ao trocar filtros ou página, repetir somente a consulta da listagem.
+1. Disparar em paralelo o resumo e a primeira página de resenhas.
+2. Renderizar os cards e indicadores sociais.
+3. Ao trocar filtros, ordenação ou página, atualizar a listagem e usar a
+   contagem retornada pela API.
 
 ## Regras de erro
 
