@@ -46,7 +46,7 @@
                   <small>@{{ user.username }}</small>
                 </span>
               </a>
-              @if (mode() === 'following') {
+              @if (canUnfollow()) {
                 <button
                   class="connections-unfollow"
                   type="button"

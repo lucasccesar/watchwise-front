@@ -1307,6 +1307,12 @@
   }
 }
 
+@media (max-width: 800px) {
+  .social-page {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .social-load-more,
   .social-more-button {

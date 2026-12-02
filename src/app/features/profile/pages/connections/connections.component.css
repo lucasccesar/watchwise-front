@@ -306,3 +306,9 @@
     gap: 10px;
   }
 }
+
+@media (max-width: 800px) {
+  .connections-page {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+}

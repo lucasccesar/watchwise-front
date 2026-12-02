@@ -3,6 +3,7 @@
     <a class="brand" routerLink="/login">
       <img src="/watchwise-logo.svg" alt="Watchwise" width="126" height="24" />
     </a>
+    @if (!isHelpRoute()) { <a class="mobile-help-link" routerLink="/help-contact">Ajuda e contato</a> }
     @if (isLegalRoute()) {
       <nav class="public-document-tabs" aria-label="Documentos legais">
         <a routerLink="/terms" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Termos de Uso</a>

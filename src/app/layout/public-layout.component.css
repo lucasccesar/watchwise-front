@@ -264,3 +264,8 @@
   .public-main.is-help-route { padding: 24px 0 40px; }
   .public-main.is-not-found-route { padding: 8px 0 219px; }
 }
+
+.mobile-help-link { display: none; }
+@media (max-width: 800px) {
+  .mobile-help-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-accent); }
+}

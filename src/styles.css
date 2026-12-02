@@ -646,3 +646,9 @@ a[href]:hover:not(.profile-tabs a):not(.profile-subnav a):not([aria-disabled='tr
   .lists-order-actions, .list-detail-order-actions { flex-wrap: wrap; justify-content: flex-end; }
   .lists-order-actions button, .list-detail-order-actions button { min-height: 32px; padding: 0 7px; }
 }
+
+@media (max-width: 800px) {
+  main.movie-page {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}

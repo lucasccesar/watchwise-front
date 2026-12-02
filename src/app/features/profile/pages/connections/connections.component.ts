@@ -1,8 +1,8 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, combineLatest, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { EMPTY, Observable, Subject, combineLatest, of } from 'rxjs';
+import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 import {
   ContentApiService,
   ContentPageResult,
@@ -31,6 +31,7 @@ export class ConnectionsComponent {
   private readonly searchApi = inject(SearchApiService);
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly pageRequests = new Subject<number>();
 
   protected readonly mode = signal<ConnectionsMode>('followers');
   protected readonly username = signal('');
@@ -38,6 +39,10 @@ export class ConnectionsComponent {
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly unfollowingId = signal<string | null>(null);
   protected readonly errorMessage = signal('');
+  protected readonly canUnfollow = computed(() =>
+    this.mode() === 'following'
+      && this.session.user()?.username.toLocaleLowerCase('pt-BR') === this.username().toLocaleLowerCase('pt-BR'),
+  );
 
   constructor() {
     combineLatest([this.route.paramMap, this.route.data])
@@ -48,9 +53,14 @@ export class ConnectionsComponent {
           this.username.set(username);
           this.mode.set(mode);
           this.page.set(null);
-          this.status.set('loading');
-          this.errorMessage.set('');
-          return this.loadForUsername(username, mode, 1);
+          return this.pageRequests.pipe(
+            startWith(1),
+            switchMap((pageNumber) => {
+              this.status.set('loading');
+              this.errorMessage.set('');
+              return this.loadForUsername(username, mode, pageNumber);
+            }),
+          );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -75,38 +85,17 @@ export class ConnectionsComponent {
   }
 
   protected retry(): void {
-    this.status.set('loading');
-    this.errorMessage.set('');
-    this.loadForUsername(this.username(), this.mode(), this.page()?.page ?? 1)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((result) => {
-        if (!result) {
-          this.status.set('error');
-          return;
-        }
-        this.page.set(result);
-        this.status.set('ready');
-      });
+    this.pageRequests.next(this.page()?.page ?? 1);
   }
 
   protected goToPage(pageNumber: number): void {
     const current = this.page();
     if (!current || pageNumber < 1 || pageNumber > current.totalPages || pageNumber === current.page) return;
-    this.status.set('loading');
-    this.loadForUsername(this.username(), this.mode(), pageNumber)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((result) => {
-        if (!result) {
-          this.status.set('error');
-          return;
-        }
-        this.page.set(result);
-        this.status.set('ready');
-      });
+    this.pageRequests.next(pageNumber);
   }
 
   protected unfollow(user: FollowingUser): void {
-    if (this.mode() !== 'following' || this.unfollowingId()) return;
+    if (!this.canUnfollow() || this.unfollowingId()) return;
     this.unfollowingId.set(user.id);
     this.profileApi.setFollow(user.id, false)
       .pipe(
@@ -120,7 +109,7 @@ export class ConnectionsComponent {
       .subscribe(() => {
         const current = this.page();
         this.unfollowingId.set(null);
-        if (!current) return;
+        if (!current || !this.canUnfollow()) return;
         if (current.content.length === 1 && current.page > 1) {
           this.goToPage(current.page - 1);
           return;

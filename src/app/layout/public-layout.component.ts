@@ -13,20 +13,20 @@ export class PublicLayoutComponent {
   private readonly router = inject(Router);
 
   protected isLegalRoute(): boolean {
-    return ['/terms', '/privacy', '/community-guidelines'].includes(this.router.url.split('?')[0]);
+    return ['/terms', '/privacy', '/community-guidelines'].includes(this.router.url.split(/[?#]/)[0]);
   }
 
   protected isHelpRoute(): boolean {
-    return this.router.url.split('?')[0] === '/help-contact';
+    return this.router.url.split(/[?#]/)[0] === '/help-contact';
   }
 
   protected isNotFoundRoute(): boolean {
-    const path = this.router.url.split('?')[0];
+    const path = this.router.url.split(/[?#]/)[0];
     return !['/', '/login', '/register', '/forgot-password', '/terms', '/privacy', '/community-guidelines', '/help-contact'].includes(path);
   }
 
   protected legalTitle(): string {
-    const path = this.router.url.split('?')[0];
+    const path = this.router.url.split(/[?#]/)[0];
     if (path === '/terms') return 'Termos de Uso';
     if (path === '/privacy') return 'Privacidade';
     return 'Diretrizes da comunidade';

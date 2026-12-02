@@ -51,7 +51,7 @@ export class PublicInfoComponent {
       { question: 'Como denuncio um conteúdo ou perfil?', answer: 'Abra o menu de opções do conteúdo ou perfil e escolha “Denunciar”. Informe apenas os detalhes necessários.' },
       { question: 'O que acontece após denunciar?', answer: 'Uma pessoa autorizada revisa a denúncia manualmente. O envio não garante remoção ou prazo de resposta.' },
       { question: 'Vi um spoiler sem aviso. O que faço?', answer: 'Denuncie o conteúdo. Comentários e resenhas podem ser marcados como spoiler.' },
-      { question: 'Encontrei uma infração autoral.', answer: 'Canal específico para avisos e contranotificações: [A preencher antes da publicação].' },
+      { question: 'Encontrei uma infração autoral.', answer: 'Envie avisos e contranotificações pelo canal de direitos autorais abaixo. Inclua o link ou a identificação do conteúdo e as evidências relevantes. A administração do Watchwise recebe e registra o pedido, identifica o conteúdo, solicita informações complementares quando necessário, analisa a solicitação e as evidências, determina as providências cabíveis, registra a decisão e comunica o resultado. O procedimento preserva a confidencialidade e protege as informações pessoais.' },
     ] },
     { id: 'filmes-e-series', icon: 'film', title: 'Filmes e séries', description: 'Origem e correção de dados do catálogo', questions: [
       { question: 'De onde vêm as informações de filmes e séries?', answer: 'O Watchwise usa dados de catálogo fornecidos pelo TMDB. O serviço não é endossado nem certificado pelo TMDB.' },
@@ -60,10 +60,10 @@ export class PublicInfoComponent {
   ];
 
   protected readonly contacts = [
-    { icon: 'mail', title: 'Suporte e dúvidas gerais', description: 'Problemas com sua conta, o aplicativo ou o uso do serviço.', channel: '[PREENCHER: e-mail ou formulário]' },
-    { icon: 'shield', title: 'Privacidade e dados pessoais', description: 'Acesso, correção, exclusão ou cópia dos seus dados.', channel: '[PREENCHER: canal de privacidade]' },
-    { icon: 'flag', title: 'Denúncias e recursos', description: 'Para quem não tem conta ou quer recorrer de uma decisão.', channel: '[PREENCHER: e-mail ou formulário]' },
-    { icon: 'copyright', title: 'Direitos autorais', description: 'Notificações de infração e contranotificações.', channel: '[PREENCHER: agente e procedimento]' },
+    { icon: 'mail', title: 'Suporte e dúvidas gerais', description: 'Problemas com sua conta, o aplicativo ou o uso do serviço.' },
+    { icon: 'shield', title: 'Privacidade e dados pessoais', description: 'Acesso, correção, exclusão ou cópia dos seus dados.' },
+    { icon: 'flag', title: 'Denúncias e recursos', description: 'Para quem não tem conta ou quer recorrer de uma decisão.' },
+    { icon: 'copyright', title: 'Direitos autorais', description: 'Notificações de infração e contranotificações.' },
   ];
 
   protected title(): string {
