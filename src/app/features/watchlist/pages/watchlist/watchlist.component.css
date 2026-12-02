@@ -52,7 +52,7 @@
 .watchlist-watch-log-close, .watchlist-watch-calendar-header button { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text); cursor: pointer; }
 .watchlist-watch-log-close { width: 40px; height: 40px; }
 .watchlist-watch-log-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2; }
-.watchlist-watch-log-close:hover, .watchlist-watch-calendar-header button:hover:not(:disabled) { background: var(--color-secondary); }
+.watchlist-watch-log-close:hover, .watchlist-watch-calendar-header button:hover:not([aria-disabled="true"]) { background: var(--color-secondary); }
 .watchlist-watch-log-close:focus-visible, .watchlist-watch-date-trigger:focus-visible, .watchlist-watch-calendar button:focus-visible, .watchlist-watch-rating button:focus-visible, .watchlist-watch-log-actions button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .watchlist-watch-log-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .watchlist-watch-date-picker { position: relative; }
@@ -71,7 +71,7 @@
 .watchlist-watch-weekdays { color: var(--color-text-tertiary); font-size: var(--font-size-xs); line-height: var(--line-height-xs); text-align: center; }
 .watchlist-watch-calendar-grid > button, .watchlist-watch-calendar-grid > span { display: flex; width: 100%; height: 36px; align-items: center; justify-content: center; box-sizing: border-box; }
 .watchlist-watch-calendar-grid > button { padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text); cursor: pointer; font-family: inherit; font-size: var(--font-size-sm); font-weight: 600; }
-.watchlist-watch-calendar-grid > button:hover:not(:disabled) { background: var(--color-secondary); }
+.watchlist-watch-calendar-grid > button:hover:not([aria-disabled="true"]) { background: var(--color-secondary); }
 .watchlist-watch-calendar-grid > button:disabled { color: var(--color-text-tertiary); cursor: not-allowed; opacity: .45; }
 .watchlist-watch-calendar-grid > button.watchlist-watch-day-selected { background: var(--color-primary); color: var(--color-text); }
 .watchlist-watch-rewatch-option { display: flex; min-height: 40px; align-items: center; gap: var(--space-2); color: var(--color-text); cursor: pointer; font-size: var(--font-size-sm); line-height: var(--line-height-sm); }
@@ -159,12 +159,12 @@
 .watchlist-visibility-group > span { padding: 0 8px; color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .watchlist-visibility-group button { width: 100%; }
 
-.watchlist-pagination-row { display: grid; width: min(1334px, calc(100% - 64px)); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin: 24px auto 28px; }
-.watchlist-pagination { display: flex; grid-column: 2; align-items: center; justify-content: center; gap: 6px; margin: 0; }
+.watchlist-pagination-row { display: grid; width: min(1334px, calc(100% - 64px)); grid-template-columns: minmax(0, 1fr); align-items: center; margin: 24px auto 28px; }
+.watchlist-pagination { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: center; gap: 6px; margin: 0; }
 .watchlist-pagination button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-secondary); color: var(--color-text); font-family: inherit; font-size: var(--font-size-sm); cursor: pointer; }
 .watchlist-pagination > button:first-child, .watchlist-pagination > button:last-child { border: 0; background: transparent; }
 .watchlist-pagination > button:first-child:hover:not(:disabled), .watchlist-pagination > button:last-child:hover:not(:disabled) { background: transparent; color: var(--color-primary); }
-.watchlist-pagination button:disabled { opacity: .45; cursor: default; }
+.watchlist-pagination button[aria-disabled="true"] { opacity: .45; cursor: default; }
 .watchlist-pagination button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .watchlist-pagination .watchlist-page-active { border-color: var(--color-primary); background: var(--color-primary); font-weight: 600; }
 .watchlist-page-label { grid-column: 3; justify-self: end; margin: 0; color: var(--color-text-tertiary); font-size: var(--font-size-xs); text-align: right; white-space: nowrap; }
@@ -298,4 +298,10 @@
   .watchlist-heading h1 { font-size: 42px; line-height: 1.08; }
   .watchlist-heading-copy > p:not(.watchlist-updated) { max-width: 340px; font-size: var(--font-size-sm); }
   .watchlist-heading .watchlist-updated { font-size: var(--font-size-sm); }
+}
+
+.watchlist-sync-status {
+  width: min(1334px, calc(100% - 32px));
+  margin: 16px auto;
+  color: var(--color-text-secondary);
 }

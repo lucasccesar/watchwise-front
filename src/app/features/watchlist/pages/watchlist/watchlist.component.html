@@ -82,6 +82,20 @@
     </div>
   }
 
+  @if (syncState() !== 'current') {
+    <section class="watchlist-sync-status" aria-live="polite">
+      @switch (syncState()) {
+        @case ('updating') { <p>{{ copy.syncUpdating }}</p> }
+        @case ('confirmed-read-failed') { <p>{{ copy.syncConfirmedReadFailed }}</p> }
+        @case ('uncertain-read-failed') { <p>{{ copy.syncUncertainReadFailed }}</p> }
+        @case ('uncertain-checked') { <p>{{ copy.syncUncertainChecked }}</p> }
+      }
+      @if (syncState() !== 'updating' && status() === 'ready') {
+        <button type="button" (click)="retrySynchronization()">{{ copy.retry }}</button>
+      }
+    </section>
+  }
+
   @if (status() === 'loading') {
     <div class="watchlist-loading" role="status" [attr.aria-label]="copy.loading">
       <ol class="watchlist-grid watchlist-skeleton-grid" [class.watchlist-grid--list]="viewMode() === 'LIST'" [class.watchlist-grid--grid]="viewMode() === 'GRID'" aria-hidden="true">
@@ -94,15 +108,15 @@
       </ol>
     </div>
   } @else if (status() === 'error') {
-    <section class="watchlist-state" role="alert"><h2>{{ copy.errorTitle }}</h2><p>{{ error() }}</p><button type="button" (click)="load()">{{ copy.retry }}</button></section>
+    <section class="watchlist-state" role="alert"><h2>{{ copy.errorTitle }}</h2><p>{{ error() }}</p><button type="button" (click)="retrySynchronization()">{{ copy.retry }}</button></section>
   } @else if ((view()?.content?.length ?? 0) === 0) {
     <section class="watchlist-state watchlist-empty ww-empty-panel ww-empty-panel--page"><h2>{{ copy.emptyTitle }}</h2><p>{{ copy.emptyDescription }}</p></section>
   } @else {
     <div class="watchlist-pagination-row">
-      <nav class="watchlist-pagination" [attr.aria-label]="copy.pagination">
-        <button type="button" [disabled]="page() === 1" [attr.aria-label]="copy.previousPage" (click)="goToPage(page() - 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
-        @for (pageNumber of pageNumbers(); track pageNumber) { <button type="button" [class.watchlist-page-active]="pageNumber === page()" [attr.aria-current]="pageNumber === page() ? 'page' : null" (click)="goToPage(pageNumber)">{{ pageNumber }}</button> }
-        <button type="button" [disabled]="page() === totalPages()" [attr.aria-label]="copy.nextPage" (click)="goToPage(page() + 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
+      <nav class="watchlist-pagination" [attr.aria-label]="copy.pagination" [attr.aria-busy]="readPending()">
+        <button type="button" [attr.aria-disabled]="page() === 1" [attr.aria-label]="copy.previousPage" (click)="goToPage(page() - 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
+        @for (pageNumber of pageNumbers(); track pageNumber) { <button type="button" [class.watchlist-page-active]="pageNumber === displayedPage()" [attr.aria-current]="pageNumber === displayedPage() ? 'page' : null" (click)="goToPage(pageNumber)">{{ pageNumber }}</button> }
+        <button type="button" [attr.aria-disabled]="page() === totalPages()" [attr.aria-label]="copy.nextPage" (click)="goToPage(page() + 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
       </nav>
       <p class="watchlist-page-label">{{ pageLabel() }}</p>
     </div>

@@ -20,6 +20,9 @@ import { SeriesBulkWatchDialogComponent, type SeriesBulkWatchSubmission } from '
 import { PostWatchRatingFlowComponent, type PostWatchRatingSaved, type PostWatchRatingTarget } from '../../../../shared/components/post-watch-rating-flow/post-watch-rating-flow.component';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 
+type WatchlistSyncCause = 'confirmed' | 'uncertain';
+type WatchlistSyncState = 'current' | 'updating' | 'confirmed-read-failed' | 'uncertain-read-failed' | 'uncertain-checked';
+
 type WatchlistMenu = 'genre' | 'sort' | 'visibility' | null;
 type WatchlistUpcomingMode = 'ALL' | 'FADE' | 'HIDE';
 
@@ -46,6 +49,8 @@ export class WatchlistComponent implements OnDestroy {
   protected readonly trendingCopy = messageCatalog['pt-BR'].trendingPage;
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly error = signal('');
+  protected readonly syncState = signal<WatchlistSyncState>('current');
+  protected readonly readPending = signal(false);
   protected readonly loadingPlaceholders = Array.from({ length: 12 }, (_, index) => index);
   protected readonly view = signal<WatchlistView | null>(null);
   protected readonly heroBackdropPath = signal<string | null | undefined>(undefined);
@@ -99,7 +104,13 @@ export class WatchlistComponent implements OnDestroy {
   protected readonly userListsError = signal('');
   protected readonly busyListId = signal<string | null>(null);
   protected readonly totalPages = computed(() => Math.max(1, this.view()?.totalPages ?? 1));
-  protected readonly pageNumbers = computed(() => Array.from({ length: this.totalPages() }, (_, index) => index + 1));
+  protected readonly displayedPage = computed(() => this.view()?.page ?? this.page());
+  protected readonly pageNumbers = computed(() => {
+    const last = this.totalPages();
+    const current = this.displayedPage();
+    return [...new Set([1, current - 1, current, current + 1, last])]
+      .filter((page) => page >= 1 && page <= last).sort((left, right) => left - right);
+  });
   protected readonly visibleItems = computed(() => {
     const items = this.view()?.content ?? [];
     return this.upcomingMode() === 'HIDE' ? items.filter((item) => item.status !== 'UPCOMING') : items;
@@ -112,6 +123,9 @@ export class WatchlistComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastNotificationsService);
   private request?: Subscription;
+  private loadGeneration = 0;
+  private destroyed = false;
+  private pendingSync: WatchlistSyncCause | null = null;
   private listRequests = new Subscription();
   private cardActionRequests = new Subscription();
 
@@ -169,12 +183,14 @@ export class WatchlistComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.request?.unsubscribe();
     this.listRequests.unsubscribe();
     this.cardActionRequests.unsubscribe();
   }
 
-  protected load(preserveExisting = false): void {
+  protected load(preserveExisting = false, repairPage = true): void {
+    if (this.destroyed) return;
     const user = this.session.user();
     if (!user) {
       void this.router.navigateByUrl('/login');
@@ -182,6 +198,10 @@ export class WatchlistComponent implements OnDestroy {
     }
     const keepCurrentView = preserveExisting && this.status() === 'ready' && this.view() !== null;
     this.request?.unsubscribe();
+    const generation = ++this.loadGeneration;
+    const requestedPage = this.page();
+    this.readPending.set(true);
+    if (this.pendingSync) this.syncState.set('updating');
     if (!keepCurrentView) {
       this.status.set('loading');
       this.heroBackdropPath.set(undefined);
@@ -189,17 +209,28 @@ export class WatchlistComponent implements OnDestroy {
       this.heroBackdropFailed.set(false);
       this.error.set('');
     }
-    this.request = this.api.getView(user.id, {
+    const request = this.api.getView(user.id, {
       type: this.type(),
       genre: this.genre(),
       status: this.filterStatus(),
       sort: this.sort(),
       direction: this.direction(),
-      page: this.page(),
+      page: requestedPage,
       size: this.pageSize,
       includeGenreOptions: true,
     }).subscribe({
       next: (view) => {
+        if (generation !== this.loadGeneration || this.destroyed) return;
+        const lastPage = Math.max(1, view.totalPages);
+        if (requestedPage > lastPage) {
+          this.page.set(lastPage);
+          if (repairPage) {
+            this.load(keepCurrentView, false);
+          } else {
+            this.failLoad(null, keepCurrentView);
+          }
+          return;
+        }
         if (view.availableGenres) {
           const genres = view.availableGenres;
           const selectedGenre = this.genre();
@@ -208,7 +239,7 @@ export class WatchlistComponent implements OnDestroy {
           )) {
             this.genre.set(null);
             this.page.set(1);
-            this.load(true);
+            this.load(keepCurrentView, repairPage);
             return;
           }
         }
@@ -218,19 +249,53 @@ export class WatchlistComponent implements OnDestroy {
         this.heroBackdropFailed.set(false);
         this.view.set(view);
         this.status.set('ready');
+        this.readPending.set(false);
+        this.syncState.set(this.pendingSync === 'uncertain' ? 'uncertain-checked' : 'current');
+        this.pendingSync = null;
       },
       error: (error: unknown) => {
-        if (keepCurrentView) {
-          this.toasts.error(this.homeCopy.genericError);
-          return;
-        }
-        this.heroBackdropLoading.set(false);
-        this.status.set('error');
-        this.error.set(error instanceof HttpErrorResponse && error.status === 0
-          ? this.homeCopy.actionConnectionError
-          : this.homeCopy.genericError);
+        if (generation === this.loadGeneration && !this.destroyed) this.failLoad(error, keepCurrentView);
       },
     });
+    if (generation === this.loadGeneration) this.request = request;
+  }
+
+  private failLoad(error: unknown, keepCurrentView: boolean): void {
+    this.readPending.set(false);
+    if (this.pendingSync) {
+      this.syncState.set(this.pendingSync === 'confirmed' ? 'confirmed-read-failed' : 'uncertain-read-failed');
+    }
+    const denied = error instanceof HttpErrorResponse && [401, 403, 404].includes(error.status);
+    if (keepCurrentView && !denied) {
+      if (!this.pendingSync) this.toasts.error(this.homeCopy.genericError);
+      return;
+    }
+    if (denied) this.view.set(null);
+    this.heroBackdropLoading.set(false);
+    this.status.set('error');
+    this.error.set(error instanceof HttpErrorResponse && error.status === 0
+      ? this.homeCopy.actionConnectionError
+      : this.homeCopy.genericError);
+  }
+
+  protected retrySynchronization(): void {
+    if (this.readPending()) return;
+    if (this.syncState() === 'uncertain-checked') this.pendingSync = 'uncertain';
+    this.load(true);
+  }
+
+  private synchronizeAfterWrite(cause: WatchlistSyncCause): void {
+    this.pendingSync = cause;
+    this.load(true);
+  }
+
+  private writeSynchronizationPending(): boolean {
+    const state = this.syncState();
+    return state === 'updating' || state === 'confirmed-read-failed' || state === 'uncertain-read-failed';
+  }
+
+  private writeOutcomeIsUncertain(error: unknown): boolean {
+    return !(error instanceof HttpErrorResponse) || ![400, 401, 403, 422, 429].includes(error.status);
   }
 
   protected selectType(type: WatchlistContentType | null): void {
@@ -273,21 +338,24 @@ export class WatchlistComponent implements OnDestroy {
   protected posterActionsFor(item: WatchlistCard): readonly ContentImageAction[] {
     const watched = item.card.viewerState?.watchStatus === 'WATCHED';
     const busy = this.busyId() === item.id || this.busyListId() !== null || this.watchDialogSaving();
+    const writeBlocked = busy || this.writeSynchronizationPending();
     return [
       {
         id: 'mark-watched',
         label: watched ? this.trendingCopy.watchAgain : this.trendingCopy.markWatched,
         icon: watched ? 'rewatch' : 'check',
-        disabled: busy || this.isUpcoming(item),
+        disabled: writeBlocked || this.isUpcoming(item),
       },
-      { id: 'remove-watchlist', label: this.copy.remove, icon: 'bookmark-filled', disabled: busy },
+      { id: 'remove-watchlist', label: this.copy.remove, icon: 'bookmark-filled', disabled: writeBlocked },
       { id: 'add-to-list', label: this.trendingCopy.addToList, icon: 'list', disabled: busy },
     ];
   }
 
   protected goToPage(page: number): void {
-    this.page.set(Math.max(1, Math.min(this.totalPages(), page)));
-    this.load();
+    const target = Math.max(1, Math.min(this.totalPages(), page));
+    if (target === this.page()) return;
+    this.page.set(target);
+    this.load(true);
   }
 
   protected title(item: WatchlistCard): string {
@@ -326,19 +394,29 @@ export class WatchlistComponent implements OnDestroy {
       this.openAddToList(item, selection.event);
       return;
     }
-    if (selection.action.id !== 'remove-watchlist' || this.busyId() || this.busyListId()) return;
+    if (selection.action.id !== 'remove-watchlist' || this.busyId() || this.busyListId()
+      || this.watchDialogSaving() || this.writeSynchronizationPending()) return;
     this.busyId.set(item.id);
     const remove = item.card.type === 'MOVIE'
       ? this.contentApi.removeFromWatchlist(item.id)
       : this.contentApi.removeSeriesFromWatchlist(item.id);
-    remove.subscribe({
-      next: () => { this.busyId.set(null); this.toasts.success(this.trendingCopy.watchlistRemoved); this.load(true); },
-      error: () => { this.busyId.set(null); this.toasts.error(this.copy.removeError); },
-    });
+    this.cardActionRequests.add(remove.subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.toasts.success(this.trendingCopy.watchlistRemoved);
+        this.synchronizeAfterWrite('confirmed');
+      },
+      error: (error: unknown) => {
+        this.busyId.set(null);
+        if (this.handleSessionError(error)) return;
+        if (this.writeOutcomeIsUncertain(error)) this.synchronizeAfterWrite('uncertain');
+        else this.toasts.error(this.copy.removeError);
+      },
+    }));
   }
 
   protected openWatchedDialog(item: WatchlistCard, event?: MouseEvent): void {
-    if (this.busyId() || this.busyListId() || this.isUpcoming(item)) return;
+    if (this.busyId() || this.busyListId() || this.isUpcoming(item) || this.writeSynchronizationPending()) return;
     if (!this.session.user()?.id) {
       void this.router.navigateByUrl('/login');
       return;
@@ -439,19 +517,19 @@ export class WatchlistComponent implements OnDestroy {
     this.cardActionRequests.add(request.subscribe({
       next: () => {
         this.watchDialogSaving.set(false);
-        this.updateWatchlistCard(item.id, {
-          watchStatus: 'WATCHED',
-          watchedEpisodeCount: item.card.type === 'SERIES'
-            ? item.card.numberOfEpisodes ?? item.card.viewerState?.watchedEpisodeCount ?? 0
-            : item.card.viewerState?.watchedEpisodeCount ?? 0,
-        });
         this.toasts.success(isRewatch ? this.trendingCopy.watchAgainSuccess : this.trendingCopy.markWatchedSuccess);
         this.closeWatchedDialog();
+        this.synchronizeAfterWrite('confirmed');
       },
       error: (error: unknown) => {
         this.watchDialogSaving.set(false);
         if (this.handleSessionError(error)) return;
-        this.toasts.error(this.trendingCopy.actionError);
+        if (this.writeOutcomeIsUncertain(error)) {
+          this.closeWatchedDialog();
+          this.synchronizeAfterWrite('uncertain');
+        } else {
+          this.toasts.error(this.trendingCopy.actionError);
+        }
       },
     }));
   }
@@ -477,12 +555,9 @@ export class WatchlistComponent implements OnDestroy {
     }, crypto.randomUUID()).subscribe({
       next: () => {
         this.watchDialogSaving.set(false);
-        this.updateWatchlistCard(item.id, {
-          watchStatus: 'WATCHED',
-          watchedEpisodeCount: item.card.numberOfEpisodes ?? item.card.viewerState?.watchedEpisodeCount ?? 0,
-        });
         this.toasts.success(isRewatch ? this.trendingCopy.watchAgainSuccess : this.trendingCopy.markWatchedSuccess);
         this.closeWatchedDialog();
+        this.synchronizeAfterWrite('confirmed');
         if (item.card.contentId) {
           this.postWatchRatingTarget.set({
             type: 'SERIES',
@@ -496,7 +571,12 @@ export class WatchlistComponent implements OnDestroy {
       error: (error: unknown) => {
         this.watchDialogSaving.set(false);
         if (this.handleSessionError(error)) return;
-        this.toasts.error(this.trendingCopy.actionError);
+        if (this.writeOutcomeIsUncertain(error)) {
+          this.closeWatchedDialog();
+          this.synchronizeAfterWrite('uncertain');
+        } else {
+          this.toasts.error(this.trendingCopy.actionError);
+        }
       },
     }));
   }
@@ -742,30 +822,6 @@ export class WatchlistComponent implements OnDestroy {
 
   private tmdbId(item: WatchlistCard): string | null {
     return item.card.tmdbId || item.card.seriesTmdbId || null;
-  }
-
-  private updateWatchlistCard(
-    id: string,
-    change: Partial<NonNullable<WatchlistCard['card']['viewerState']>>,
-  ): void {
-    this.view.update((view) => view ? {
-      ...view,
-      content: view.content.map((item) => item.id === id
-        ? {
-            ...item,
-            card: {
-              ...item.card,
-              viewerState: {
-                watchStatus: null,
-                watchedEpisodeCount: null,
-                releasedEpisodeCount: null,
-                ...item.card.viewerState,
-                ...change,
-              },
-            },
-          }
-        : item),
-    } : view);
   }
 
   private loadUserLists(pageNumber: number): void {
