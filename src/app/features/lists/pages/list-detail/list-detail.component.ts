@@ -18,7 +18,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDrag, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { distinctUntilChanged, map, of, Subscription, switchMap, throwError, type Observable } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
-import { ContentApiService, type ContentPageResult, type UserListSummary } from '../../../content/data-access/content-api.service';
+import { ContentApiService, type ContentPageResult, type UserListPickerOption } from '../../../content/data-access/content-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
 import { messageCatalog } from '../../../../shared/i18n/messages';
@@ -71,8 +71,8 @@ export class ListDetailComponent implements OnDestroy {
   protected readonly listMenuOpen = signal(false);
   protected readonly activeImageMenu = signal<string | null>(null);
   protected readonly listPickerItem = signal<ListDetailItem | null>(null);
-  protected readonly userLists = signal<UserListSummary[]>([]);
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   protected readonly userListsLoadingMore = signal(false);
   protected readonly busyItemActionId = signal<string | null>(null);
@@ -475,11 +475,11 @@ export class ListDetailComponent implements OnDestroy {
     if (this.listPickerItem()) this.loadUserLists(1);
   }
 
-  protected canToggleUserList(list: UserListSummary, item = this.listPickerItem()): boolean {
+  protected canToggleUserList(list: UserListPickerOption, item = this.listPickerItem()): boolean {
     return list.containsContent === true || (!!item && this.canAddContentToList(list, item));
   }
 
-  protected toggleUserList(list: UserListSummary): void {
+  protected toggleUserList(list: UserListPickerOption): void {
     const item = this.listPickerItem();
     const reference = item ? this.listContentReference(item) : null;
     if (!item || !reference || !this.canToggleUserList(list, item) || this.busyListId() !== null) return;
@@ -770,7 +770,7 @@ export class ListDetailComponent implements OnDestroy {
     } else {
       this.userListsLoadingMore.set(true);
     }
-    this.listPickerRequests.add(this.contentApi.getUserLists(userId, contentId, pageNumber).subscribe({
+    this.listPickerRequests.add(this.contentApi.getListPickerOptions(contentId, pageNumber).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((lists) => pageNumber === 1 ? response.content : [...lists, ...response.content]);
@@ -817,7 +817,7 @@ export class ListDetailComponent implements OnDestroy {
     return null;
   }
 
-  private canAddContentToList(list: UserListSummary, item: ListDetailItem): boolean {
+  private canAddContentToList(list: UserListPickerOption, item: ListDetailItem): boolean {
     const type = item.card?.type;
     if (!type || !this.listContentReference(item)) return false;
     if (list.itemScope === null || list.itemScope === 'MIXED') return true;

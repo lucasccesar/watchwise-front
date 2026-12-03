@@ -14,7 +14,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angul
 import { Router } from '@angular/router';
 import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../core/session/session.service';
-import { ContentApiService, ContentPageResult, UserListDetailItem, UserListSummary } from '../../../features/content/data-access/content-api.service';
+import { ContentApiService, ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../features/content/data-access/content-api.service';
 import { messageCatalog } from '../../i18n/messages';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
 import { CheckIconComponent } from '../check-icon/check-icon.component';
@@ -73,8 +73,8 @@ export class ContentImageActionsComponent implements OnDestroy {
   protected readonly menuViewportMargin = { top: 72, right: 12, bottom: 12, left: 12 };
   protected readonly listPickerOpen = signal(false);
   protected readonly listPickerPosition = signal<{ top: number; left: number } | null>(null);
-  protected readonly userLists = signal<UserListSummary[]>([]);
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly listStatus = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly listError = signal('');
   protected readonly listLoadingMore = signal(false);
@@ -158,7 +158,7 @@ export class ContentImageActionsComponent implements OnDestroy {
     this.actionSelected.emit({ action, event });
   }
 
-  protected canToggleList(list: UserListSummary): boolean {
+  protected canToggleList(list: UserListPickerOption): boolean {
     if (list.containsContent) return true;
     const scope = list.itemScope;
     const type = this.listTarget?.type;
@@ -168,7 +168,7 @@ export class ContentImageActionsComponent implements OnDestroy {
     return false;
   }
 
-  protected toggleList(list: UserListSummary): void {
+  protected toggleList(list: UserListPickerOption): void {
     const target = this.listTarget;
     const userId = this.session.user()?.id;
     if (!target || !userId || this.busyListId() || !this.canToggleList(list)) return;
@@ -302,7 +302,7 @@ export class ContentImageActionsComponent implements OnDestroy {
   }
 
   private updateListMembership(listId: string, containsContent: boolean): void {
-    const update = (list: UserListSummary): UserListSummary => list.id === listId
+    const update = (list: UserListPickerOption): UserListPickerOption => list.id === listId
       ? { ...list, containsContent, itemsCount: Math.max(0, (list.itemsCount ?? 0) + (containsContent ? 1 : -1)) }
       : list;
     this.userLists.update((lists) => lists.map(update));
@@ -314,7 +314,7 @@ export class ContentImageActionsComponent implements OnDestroy {
     this.listStatus.set('loading');
     this.listError.set('');
     if (page > 1) this.listLoadingMore.set(true);
-    this.listRequests.add(this.contentApi.getUserLists(userId, contentId, page).subscribe({
+    this.listRequests.add(this.contentApi.getListPickerOptions(contentId, page).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((lists) => page === 1 ? response.content : [...lists, ...response.content]);

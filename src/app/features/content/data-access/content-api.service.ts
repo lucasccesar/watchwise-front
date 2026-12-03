@@ -493,12 +493,12 @@ export interface ContentPageResult<T> {
   hasNext: boolean;
 }
 
-export interface UserListSummary {
+export interface UserListPickerOption {
   id: string;
   name: string;
-  itemsCount?: number;
+  itemsCount: number;
   visibility: 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
-  containsContent: boolean | null;
+  containsContent: boolean;
   itemScope: 'MOVIE_OR_SERIES' | 'SEASON' | 'EPISODE' | 'LIST' | 'MIXED' | null;
 }
 
@@ -694,17 +694,16 @@ export class ContentApiService {
     );
   }
 
-  getUserLists(
-    userId: string,
+  getListPickerOptions(
     contentId: string,
     page: number,
-  ): Observable<ContentPageResult<UserListSummary>> {
+  ): Observable<ContentPageResult<UserListPickerOption>> {
     const params = new HttpParams()
       .set('page', page)
       .set('size', 10)
       .set('contentId', contentId);
-    return this.http.get<ContentPageResult<UserListSummary>>(
-      `/api/v1/users/${encodeURIComponent(userId)}/lists`,
+    return this.http.get<ContentPageResult<UserListPickerOption>>(
+      '/api/v1/users/me/lists/content-picker',
       { params },
     );
   }

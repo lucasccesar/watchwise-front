@@ -1922,7 +1922,7 @@ DELETE /diary/{diaryEntryId}
 ### Lista, watchlist e dropped
 
 ```http
-GET /users/{userId}/lists?contentId={contentId}
+GET /users/me/lists/content-picker?page=1&size=10&contentId={contentId}
 POST /lists/{listId}/items
 DELETE /lists/{listId}/items/{itemId}
 ```
@@ -1992,7 +1992,7 @@ DELETE /diary/series/{seriesTmdbId}
 Usar o mesmo fluxo de Movie, trocando o tipo e a rota:
 
 ```http
-GET /users/{userId}/lists?contentId={contentId}
+GET /users/me/lists/content-picker?page=1&size=10&contentId={contentId}
 POST /lists/{listId}/items
 DELETE /lists/{listId}/items/{itemId}
 POST /users/me/watchlist/SERIES
@@ -2042,7 +2042,7 @@ não possui watchlist ou dropped próprios; esses estados pertencem a Movie e
 Series. A temporada pode ser adicionada a uma lista:
 
 ```http
-GET /users/{userId}/lists?contentId={contentId}
+GET /users/me/lists/content-picker?page=1&size=10&contentId={contentId}
 POST /lists/{listId}/items
 DELETE /lists/{listId}/items/{itemId}
 ```
@@ -2099,7 +2099,7 @@ DELETE /diary/{diaryEntryId}
 ### Lista
 
 ```http
-GET /users/{userId}/lists?contentId={contentId}
+GET /users/me/lists/content-picker?page=1&size=10&contentId={contentId}
 POST /lists/{listId}/items
 DELETE /lists/{listId}/items/{itemId}
 ```

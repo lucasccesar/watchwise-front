@@ -36,7 +36,7 @@ import {
   MovieVideo,
   ContentPageStats,
   ReviewSort,
-  UserListSummary,
+  UserListPickerOption,
 } from '../../data-access/content-api.service';
 import { movieMessages } from '../../i18n/movie.messages';
 import { getVideoPlatformLabel } from '../../utils/content-video.utils';
@@ -127,9 +127,9 @@ export class MovieComponent implements OnInit, OnDestroy {
   protected readonly commentDraft = signal('');
   protected readonly commentHasSpoiler = signal(false);
   protected readonly replyTo = signal<ContentComment | null>(null);
-  protected readonly userLists = signal<UserListSummary[]>([]);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
   protected readonly listsExpanded = signal(false);
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<PageStatus>('loading');
   protected readonly userListsError = signal('');
   protected readonly following = signal<FollowingUser[]>([]);
@@ -610,7 +610,7 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.userListsStatus.set('loading');
     this.userListsError.set('');
     this.requestSubscriptions.add(
-      this.api.getUserLists(userId, contentId, pageNumber).subscribe({
+      this.api.getListPickerOptions(contentId, pageNumber).subscribe({
         next: (response) => {
           this.userListsPage.set(response);
           this.userLists.update((current) =>
@@ -627,7 +627,7 @@ export class MovieComponent implements OnInit, OnDestroy {
     );
   }
 
-  protected toggleMovieInList(list: UserListSummary): void {
+  protected toggleMovieInList(list: UserListPickerOption): void {
     if (
       this.actionPending() ||
       (list.containsContent !== true && !this.canAddContentToList(list))
@@ -652,8 +652,8 @@ export class MovieComponent implements OnInit, OnDestroy {
     });
   }
 
-  private updateMovieListMembership(list: UserListSummary, containsContent: boolean): void {
-    const updateList = (current: UserListSummary): UserListSummary => {
+  private updateMovieListMembership(list: UserListPickerOption, containsContent: boolean): void {
+    const updateList = (current: UserListPickerOption): UserListPickerOption => {
       if (current.id !== list.id) return current;
       const wasInList = current.containsContent === true;
       const countDelta = Number(containsContent) - Number(wasInList);
@@ -676,7 +676,7 @@ export class MovieComponent implements OnInit, OnDestroy {
     });
   }
 
-  protected canAddContentToList(list: UserListSummary): boolean {
+  protected canAddContentToList(list: UserListPickerOption): boolean {
     return list.itemScope === null || list.itemScope === 'MOVIE_OR_SERIES';
   }
 

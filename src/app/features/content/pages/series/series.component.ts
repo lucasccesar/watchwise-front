@@ -31,7 +31,7 @@ import {
   SeriesEpisodeSummary,
   SeriesPage,
   SeriesSeasonSummary,
-  UserListSummary,
+  UserListPickerOption,
 } from '../../data-access/content-api.service';
 import { movieMessages } from '../../i18n/movie.messages';
 import { getVideoPlatformLabel } from '../../utils/content-video.utils';
@@ -137,8 +137,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
   protected readonly peoplePane = signal<'watched' | 'watching'>('watched');
   protected readonly providersExpanded = signal(false);
   protected readonly listsExpanded = signal(false);
-  protected readonly userLists = signal<UserListSummary[]>([]);
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<PageStatus>('loading');
   protected readonly userListsError = signal('');
   protected readonly watchDateMode = signal<WatchDateMode>('today');
@@ -985,7 +985,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.requests.add(this.api.getUserLists(userId, contentId, pageNumber).subscribe({
+    this.requests.add(this.api.getListPickerOptions(contentId, pageNumber).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -998,7 +998,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }));
   }
 
-  protected toggleSeriesInList(list: UserListSummary): void {
+  protected toggleSeriesInList(list: UserListPickerOption): void {
     if (this.actionPending() || (list.containsContent !== true && !this.canAddContentToList(list))) return;
     if (list.containsContent) {
       this.runAction(this.findSeriesItemInList(list.id, this.contentId(), 1).pipe(
@@ -1015,8 +1015,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
     });
   }
 
-  private updateSeriesListMembership(list: UserListSummary, containsContent: boolean): void {
-    const updateList = (current: UserListSummary): UserListSummary => {
+  private updateSeriesListMembership(list: UserListPickerOption, containsContent: boolean): void {
+    const updateList = (current: UserListPickerOption): UserListPickerOption => {
       if (current.id !== list.id) return current;
       const wasInList = current.containsContent === true;
       const countDelta = Number(containsContent) - Number(wasInList);
@@ -1052,7 +1052,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }));
   }
 
-  protected canAddContentToList(list: UserListSummary): boolean {
+  protected canAddContentToList(list: UserListPickerOption): boolean {
     return list.itemScope === null || list.itemScope === 'MOVIE_OR_SERIES';
   }
 

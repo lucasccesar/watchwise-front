@@ -19,7 +19,7 @@ import {
   MovieVideo,
   SeriesChildCard,
   UserListDetail,
-  UserListSummary,
+  UserListPickerOption,
 } from '../../data-access/content-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
@@ -100,8 +100,8 @@ export class EpisodeComponent implements OnDestroy {
   });
   protected readonly selectedRating = signal(0);
   protected readonly reviewText = signal('');
-  protected readonly userLists = signal<UserListSummary[]>([]);
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<LoadState>('loading');
   protected readonly userListsError = signal('');
   protected readonly listsExpanded = signal(false);
@@ -485,7 +485,7 @@ export class EpisodeComponent implements OnDestroy {
     if (!userId || !contentId) return;
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.communityRequests.add(this.api.getUserLists(userId, contentId, pageNumber).subscribe({
+    this.communityRequests.add(this.api.getListPickerOptions(contentId, pageNumber).subscribe({
       next: response => {
         this.userListsPage.set(response);
         this.userLists.update(current => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -501,11 +501,11 @@ export class EpisodeComponent implements OnDestroy {
     if (expanded && !this.userListsPage()) this.loadUserLists(1);
   }
 
-  protected canAddEpisodeToList(list: UserListSummary): boolean {
+  protected canAddEpisodeToList(list: UserListPickerOption): boolean {
     return list.itemScope === null || list.itemScope === 'EPISODE' || list.itemScope === 'MIXED';
   }
 
-  protected toggleEpisodeInList(list: UserListSummary): void {
+  protected toggleEpisodeInList(list: UserListPickerOption): void {
     const page = this.page();
     if (!page || this.busy() || (list.containsContent !== true && !this.canAddEpisodeToList(list))) return;
     this.busy.set(true);
@@ -519,7 +519,7 @@ export class EpisodeComponent implements OnDestroy {
     request.subscribe({
       next: () => {
         const containsContent = list.containsContent !== true;
-        const update = (item: UserListSummary): UserListSummary => item.id === list.id
+        const update = (item: UserListPickerOption): UserListPickerOption => item.id === list.id
           ? { ...item, containsContent, ...(item.itemsCount === undefined ? {} : { itemsCount: Math.max(0, item.itemsCount + (containsContent ? 1 : -1)) }) }
           : item;
         this.userLists.update(items => items.map(update));

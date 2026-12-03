@@ -35,7 +35,7 @@ import { messageCatalog } from '../../../../shared/i18n/messages';
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { movieMessages } from '../../i18n/movie.messages';
 import { sortCrewByRole } from '../../utils/crew-order';
-import { ContentApiService, ContentComment, ContentPageStats, ContentPageResult, ContentReview, ContentSeasonSelection, ReviewSort, SeasonContentPage, SeasonEpisodeCard, SeriesChildCard, UserListSummary } from '../../data-access/content-api.service';
+import { ContentApiService, ContentComment, ContentPageStats, ContentPageResult, ContentReview, ContentSeasonSelection, ReviewSort, SeasonContentPage, SeasonEpisodeCard, SeriesChildCard, UserListPickerOption } from '../../data-access/content-api.service';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
 import { WatchLogDialogComponent, WatchLogSubmission } from '../../../../shared/components/watch-log-dialog/watch-log-dialog.component';
@@ -88,8 +88,8 @@ export class SeasonComponent implements OnDestroy {
   protected readonly reviewSort = signal<ReviewSort>('POPULAR');
   protected readonly activeSeasonMenu = signal<string | null>(null);
   protected readonly activeEpisodeMenu = signal<string | null>(null);
-  protected readonly userLists = signal<UserListSummary[]>([]);
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<PageStatus>('loading');
   protected readonly userListsError = signal('');
   protected readonly listsOpen = signal(false);
@@ -984,7 +984,7 @@ export class SeasonComponent implements OnDestroy {
     }
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.requests.add(this.api.getUserLists(userId, contentId, pageNumber).subscribe({
+    this.requests.add(this.api.getListPickerOptions(contentId, pageNumber).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -997,11 +997,11 @@ export class SeasonComponent implements OnDestroy {
     }));
   }
 
-  protected canAddToList(list: UserListSummary): boolean {
+  protected canAddToList(list: UserListPickerOption): boolean {
     return list.itemScope === null || list.itemScope === 'SEASON' || list.itemScope === 'MIXED';
   }
 
-  protected toggleSeasonInList(list: UserListSummary): void {
+  protected toggleSeasonInList(list: UserListPickerOption): void {
     if (this.actionPending() || (list.containsContent !== true && !this.canAddToList(list))) return;
     this.listsOpen.set(false);
     if (list.containsContent) {
@@ -1019,8 +1019,8 @@ export class SeasonComponent implements OnDestroy {
     });
   }
 
-  private updateSeasonListMembership(list: UserListSummary, containsContent: boolean): void {
-    const updateList = (current: UserListSummary): UserListSummary => {
+  private updateSeasonListMembership(list: UserListPickerOption, containsContent: boolean): void {
+    const updateList = (current: UserListPickerOption): UserListPickerOption => {
       if (current.id !== list.id) return current;
       const wasInList = current.containsContent === true;
       const countDelta = Number(containsContent) - Number(wasInList);

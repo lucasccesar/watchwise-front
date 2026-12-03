@@ -27,7 +27,7 @@ import { RatingDialogComponent, type RatingDialogSubmission, type RatingDialogVa
 import { SeriesBulkWatchDialogComponent, type SeriesBulkWatchSubmission } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
 import { PostWatchRatingFlowComponent, type PostWatchRatingSaved, type PostWatchRatingTarget } from '../../../../shared/components/post-watch-rating-flow/post-watch-rating-flow.component';
 import { tmdbImageUrl as buildTmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
-import { ContentApiService, ContentPageResult, UserListDetailItem, UserListSummary } from '../../../content/data-access/content-api.service';
+import { ContentApiService, ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../content/data-access/content-api.service';
 import {
   TrendingApiService,
   TrendingCard,
@@ -89,9 +89,9 @@ export class TrendingComponent implements OnInit, OnDestroy {
   protected readonly listPickerPosition = signal<{ top: number; right: number } | null>(null);
   protected readonly listDialogOpener = signal<HTMLElement | null>(null);
   protected readonly listContentId = signal('');
-  protected readonly userLists = signal<UserListSummary[]>([]);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
   protected readonly listSkeletonRows = [0, 1, 2];
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly userListsLoadingMore = signal(false);
   protected readonly userListsError = signal('');
@@ -335,11 +335,11 @@ export class TrendingComponent implements OnInit, OnDestroy {
     return this.busyCardActionIds().has(this.cardActionKey(card));
   }
 
-  protected canAddToList(list: UserListSummary): boolean {
+  protected canAddToList(list: UserListPickerOption): boolean {
     return list.itemScope === null || list.itemScope === 'MOVIE_OR_SERIES';
   }
 
-  protected addCardToList(list: UserListSummary): void {
+  protected addCardToList(list: UserListPickerOption): void {
     const card = this.listDialogCard();
     const removing = list.containsContent === true;
     if (!card || (!removing && !this.canAddToList(list)) || this.busyListId()) return;
@@ -637,7 +637,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
     void this.router.navigateByUrl('/lists/create');
   }
 
-  protected canToggleList(list: UserListSummary): boolean {
+  protected canToggleList(list: UserListPickerOption): boolean {
     return list.containsContent === true || this.canAddToList(list);
   }
 
@@ -675,7 +675,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
       this.userListsLoadingMore.set(true);
     }
 
-    this.listRequests.add(this.contentApi.getUserLists(userId, contentId, pageNumber).subscribe({
+    this.listRequests.add(this.contentApi.getListPickerOptions(contentId, pageNumber).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((lists) => pageNumber === 1 ? response.content : [...lists, ...response.content]);

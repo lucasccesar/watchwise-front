@@ -93,7 +93,7 @@ Quando o menu de usuário/denúncia é exibido (por exemplo, em itens do feed e 
 - `GET /api/v1/contents/{contentId}/page` — consulta dados do conteúdo.
 - `POST /api/v1/diary` ou `POST /api/v1/diary/bulk` — registra filme/série como assistido.
 - `POST /api/v1/users/me/watchlist/{MOVIE|SERIES}` e `DELETE /api/v1/users/me/watchlist/{MOVIE|SERIES}/{entryId}` — adiciona ou remove da Watchlist.
-- `GET /api/v1/users/{userId}/lists?page={página}&size=10&contentId={contentId}` — carrega listas compatíveis com o conteúdo.
+- `GET /api/v1/users/me/lists/content-picker?page={página}&size=10&contentId={contentId}` — carrega as próprias listas, com escopo, contagem e pertencimento para o seletor.
 - `GET /api/v1/lists/{listId}?page={página}&size=30&type={tipo}` — consulta itens para verificar associação.
 - `POST /api/v1/lists/{listId}/items` e `DELETE /api/v1/lists/{listId}/items/{itemId}` — adiciona/remove conteúdo de uma lista.
 - `POST /api/v1/users/me/lists/bulk` — cria uma lista com o conteúdo selecionado.
@@ -197,7 +197,7 @@ O campo `recentActivity` do resumo contém `id` e `source` além da referência 
 
 - `DELETE /api/v1/users/me/watchlist/MOVIE/{entryId}` ou `DELETE /api/v1/users/me/watchlist/SERIES/{entryId}` — remove item da Watchlist.
 - `POST /api/v1/diary` ou `POST /api/v1/diary/bulk` — registra conteúdo como assistido.
-- Para adicionar/remover de uma lista do usuário, usa `GET /api/v1/users/{userId}/lists?page={página}&size=10&contentId={contentId}`, `GET /api/v1/lists/{listId}?page={página}&size=30&type={tipo}`, `POST /api/v1/lists/{listId}/items` ou `DELETE /api/v1/lists/{listId}/items/{itemId}`.
+- Para adicionar/remover de uma lista do usuário, usa `GET /api/v1/users/me/lists/content-picker?page={página}&size=10&contentId={contentId}`, `GET /api/v1/lists/{listId}?page={página}&size=30&type={tipo}`, `POST /api/v1/lists/{listId}/items` ou `DELETE /api/v1/lists/{listId}/items/{itemId}`.
 - `POST /api/v1/users/me/lists/bulk` — cria uma lista diretamente a partir do item.
 
 ### `/lists` — minhas listas

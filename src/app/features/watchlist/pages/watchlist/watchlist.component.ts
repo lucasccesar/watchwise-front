@@ -12,7 +12,7 @@ import { ToastNotificationsService } from '../../../../shared/components/toast-n
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
-import { ContentPageResult, UserListDetailItem, UserListSummary } from '../../../content/data-access/content-api.service';
+import { ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../content/data-access/content-api.service';
 import { WatchlistApiService, WatchlistCard, WatchlistContentType, WatchlistSort, WatchlistStatus, WatchlistView } from '../../data-access/watchlist-api.service';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { RatingDialogComponent, type RatingDialogSubmission, type RatingDialogValue } from '../../../../shared/components/rating-dialog/rating-dialog.component';
@@ -97,8 +97,8 @@ export class WatchlistComponent implements OnDestroy {
   protected readonly listDialogOpener = signal<HTMLElement | null>(null);
   protected readonly listSkeletonRows = [0, 1, 2];
   protected readonly listContentId = signal('');
-  protected readonly userLists = signal<UserListSummary[]>([]);
-  protected readonly userListsPage = signal<ContentPageResult<UserListSummary> | null>(null);
+  protected readonly userLists = signal<UserListPickerOption[]>([]);
+  protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly userListsLoadingMore = signal(false);
   protected readonly userListsError = signal('');
@@ -635,15 +635,15 @@ export class WatchlistComponent implements OnDestroy {
     }));
   }
 
-  protected canAddToList(list: UserListSummary): boolean {
+  protected canAddToList(list: UserListPickerOption): boolean {
     return list.itemScope === null || list.itemScope === 'MOVIE_OR_SERIES';
   }
 
-  protected canToggleList(list: UserListSummary): boolean {
+  protected canToggleList(list: UserListPickerOption): boolean {
     return list.containsContent === true || this.canAddToList(list);
   }
 
-  protected addCardToList(list: UserListSummary): void {
+  protected addCardToList(list: UserListPickerOption): void {
     const item = this.listDialogCard();
     const removing = list.containsContent === true;
     const tmdbId = item ? this.tmdbId(item) : null;
@@ -841,7 +841,7 @@ export class WatchlistComponent implements OnDestroy {
       this.userListsLoadingMore.set(true);
     }
 
-    this.listRequests.add(this.contentApi.getUserLists(userId, contentId, pageNumber).subscribe({
+    this.listRequests.add(this.contentApi.getListPickerOptions(contentId, pageNumber).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((lists) => pageNumber === 1 ? response.content : [...lists, ...response.content]);
