@@ -6740,6 +6740,7 @@
   }
 
   .profile-page--overview .profile-hero-actions {
+    z-index: 3;
     top: 16px;
     right: 16px;
   }

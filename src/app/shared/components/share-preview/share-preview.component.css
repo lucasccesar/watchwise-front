@@ -193,9 +193,10 @@
 .share-dialog--profile button:focus-visible,.share-dialog--profile input:focus-visible,.profile-share-preview:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 @media (max-width: 760px) {
-  .share-dialog--profile { width: min(100%, 560px); }
+  .share-dialog--profile { width: min(100%, 560px); grid-template-rows: auto auto; }
   .profile-share-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
   .profile-share-preview { width: min(324px, 100%); height: auto; min-height: 0; aspect-ratio: 9 / 16; }
+  .share-dialog--profile .profile-share-preview { align-self: start; }
 }
 @media (max-width: 600px) {
   .share-layer--profile { align-items: end; padding: 8px; }
