@@ -2,13 +2,12 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { map, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import {
   ContentApiService,
   ContentComment,
   DiaryEntryRecord,
-  SeriesPage,
 } from '../../../content/data-access/content-api.service';
 import { ProfileApiService, PublicUserProfile } from '../../../profile/data-access/profile-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
@@ -491,6 +490,8 @@ export class DiaryReviewDetailComponent {
   private load(entryId: string): void {
     this.entry.set(null);
     this.reviewerProfile.set(null);
+    this.parentTitle.set('');
+    this.backdrop.set(null);
     this.comments.set([]);
     this.status.set('loading');
     this.commentsStatus.set('loading');
@@ -537,23 +538,28 @@ export class DiaryReviewDetailComponent {
   private loadBackdrop(entry: DiaryEntryRecord): void {
     const ref = entry.content;
     if (!ref) return;
-    if (ref.type === 'EPISODE' && ref.seriesTmdbId) {
-      this.api.createSeriesReference(ref.seriesTmdbId).pipe(
-        switchMap((series) => this.api.getSeriesPage(series.id)),
-      ).subscribe({ next: (page: SeriesPage) => { this.parentTitle.set(page.details.title || ''); this.setBackdrop(page.details.backdropPath); } });
-      return;
-    }
-    if ((ref.type === 'SERIES' || ref.type === 'SEASON') && (ref.seriesTmdbId || ref.tmdbId)) {
-      this.api.createSeriesReference(ref.seriesTmdbId || ref.tmdbId || '').pipe(
-        switchMap((series) => this.api.getSeriesPage(series.id)),
-      ).subscribe({ next: (page: SeriesPage) => { this.parentTitle.set(page.details.title || ''); this.setBackdrop(page.details.backdropPath); } });
+    const seriesTmdbId = ref.type === 'EPISODE'
+      ? ref.seriesTmdbId
+      : ref.type === 'SERIES' || ref.type === 'SEASON' ? ref.seriesTmdbId || ref.tmdbId : null;
+    if (seriesTmdbId) {
+      this.api.createSeriesReference(seriesTmdbId).pipe(
+        switchMap((series) => this.api.getBackdropDetails(series.id).pipe(
+          map((details) => details.contentId === series.id && details.type === 'SERIES' ? details : null),
+        )),
+      ).subscribe({
+        next: (details) => {
+          if (this.entry()?.id !== entry.id || !details) return;
+          this.parentTitle.set(details.title || '');
+          this.setBackdrop(details.backdropPath);
+        },
+        error: () => { /* The record remains available without parent metadata. */ },
+      });
       return;
     }
     if (ref.type === 'MOVIE') {
-      this.backdrop.set(null);
       if (!ref.id) return;
 
-      this.api.getMovieDetails(ref.id).subscribe({
+      this.api.getBackdropDetails(ref.id).subscribe({
         next: (details) => {
           if (this.entry()?.id === entry.id && details.contentId === ref.id && details.type === 'MOVIE') {
             this.setBackdrop(details.backdropPath);

@@ -331,6 +331,8 @@ export interface MovieProvider {
   watchUrl: string | null;
 }
 
+type BackdropDetails = Pick<MovieDetails, 'contentId' | 'title' | 'backdropPath'> & { type: 'MOVIE' | 'SERIES' };
+
 export interface MovieDetails {
   contentId: string;
   type: 'MOVIE';
@@ -654,8 +656,8 @@ export class ContentApiService {
     return this.http.get<ContentPage>(`/api/v1/contents/${encodeURIComponent(contentId)}/page`);
   }
 
-  getMovieDetails(contentId: string): Observable<Pick<MovieDetails, 'contentId' | 'type' | 'backdropPath'>> {
-    return this.http.get<Pick<MovieDetails, 'contentId' | 'type' | 'backdropPath'>>(
+  getBackdropDetails(contentId: string): Observable<BackdropDetails> {
+    return this.http.get<BackdropDetails>(
       `/api/v1/contents/${encodeURIComponent(contentId)}/details`,
     );
   }

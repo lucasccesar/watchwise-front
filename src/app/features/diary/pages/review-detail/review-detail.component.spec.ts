@@ -25,6 +25,8 @@ const review = {
   card: { title: 'Um filme', backdropPath: '/author.svg', posterPath: '/poster.svg' },
 };
 const comment = { id: 'comment', body: 'Comentário', likedByMe: true };
+const seriesDetailsUrl = '/api/v1/contents/series/details';
+const seriesDetails = { contentId: 'series', type: 'SERIES', title: 'Série', backdropPath: '/series.svg' };
 const movieDetails = { contentId: movieId, type: 'MOVIE', backdropPath: '/viewer.svg' };
 
 function openReview(firstId: string, responses: Record<string, unknown> = {}, internal = false) {
@@ -39,9 +41,7 @@ function openReview(firstId: string, responses: Record<string, unknown> = {}, in
     if (Object.hasOwn(responses, url)) return responses[url];
     if (url === detailsUrl) return of(movieDetails);
     if (url === legacyUrl) return of({ details: movieDetails });
-    if (url === '/api/v1/contents/series/page') {
-      return of({ details: { title: 'Série', backdropPath: '/series.svg' }, metadata: {}, stats: {}, viewerState: {}, sections: {} });
-    }
+    if (url === seriesDetailsUrl) return of(seriesDetails);
     if (url.endsWith('/comments')) return of({ content: [comment] });
     const key = url.split('/').at(-1) as keyof typeof entries;
     if (Object.hasOwn(entries, key)) return of(entries[key]);
@@ -124,10 +124,20 @@ describe('Fundo de review e registro de filme', () => {
     expect(component['backdrop']()).toContain('/series.svg');
   });
 
-  it('preserva a referência e a página da série para episódios', () => {
+  it('ignora o detalhe do pai recebido após abrir um registro de filme', () => {
+    const pending = new Subject();
+    const { component, paramMap } = openReview('episode', { [seriesDetailsUrl]: pending });
+    paramMap.next(convertToParamMap({ entryId: 'own' }));
+    pending.next(seriesDetails);
+    expect(component['contentTitle']()).toBe('Um filme');
+    expect(component['backdrop']()).toBe(viewerBackdrop);
+  });
+
+  it('preserva a referência e lê título e fundo do pai pelo detalhe resumido', () => {
     const { component, get, post } = openReview('episode');
     expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/contents/reference', { type: 'SERIES', tmdbId: '42' });
-    expect(get).toHaveBeenCalledWith('/api/v1/contents/series/page');
+    expect(get).toHaveBeenCalledWith(seriesDetailsUrl);
+    expect(get).not.toHaveBeenCalledWith('/api/v1/contents/series/page');
     expect(get).not.toHaveBeenCalledWith(detailsUrl);
     expect(component['contentTitle']()).toBe('Série');
     expect(component['backdrop']()).toContain('/series.svg');
