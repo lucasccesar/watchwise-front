@@ -501,6 +501,7 @@ export interface UserListPickerOption {
   itemsCount: number;
   visibility: 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
   containsContent: boolean;
+  contentItemId?: string | null;
   itemScope: 'MOVIE_OR_SERIES' | 'SEASON' | 'EPISODE' | 'LIST' | 'MIXED' | null;
 }
 

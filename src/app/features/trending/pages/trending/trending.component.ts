@@ -345,7 +345,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
     if (!card || (!removing && !this.canAddToList(list)) || this.busyListId()) return;
     this.busyListId.set(list.id);
     const request = removing
-      ? this.findCardInList(list.id, card).pipe(
+      ? (list.contentItemId ? of(list.contentItemId) : this.findCardInList(list.id, card)).pipe(
           switchMap((itemId) => itemId
             ? this.contentApi.removeListItem(list.id, itemId)
             : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
@@ -357,7 +357,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
       next: () => {
         this.busyListId.set(null);
         this.userLists.update((lists) => lists.map((item) => item.id === list.id
-          ? { ...item, containsContent: !removing, itemsCount: Math.max(0, (item.itemsCount ?? 0) + (removing ? -1 : 1)) }
+          ? { ...item, containsContent: !removing, contentItemId: null, itemsCount: Math.max(0, (item.itemsCount ?? 0) + (removing ? -1 : 1)) }
           : item));
         this.closeListDialog();
         this.toasts.success(removing ? this.copy.listRemoved : this.copy.listAdded);

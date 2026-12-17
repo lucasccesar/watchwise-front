@@ -650,7 +650,7 @@ export class WatchlistComponent implements OnDestroy {
     if (!item || !tmdbId || (!removing && !this.canAddToList(list)) || this.busyListId()) return;
     this.busyListId.set(list.id);
     const request = removing
-      ? this.findCardInList(list.id, item).pipe(
+      ? (list.contentItemId ? of(list.contentItemId) : this.findCardInList(list.id, item)).pipe(
           switchMap((itemId) => itemId
             ? this.contentApi.removeListItem(list.id, itemId)
             : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
@@ -662,7 +662,7 @@ export class WatchlistComponent implements OnDestroy {
       next: () => {
         this.busyListId.set(null);
         this.userLists.update((lists) => lists.map((candidate) => candidate.id === list.id
-          ? { ...candidate, containsContent: !removing, itemsCount: Math.max(0, (candidate.itemsCount ?? 0) + (removing ? -1 : 1)) }
+          ? { ...candidate, containsContent: !removing, contentItemId: null, itemsCount: Math.max(0, (candidate.itemsCount ?? 0) + (removing ? -1 : 1)) }
           : candidate));
         this.closeListDialog();
         this.toasts.success(removing ? this.trendingCopy.listRemoved : this.trendingCopy.listAdded);

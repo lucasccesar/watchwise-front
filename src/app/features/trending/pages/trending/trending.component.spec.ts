@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subscription, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../data-access/trending-api.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
+import type { UserListPickerOption } from '../../../content/data-access/content-api.service';
 import { TrendingComponent } from './trending.component';
 import type { PostWatchRatingTarget } from '../../../../shared/components/post-watch-rating-flow/post-watch-rating-flow.component';
 import type { SeriesBulkWatchSubmission } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
@@ -59,6 +60,48 @@ function createTrending(api: TrendingApiService, session: AuthSessionService, ro
 }
 
 describe('TrendingComponent', () => {
+  it.each([
+    { itemId: 'picker-item', failRemoval: false, needsLookup: false },
+    { itemId: undefined, failRemoval: false, needsLookup: true },
+    { itemId: 'removed-concurrently', failRemoval: true, needsLookup: false },
+  ])('removes the exact list item ($itemId)', ({ itemId, failRemoval, needsLookup }) => {
+    const card = movie(123);
+    const list = {
+      id: 'list', name: 'Watch later', visibility: 'PRIVATE',
+      containsContent: true, contentItemId: itemId, itemsCount: 5,
+    } satisfies UserListPickerOption;
+    const contentApi = {
+      getListItems: vi.fn().mockReturnValue(of({
+        items: [{ id: 'replacement', content: { type: card.type, tmdbId: card.tmdbId } }],
+        itemsHasNext: false,
+      })),
+      removeListItem: vi.fn().mockReturnValue(failRemoval
+        ? throwError(() => new HttpErrorResponse({ status: 404 }))
+        : of(undefined)),
+    };
+    const userLists = signal([list]);
+    const toasts = { success: vi.fn(), error: vi.fn() };
+    const component = Object.assign(Object.create(TrendingComponent.prototype), {
+      listDialogCard: signal(card),
+      busyListId: signal(null),
+      listRequests: new Subscription(),
+      userLists,
+      contentApi,
+      closeListDialog: vi.fn(),
+      handleSessionError: vi.fn(() => false),
+      toasts,
+      copy: { listRemoved: 'Removido', actionError: 'Falha' },
+    }) as { addCardToList(option: UserListPickerOption): void };
+
+    component.addCardToList(list);
+
+    expect(contentApi.getListItems).toHaveBeenCalledTimes(needsLookup ? 1 : 0);
+    expect(contentApi.removeListItem).toHaveBeenCalledExactlyOnceWith(list.id, itemId ?? 'replacement');
+    expect(userLists()[0].containsContent).toBe(failRemoval);
+    expect(userLists()[0].contentItemId).toBe(failRemoval ? itemId : null);
+    expect(toasts.error).toHaveBeenCalledTimes(failRemoval ? 1 : 0);
+  });
+
   it('replaces the initial 12 cards with the expanded first page', () => {
     const expanded: TrendingResponse = {
       ...initial,
