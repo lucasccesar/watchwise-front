@@ -462,7 +462,7 @@ export class ListsApiService {
     return this.http.request<void>(liked ? 'POST' : 'DELETE', `/api/v1/lists/${encodeURIComponent(listId)}/like`);
   }
 
-  updateList(listId: string, request: { name?: string; description?: string; visibility?: ListVisibility; rank?: number }): Observable<unknown> {
-    return this.http.patch(`/api/v1/lists/${encodeURIComponent(listId)}`, request);
+  updateList(listId: string, request: { name?: string; description?: string; visibility?: ListVisibility; rank?: number }): Observable<void> {
+    return this.http.patch<void>(`/api/v1/lists/${encodeURIComponent(listId)}`, request, { headers: { Prefer: 'return=minimal' } });
   }
 }
