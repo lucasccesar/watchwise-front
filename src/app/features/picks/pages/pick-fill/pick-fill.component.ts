@@ -3,12 +3,12 @@ import { DialogBackdropComponent } from '../../../../shared/components/dialog-ba
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, Subscription } from 'rxjs';
+import { Observable, shareReplay, Subscription } from 'rxjs';
 import { ContentApiService, ContentEpisodeSelection, ContentSeasonSelection } from '../../../content/data-access/content-api.service';
 import { SearchApiService, SearchContentView, SearchPersonView, SearchView } from '../../../search-content/data-access/search-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { messageCatalog } from '../../../../shared/i18n/messages';
-import { PickCreationSelection, PicksApiService, PicksOptionView, PicksTargetSearch, PicksTemplateCategory, PicksTemplateDetail } from '../../data-access/picks-api.service';
+import { PickCreationSelection, PicksApiService, PicksOptionView, PicksOptionViewPage, PicksTargetSearch, PicksTemplateCategory, PicksTemplateDetail } from '../../data-access/picks-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
@@ -40,7 +40,12 @@ export class PickFillComponent implements OnDestroy {
   protected readonly activeCategoryId = signal<string | null>(null);
   protected readonly answers = signal<ReadonlyMap<string, PickAnswerState>>(new Map());
   protected readonly visibility = signal<PickVisibility>('PUBLIC');
-  protected readonly optionViews = signal<ReadonlyMap<string, PicksOptionView[]>>(new Map());
+  private readonly optionPages = signal<ReadonlyMap<string, PicksOptionViewPage>>(new Map());
+  protected readonly fixedOptionsLoading = signal(false);
+  protected readonly fixedOptionsError = signal(false);
+  private fixedOptionsRequest?: Subscription;
+  private templateRequest?: Subscription;
+  private fixedOptionsPrefetch?: { categoryId: string; request: Observable<PicksOptionViewPage>; subscription: Subscription };
   protected readonly searchQuery = signal('');
   protected readonly searchBusy = signal(false);
   protected readonly searchError = signal('');
@@ -68,7 +73,7 @@ export class PickFillComponent implements OnDestroy {
   protected readonly answeredCount = computed(() => this.answers().size);
   protected readonly categoriesCount = computed(() => this.template()?.categories.length ?? 0);
   protected readonly activeCategory = computed(() => this.template()?.categories.find((category) => category.id === this.activeCategoryId()) ?? null);
-  protected readonly activeOptions = computed(() => this.optionViews().get(this.activeCategoryId() ?? '') ?? []);
+  protected readonly activeOptionPage = computed(() => this.optionPages().get(this.activeCategoryId() ?? ''));
   protected readonly currentSeriesEpisodes = signal<ContentEpisodeSelection[]>([]);
 
   private readonly api = inject(PicksApiService);
@@ -83,19 +88,36 @@ export class PickFillComponent implements OnDestroy {
   }
 
   protected loadTemplate(): void {
+    this.templateRequest?.unsubscribe();
+    this.fixedOptionsPrefetch?.subscription.unsubscribe();
+    this.fixedOptionsPrefetch = undefined;
+    this.clearFixedOptionsRequest();
+    this.optionPages.set(new Map());
     this.loading.set(true); this.loadError.set('');
-    this.api.getTemplate(this.templateId).subscribe({
-      next: (template) => { this.template.set(template); this.loading.set(false); this.loadOptionViews(template); },
+    this.templateRequest = this.api.getTemplate(this.templateId).subscribe({
+      next: (template) => {
+        this.template.set(template);
+        this.loading.set(false);
+        const { primary, secondary } = this.groups();
+        const prefetchCategory = [...primary, ...secondary]
+          .filter((category) => category.optionMode === 'FIXED' && category.options.length > 0)
+          .sort((left, right) => right.options.length - left.options.length)[0];
+        if (prefetchCategory) this.prefetchFixedOptions(prefetchCategory.id);
+      },
       error: (error: unknown) => { this.loading.set(false); this.loadError.set(error instanceof HttpErrorResponse && error.status === 0 ? this.templateCopy.connectionError : this.templateCopy.loadError); },
     });
   }
 
   protected categoryRoute(): string[] { return ['/picks/templates', this.templateId]; }
   protected openCategory(category: PicksTemplateCategory): void {
+    this.clearFixedOptionsRequest();
     this.activeCategoryId.set(category.id); this.searchQuery.set(''); this.searchError.set(''); this.searchResults.set({ contents: [], people: [] });
     this.selectedSeries.set(null); this.seriesSeasons.set([]); this.clearEpisodeRequests(); this.episodeSeason.set(null);
+    if (category.optionMode === 'FIXED' && category.options.length && !this.optionPages().has(category.id)) {
+      this.loadMoreFixedOptions();
+    }
   }
-  protected closeCategory(): void { this.clearEpisodeRequests(); this.activeCategoryId.set(null); this.searchQuery.set(''); this.searchError.set(''); }
+  protected closeCategory(): void { this.clearEpisodeRequests(); this.clearFixedOptionsRequest(); this.activeCategoryId.set(null); this.searchQuery.set(''); this.searchError.set(''); }
   protected isAnswered(categoryId: string): boolean { return this.answers().has(categoryId); }
   protected answerFor(categoryId: string): PickAnswerState | null { return this.answers().get(categoryId) ?? null; }
   protected answerName(categoryId: string): string { return this.answerFor(categoryId)?.label ?? ''; }
@@ -163,7 +185,7 @@ export class PickFillComponent implements OnDestroy {
   protected toggleOptionMenu(option: PicksOptionView, event: MouseEvent): void { event.stopPropagation(); const key = this.optionMenuKey(option); this.openMenu.update((current) => current === key ? '' : key); }
   protected optionAction(option: PicksOptionView, action: ContentImageActionSelection): void { this.openMenu.set(''); if (action.action.id !== 'open') return; this.openTarget(option.target); }
   protected pickOption(event: Event, option: PicksOptionView): void { event.preventDefault(); event.stopPropagation(); this.chooseFixed(option); }
-  protected fixedOptions(categoryId: string): PicksOptionView[] { return this.optionViews().get(categoryId) ?? []; }
+  protected fixedOptions(categoryId: string): PicksOptionView[] { return this.optionPages().get(categoryId)?.content ?? []; }
   protected hasOpenSearchResults(): boolean { return this.searchResults().contents.length > 0 || this.searchResults().people.length > 0; }
   protected contentSubtitle(item: SearchContentView): string { return [item.releaseYear, item.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · '); }
   protected resultType(item: SearchContentView): string { return item.type === 'MOVIE' ? this.copy.resultMovie : this.copy.resultSeries; }
@@ -186,7 +208,12 @@ export class PickFillComponent implements OnDestroy {
   private seriesRequest?: Subscription;
   private episodeRequest?: Subscription;
 
-  ngOnDestroy(): void { this.clearEpisodeRequests(); }
+  ngOnDestroy(): void {
+    this.templateRequest?.unsubscribe();
+    this.fixedOptionsPrefetch?.subscription.unsubscribe();
+    this.clearEpisodeRequests();
+    this.clearFixedOptionsRequest();
+  }
 
   private clearEpisodeRequests(): void {
     this.seriesRequest?.unsubscribe(); this.episodeRequest?.unsubscribe();
@@ -232,12 +259,50 @@ export class PickFillComponent implements OnDestroy {
       if (route) void this.router.navigate(route);
     }
   }
-  private loadOptionViews(template: PicksTemplateDetail): void {
-    const categories = template.categories.filter((category) => category.optionMode === 'FIXED' && category.options.length > 0);
-    if (!categories.length) { this.optionViews.set(new Map()); return; }
-    forkJoin(categories.map((category) => this.api.getTemplateOptionViews(template.id, category.id))).subscribe({
-      next: (pages) => this.optionViews.set(new Map(categories.map((category, index) => [category.id, pages[index].content]))),
-      error: () => this.optionViews.set(new Map()),
+  protected loadMoreFixedOptions(): void {
+    const category = this.activeCategory();
+    const previous = this.activeOptionPage();
+    if (!category || category.optionMode !== 'FIXED' || this.fixedOptionsLoading() || previous?.hasNext === false) return;
+
+    this.fixedOptionsLoading.set(true);
+    this.fixedOptionsError.set(false);
+    const prefetch = this.fixedOptionsPrefetch;
+    const request = !previous && prefetch?.categoryId === category.id
+      ? prefetch.request
+      : this.api.getTemplateOptionViews(this.templateId, category.id, (previous?.page ?? 0) + 1);
+    this.fixedOptionsRequest = request.subscribe({
+      next: (page) => {
+        const options = new Map((previous?.content ?? []).map((option) => [option.id, option]));
+        for (const option of page.content) options.set(option.id, option);
+        this.optionPages.update((pages) => new Map(pages).set(category.id, { ...page, content: [...options.values()] }));
+        this.fixedOptionsLoading.set(false);
+      },
+      error: () => {
+        this.fixedOptionsLoading.set(false);
+        this.fixedOptionsError.set(true);
+      },
     });
+  }
+
+  private clearFixedOptionsRequest(): void {
+    this.fixedOptionsRequest?.unsubscribe();
+    this.fixedOptionsLoading.set(false);
+    this.fixedOptionsError.set(false);
+  }
+
+  private prefetchFixedOptions(categoryId: string): void {
+    const request = this.api.getTemplateOptionViews(this.templateId, categoryId, 1).pipe(
+      shareReplay({ bufferSize: 1, refCount: true }),
+    );
+    const subscription = new Subscription();
+    const prefetch = { categoryId, request, subscription };
+    this.fixedOptionsPrefetch = prefetch;
+    subscription.add(request.subscribe({
+      next: (page) => this.optionPages.update((pages) =>
+        pages.has(categoryId) ? pages : new Map(pages).set(categoryId, page)),
+      error: () => {
+        if (this.fixedOptionsPrefetch === prefetch) this.fixedOptionsPrefetch = undefined;
+      },
+    }));
   }
 }

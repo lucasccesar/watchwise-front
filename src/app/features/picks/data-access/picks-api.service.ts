@@ -250,6 +250,8 @@ export interface PicksCommentPage {
   hasNext: boolean;
 }
 
+export type PicksOptionViewPage = Omit<PicksCommentPage, 'content'> & { content: PicksOptionView[] };
+
 @Injectable({ providedIn: 'root' })
 export class PicksApiService {
   constructor(private readonly http: HttpClient) {}
@@ -285,8 +287,8 @@ export class PicksApiService {
     return this.http.get<PicksTemplateDetail>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}`);
   }
 
-  getTemplateOptionViews(templateId: string, categoryId: string): Observable<PicksCommentPage & { content: PicksOptionView[] }> {
-    return this.http.get<PicksCommentPage & { content: PicksOptionView[] }>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/categories/${encodeURIComponent(categoryId)}/options/view`, { params: new HttpParams().set('page', 1).set('size', 100) });
+  getTemplateOptionViews(templateId: string, categoryId: string, page = 1): Observable<PicksOptionViewPage> {
+    return this.http.get<PicksOptionViewPage>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/categories/${encodeURIComponent(categoryId)}/options/view`, { params: new HttpParams().set('page', page).set('size', 100) });
   }
 
   getTemplatePicks(templateId: string, options: { page?: number; size?: number; sort?: 'POPULAR' | 'RECENT' } = {}): Observable<PicksCommentPage & { content: PicksTemplatePickView[] }> {

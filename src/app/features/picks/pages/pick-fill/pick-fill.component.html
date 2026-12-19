@@ -47,18 +47,26 @@
       <header><div><span>{{ templateCopy.type[category.allowedType] }} · {{ category.group === 'PRIMARY' ? templateCopy.primary : templateCopy.secondary }}</span><h2>{{ category.name }}</h2>@if (category.description) { <p>{{ category.description }}</p> }</div></header>
       <div class="pick-fill-dialog-body">
         @if (category.optionMode === 'FIXED') {
-          <p class="pick-fill-dialog-hint">{{ copy.chooseFixed }} <span>({{ fixedOptions(category.id).length }})</span></p>
+          <p class="pick-fill-dialog-hint">{{ copy.chooseFixed }} <span>({{ activeOptionPage()?.totalElements ?? category.options.length }})</span></p>
           @if (fixedOptions(category.id).length) {
             <div class="pick-fill-fixed-options" role="listbox" [attr.aria-label]="category.name">
               @for (option of fixedOptions(category.id); track option.id) {
-                <div class="pick-fill-fixed-option" role="option" tabindex="0" [attr.aria-selected]="isAnswered(category.id) && answerName(category.id) === optionLabel(option)" (click)="chooseFixed(option)" (keydown.enter)="chooseFixed(option)" (keydown.space)="pickOption($event, option)">
+                <div class="pick-fill-fixed-option" role="option" tabindex="0" [attr.aria-selected]="answerFor(category.id)?.option?.id === option.id" (click)="chooseFixed(option)" (keydown.enter)="chooseFixed(option)" (keydown.space)="pickOption($event, option)">
                   <span class="pick-fill-fixed-image content-image-card">@if (optionImage(option)) { <img [src]="optionImage(option)" alt="" /> } @else { <span class="pick-fill-person-fallback">{{ optionLabel(option).slice(0, 1).toLocaleUpperCase('pt-BR') }}</span> }
                     <app-content-image-actions [ratingValue]="optionRating(option)" [ratingLabel]="optionRatingLabel(option)" [optionsLabel]="templateCopy.optionActions.replace('{name}', optionLabel(option))" [listTarget]="listTargetForOption(option)" [expanded]="menuExpanded(option)" [actions]="imageActions" (toggle)="toggleOptionMenu(option, $event)" (actionSelected)="optionAction(option, $event)" />
                   </span><span><strong>{{ optionLabel(option) }}</strong><small>{{ optionSubtitle(option) }}</small></span><span class="pick-fill-option-check" aria-hidden="true"><app-check-icon /></span>
                 </div>
               }
             </div>
-          } @else { <p class="pick-fill-empty">{{ copy.searchEmpty }}</p> }
+          } @else if (!fixedOptionsLoading() && !fixedOptionsError()) { <p class="pick-fill-empty">{{ copy.searchEmpty }}</p> }
+          @if (fixedOptionsLoading()) {
+            <p class="pick-fill-dialog-hint" role="status">{{ copy.searching }}</p>
+          } @else if (fixedOptionsError()) {
+            <p class="pick-fill-error" role="alert">{{ copy.searchError }}</p>
+            <button type="button" data-ww-button="secondary" (click)="loadMoreFixedOptions()">{{ homeCopy.retryAction }}</button>
+          } @else if (activeOptionPage()?.hasNext) {
+            <button type="button" class="pick-fill-load-more" data-ww-button="secondary" (click)="loadMoreFixedOptions()">{{ copy.loadMoreOptions }}</button>
+          }
         } @else {
           @if (category.allowedType === 'EPISODE' && selectedSeries(); as series) {
             @if (seriesSeasons().length; as page) {
