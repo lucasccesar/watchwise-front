@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -27,6 +28,7 @@ type PickVisibility = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
   styleUrl: './pick-detail.component.css',
 })
 export class PickDetailComponent {
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly copy = messageCatalog['pt-BR'].pickDetailPage;
   protected readonly templateCopy = messageCatalog['pt-BR'].pickTemplatePage;
   protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
@@ -112,11 +114,20 @@ export class PickDetailComponent {
   }
   protected changeVisibility(value: PickVisibility): void { this.selectedVisibility.set(value); }
   protected saveVisibility(): void {
-    const pick = this.pick(); if (!pick || !this.isOwner() || this.savingVisibility() || pick.visibility === this.selectedVisibility()) return;
+    const pick = this.pick();
+    const visibility = this.selectedVisibility();
+    if (!pick || !this.isOwner() || this.savingVisibility() || pick.visibility === visibility) return;
     this.savingVisibility.set(true);
-    this.api.updatePickVisibility(pick.id, this.selectedVisibility()).subscribe({
-      next: () => { this.pick.update((current) => current ? { ...current, visibility: this.selectedVisibility() } : current); this.savingVisibility.set(false); this.toasts.success(this.copy.visibilityUpdated); },
-      error: () => { this.savingVisibility.set(false); this.toasts.error(this.copy.visibilityError); },
+    this.api.updatePickVisibility(pick.id, visibility).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.pick.update((current) => current?.id === pick.id ? { ...current, visibility } : current);
+        this.savingVisibility.set(false);
+        this.toasts.success(this.copy.visibilityUpdated);
+      },
+      error: () => {
+        this.savingVisibility.set(false);
+        this.toasts.error(this.copy.visibilityError);
+      },
     });
   }
   protected answeredLabel(): string { const item = this.pick(); return item ? this.copy.answered.replace('{answered}', String(item.answeredCategoriesCount)).replace('{total}', String(item.totalCategoriesCount)) : ''; }
