@@ -318,7 +318,8 @@ export class PicksApiService {
   }
 
   updatePickVisibility(pickId: string, visibility: 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE'): Observable<void> {
-    return this.http.patch<void>(`/api/v1/picks/${encodeURIComponent(pickId)}`, { visibility });
+    return this.http.patch<void>(`/api/v1/picks/${encodeURIComponent(pickId)}`, { visibility },
+      { headers: { Prefer: 'return=minimal' } });
   }
 
   updateSelection(pickId: string, categoryId: string, target: PickCreationSelection['target']): Observable<unknown> {
