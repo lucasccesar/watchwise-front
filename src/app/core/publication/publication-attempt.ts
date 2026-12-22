@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
+import { createUuid } from './random-uuid';
 
 type Attempt<T> = { key: string; body: T };
 
-export class PublicationAttempt<T> {
+export class PublicationAttempt<T extends object> {
   readonly pending = signal(false);
   readonly busy = signal(false);
   private subscription?: Subscription;
@@ -29,7 +30,7 @@ export class PublicationAttempt<T> {
         attempt = saved;
       } else {
         if (body === undefined) { this.pending.set(false); return; }
-        attempt = { key: crypto.randomUUID(), body };
+        attempt = { key: createUuid(), body };
         sessionStorage.setItem(storageKey, JSON.stringify(attempt));
       }
     } catch (error) {
@@ -66,12 +67,27 @@ export class PublicationAttempt<T> {
   private load(): Attempt<T> | null {
     const key = this.storageKey();
     if (!key) return null;
+    let value: string | null;
     try {
-      const value = sessionStorage.getItem(key);
-      return value ? JSON.parse(value) as Attempt<T> : null;
+      value = sessionStorage.getItem(key);
     } catch {
       return null;
     }
+    if (value === null) return null;
+
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (typeof parsed === 'object' && parsed !== null
+        && 'key' in parsed && typeof parsed.key === 'string' && parsed.key.trim()
+        && 'body' in parsed && typeof parsed.body === 'object'
+        && parsed.body !== null && !Array.isArray(parsed.body)) {
+        return parsed as Attempt<T>;
+      }
+    } catch {
+      // Discard invalid JSON below, along with invalid attempt records.
+    }
+    this.clear(key);
+    return null;
   }
 
   private clear(key: string): void {
