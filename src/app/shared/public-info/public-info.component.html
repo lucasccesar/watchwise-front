@@ -2,10 +2,10 @@
   <main class="help-page" aria-labelledby="public-info-title">
     <header class="help-heading">
       <h1 id="public-info-title">{{ title() }}</h1>
-      <p>Respostas rápidas sobre sua conta, privacidade e comunidade, além dos canais para falar com a equipe Watchwise.</p>
+      <p>{{ copy.helpDescription }}</p>
     </header>
 
-    <nav class="help-category-grid" aria-label="Tópicos de ajuda">
+    <nav class="help-category-grid" [attr.aria-label]="copy.helpTopics">
       @for (category of helpCategories; track category.id) {
         <a class="help-category-card" [routerLink]="[]" [fragment]="category.id">
           <span class="help-category-icon" aria-hidden="true">
@@ -33,12 +33,12 @@
             }
           </span>{{ category.title }}</h2>
           <div class="help-faq-list">
-            @for (question of category.questions; track question.question) {
+            @for (question of category.questions; track question.id) {
               <div class="help-faq-item">
-                <button type="button" [attr.aria-expanded]="questionOpen(helpQuestionKey(category, question))" (click)="toggleQuestion(helpQuestionKey(category, question))">
-                  <span>{{ question.question }}</span><svg viewBox="0 0 24 24" [class.is-open]="questionOpen(helpQuestionKey(category, question))" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <button type="button" [attr.aria-expanded]="questionOpen(question.id)" (click)="toggleQuestion(question.id)">
+                  <span>{{ question.question }}</span><svg viewBox="0 0 24 24" [class.is-open]="questionOpen(question.id)" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
-                @if (questionOpen(helpQuestionKey(category, question))) { <p>{{ question.answer }}</p> }
+                @if (questionOpen(question.id)) { <p>{{ question.answer }}</p> }
               </div>
             }
           </div>
@@ -47,9 +47,9 @@
     </div>
 
     <section class="help-contact" id="contact-us">
-      <div class="help-contact-intro"><h2><span class="help-contact-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7L12 13L21 7"/></svg></span>Fale conosco</h2><p>Não encontrou sua resposta? Escolha o canal certo para sua dúvida.</p></div>
+      <div class="help-contact-intro"><h2><span class="help-contact-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7L12 13L21 7"/></svg></span>{{ copy.contactTitle }}</h2><p>{{ copy.contactDescription }}</p></div>
       <div class="help-contact-grid">
-        @for (contact of contacts; track contact.title) {
+        @for (contact of contacts; track contact.icon) {
           <article class="help-contact-card">
             <span class="help-contact-card-icon" aria-hidden="true">
               @switch (contact.icon) {
@@ -63,11 +63,11 @@
           </article>
         }
       </div>
-      <p class="help-operator">Responsável pelo atendimento do Watchwise · {{ legalDocument.responsible }}</p>
+      <p class="help-operator">{{ copy.contactOperator.replace('{name}', legalDocument.responsible) }}</p>
     </section>
 
     <section class="help-policies">
-      <h2>Políticas</h2>
+      <h2>{{ copy.policies }}</h2>
       <div class="help-policy-grid">
         @for (doc of documents; track doc.id) { <a [routerLink]="doc.href"><span class="help-policy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7C5.895 3 5 3.895 5 5V19C5 20.105 5.895 21 7 21H17C18.105 21 19 20.105 19 19V8L14 3Z"/><path d="M14 3V8H19M9 13H15M9 17H13"/></svg></span><span class="help-policy-copy"><strong>{{ doc.title }}</strong><span>{{ doc.subtitle }}</span></span></a> }
       </div>
@@ -77,24 +77,24 @@
   <main class="legal-page" aria-labelledby="public-info-title">
     <div class="legal-layout">
       <aside class="legal-toc">
-        <strong class="legal-toc-title">Nesta página</strong>
-        <button class="legal-toc-toggle" type="button" [attr.aria-expanded]="tocOpen()" (click)="toggleToc()"><span>Nesta página</span><svg viewBox="0 0 24 24" [class.is-open]="tocOpen()" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        <nav aria-label="Seções do documento" [class.is-open]="tocOpen()"><ol>@for (section of legalDocument.sections; track section.id) { <li><a [routerLink]="[]" [fragment]="section.id">{{ section.title }}</a></li> }</ol></nav>
+        <strong class="legal-toc-title">{{ copy.onThisPage }}</strong>
+        <button class="legal-toc-toggle" type="button" [attr.aria-expanded]="tocOpen()" (click)="toggleToc()"><span>{{ copy.onThisPage }}</span><svg viewBox="0 0 24 24" [class.is-open]="tocOpen()" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <nav [attr.aria-label]="copy.documentSections" [class.is-open]="tocOpen()"><ol>@for (section of legalDocument.sections; track section.id) { <li><a [routerLink]="[]" [fragment]="section.id">{{ section.title }}</a></li> }</ol></nav>
       </aside>
 
       <article class="legal-document">
         <div class="legal-document-header">
           <h1 id="public-info-title">{{ title() }}</h1>
           <dl class="legal-meta">
-            <div class="legal-meta-entry"><dt>Atualizado em</dt><dd>{{ legalDocument.updatedAt }}</dd></div>
+            <div class="legal-meta-entry"><dt>{{ copy.updatedAt }}</dt><dd>{{ legalDocument.updatedAt }}</dd></div>
             <div class="legal-meta-entry"><dt>{{ legalDocument.responsibleLabel }}</dt><dd>{{ legalDocument.responsible }}</dd></div>
             <div class="legal-meta-entry"><dt>{{ legalDocument.contactLabel }}</dt><dd><a [href]="'mailto:' + legalDocument.contact">{{ legalDocument.contact }}</a></dd></div>
           </dl>
         </div>
 
         <div class="legal-inline-toc">
-          <button class="legal-toc-toggle" type="button" [attr.aria-expanded]="tocOpen()" (click)="toggleToc()"><span>Nesta página</span><svg viewBox="0 0 24 24" [class.is-open]="tocOpen()" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-          <nav aria-label="Seções do documento" [class.is-open]="tocOpen()"><ol>@for (section of legalDocument.sections; track section.id) { <li><a [routerLink]="[]" [fragment]="section.id">{{ section.title }}</a></li> }</ol></nav>
+          <button class="legal-toc-toggle" type="button" [attr.aria-expanded]="tocOpen()" (click)="toggleToc()"><span>{{ copy.onThisPage }}</span><svg viewBox="0 0 24 24" [class.is-open]="tocOpen()" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <nav [attr.aria-label]="copy.documentSections" [class.is-open]="tocOpen()"><ol>@for (section of legalDocument.sections; track section.id) { <li><a [routerLink]="[]" [fragment]="section.id">{{ section.title }}</a></li> }</ol></nav>
         </div>
 
         @if (legalDocument.introduction.length) {

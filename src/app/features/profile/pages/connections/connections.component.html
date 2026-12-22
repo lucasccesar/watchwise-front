@@ -6,13 +6,13 @@
 
     <header class="connections-heading">
       <div>
-        <p class="connections-eyebrow">Comunidade</p>
+        <p class="connections-eyebrow">{{ copy.community }}</p>
         <h1>{{ title() }}</h1>
         <p class="connections-description">{{ description() }}</p>
       </div>
       @if (page(); as connectionsPage) {
         <span class="connections-count">
-          {{ connectionsPage.totalElements }} {{ mode() === 'followers' ? 'seguidores' : 'pessoas' }}
+          {{ connectionsPage.totalElements }} {{ mode() === 'followers' ? copy.followersCount : copy.peopleCount }}
         </span>
       }
     </header>
@@ -22,11 +22,11 @@
     }
 
     @if (status() === 'loading') {
-      <app-page-skeleton variant="connections" label="Carregando conexões…" />
+      <app-page-skeleton variant="connections" [label]="copy.loading" />
     } @else if (status() === 'error') {
       <div class="connections-state connections-state--error">
-        <p>{{ errorMessage() || 'Não foi possível carregar estas conexões.' }}</p>
-        <button type="button" (click)="retry()">Tentar novamente</button>
+        <p>{{ errorMessage() || copy.loadError }}</p>
+        <button type="button" (click)="retry()">{{ copy.retry }}</button>
       </div>
     } @else if (page(); as connectionsPage) {
       @if (connectionsPage.content.length) {
@@ -53,7 +53,7 @@
                   [disabled]="!!unfollowingId()"
                   (click)="unfollow(user)"
                 >
-                  {{ unfollowingId() === user.id ? 'Atualizando…' : 'Deixar de seguir' }}
+                  {{ unfollowingId() === user.id ? copy.updating : copy.unfollow }}
                 </button>
               }
             </article>
@@ -61,18 +61,18 @@
         </div>
 
         @if (connectionsPage.totalPages > 1) {
-          <nav class="connections-pagination" aria-label="Paginação das conexões">
+          <nav class="connections-pagination" [attr.aria-label]="copy.pagination">
             <button
               type="button"
               [disabled]="connectionsPage.page <= 1 || status() === 'loading'"
-              aria-label="Página anterior"
+              [attr.aria-label]="copy.previousPage"
               (click)="goToPage(connectionsPage.page - 1)"
             ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
-            <span>Página {{ connectionsPage.page }} de {{ connectionsPage.totalPages }}</span>
+            <span>{{ copy.pageNumber.replace('{page}', connectionsPage.page.toString()).replace('{total}', connectionsPage.totalPages.toString()) }}</span>
             <button
               type="button"
               [disabled]="!connectionsPage.hasNext || status() === 'loading'"
-              aria-label="Próxima página"
+              [attr.aria-label]="copy.nextPage"
               (click)="goToPage(connectionsPage.page + 1)"
             ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
           </nav>

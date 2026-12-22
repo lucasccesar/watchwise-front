@@ -106,13 +106,13 @@ export class ConnectionsComponent {
   }
 
   protected title(): string {
-    return this.mode() === 'followers' ? 'Seguidores' : 'Seguindo';
+    return this.mode() === 'followers' ? this.copy.followers : this.copy.following;
   }
 
   protected description(): string {
     return this.mode() === 'followers'
-      ? `Pessoas que seguem @${this.username()}.`
-      : `Pessoas que @${this.username()} segue.`;
+      ? this.copy.followersDescription.replace('{username}', this.username())
+      : this.copy.followingDescription.replace('{username}', this.username());
   }
 
   protected retry(): void {
@@ -134,7 +134,7 @@ export class ConnectionsComponent {
         takeUntilDestroyed(this.destroyRef),
         catchError(() => {
           this.unfollowingId.set(null);
-          this.toasts.error('Não foi possível deixar de seguir esta pessoa. Tente novamente.');
+          this.toasts.error(this.copy.unfollowError);
           return EMPTY;
         }),
       )
@@ -176,7 +176,7 @@ export class ConnectionsComponent {
         return request;
       }),
       catchError(() => {
-        this.errorMessage.set('Não foi possível carregar estas conexões. Tente novamente.');
+        this.errorMessage.set(this.copy.loadRetryError);
         return of(null);
       }),
     );

@@ -1,4 +1,9 @@
 export const diaryMessages = {
+  reviewLinkCopied: "Link copiado.",
+  reviewLinkCopyError: "Não foi possível copiar o link.",
+  reviewNetworkError: "Não foi possível conectar ao serviço. Tente novamente.",
+  reviewNotAvailable: "Esta resenha não está disponível.",
+  reviewLoadError: "Não foi possível carregar esta tela agora. Tente novamente.",
   title: 'Diário',
   historySubtitle: 'Histórico',
   reviewsSubtitle: 'Resenhas',

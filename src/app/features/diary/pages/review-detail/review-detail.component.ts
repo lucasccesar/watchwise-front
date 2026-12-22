@@ -1,3 +1,4 @@
+import { diaryMessages } from '../../../../shared/i18n/catalogs/diary.messages';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
@@ -485,9 +486,9 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   protected async copyReviewLink(): Promise<void> {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      this.toasts.success('Link copiado.');
+      this.toasts.success(diaryMessages.reviewLinkCopied);
     } catch {
-      this.toasts.error('Não foi possível copiar o link.');
+      this.toasts.error(diaryMessages.reviewLinkCopyError);
     }
     this.shareMenuOpen.set(false);
   }
@@ -495,9 +496,9 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   protected async copyCommentLink(comment: ContentComment): Promise<void> {
     try {
       await navigator.clipboard.writeText(`${window.location.href}#comment-${comment.id}`);
-      this.toasts.success('Link copiado.');
+      this.toasts.success(diaryMessages.reviewLinkCopied);
     } catch {
-      this.toasts.error('Não foi possível copiar o link agora.');
+      this.toasts.error(diaryMessages.reviewLinkCopyError);
     }
     this.commentMenuId.set(null);
   }
@@ -674,8 +675,8 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   }
 
   private requestError(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 0) return 'Não foi possível conectar ao serviço. Tente novamente.';
-    if (error instanceof HttpErrorResponse && error.status === 404) return 'Esta resenha não está disponível.';
-    return 'Não foi possível carregar esta tela agora. Tente novamente.';
+    if (error instanceof HttpErrorResponse && error.status === 0) return diaryMessages.reviewNetworkError;
+    if (error instanceof HttpErrorResponse && error.status === 404) return diaryMessages.reviewNotAvailable;
+    return diaryMessages.reviewLoadError;
   }
 }

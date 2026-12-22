@@ -12,6 +12,7 @@ import { ConfirmationDialogService } from '../../../../shared/components/confirm
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import type { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import type { ContentApiService, ContentComment, ContentPageResult, ContentReview, SeriesPage, UserListPickerOption } from '../../data-access/content-api.service';
+import { movieMessages } from '../../i18n/movie.messages';
 import { SeriesComponent } from './series.component';
 
 // Exercise the real rating branch/runAction without unrelated constructor effects or network loading.
@@ -19,6 +20,7 @@ function ratingPage(version: number | null) {
   const api = { setContentRating: vi.fn().mockReturnValue(NEVER), createSeriesDiaryEntry: vi.fn().mockReturnValue(NEVER) };
   const component = Object.assign(Object.create(SeriesComponent.prototype), {
     api, session: { user: () => null }, toasts: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+    copy: movieMessages['pt-BR'],
     requests: new Subscription(), actionPending: signal(false),
     toast: signal(''), tmdbId: signal('show'), ratingScore: signal(8),
     ratingReviewLoading: signal(false), ratingReview: signal(''),

@@ -10,12 +10,17 @@ import { watchlistMessages } from './catalogs/watchlist.messages';
 import { trendingMessages } from './catalogs/trending.messages';
 import { calendarMessages } from './catalogs/calendar.messages';
 import { notificationsMessages } from './catalogs/notifications.messages';
-import { shareMessages, shareProfilePreviewMessages, shareRatingsMapPreviewMessages } from './catalogs/share.messages';
+import { shareMessages, sharePreviewMessages, shareProfilePreviewMessages, shareRatingsMapPreviewMessages } from './catalogs/share.messages';
 import { searchMessages } from './catalogs/search.messages';
 import { gamesMessages, gamesPlayPageMessages, gameRankingPageMessages } from './catalogs/games.messages';
 import { progressMessages } from './catalogs/progress.messages';
+import { publicInfoMessages } from './catalogs/public-info.messages';
+import { settingsMessages } from './catalogs/settings.messages';
 
 export const ptBrMessages = {
+  publicInfo: publicInfoMessages,
+  settingsPage: settingsMessages,
+  sharePreview: sharePreviewMessages,
   layout: layoutMessages,
   shareListPreview: shareMessages,
   shareProfilePreview: shareProfilePreviewMessages,

@@ -1,3 +1,16 @@
+export const sharePreviewMessages = {
+  title: 'Prévia para compartilhar',
+  kinds: { episode: 'Episódio', profile: 'Perfil', 'ratings-map': 'Mapa de notas', list: 'Lista', picks: 'Picks' },
+  copyLink: 'Copiar link',
+  linkCopied: 'Link copiado.',
+  linkCopyError: 'Não foi possível copiar o link.',
+  downloadCard: 'Baixar cartão',
+  episodeImage: 'Imagem do episódio',
+  episodeAbbreviation: 'Ep.',
+  tagline: 'Filmes e séries, do seu jeito.',
+  watermarkPrefix: 'ON',
+} as const;
+
 export const shareMessages = {
   title: 'Compartilhar esta lista',
   instructions: 'Arraste a imagem para reposicionar o fundo, ajuste o zoom e escolha o que aparece no cartão.',
@@ -23,6 +36,7 @@ export const shareMessages = {
   more: 'mais',
   emptyList: 'Esta lista ainda não tem itens.',
   invalidImage: 'Não foi possível carregar esta imagem.',
+  listPosters: 'Posters da lista',
 } as const;
 
 export const shareProfilePreviewMessages = {

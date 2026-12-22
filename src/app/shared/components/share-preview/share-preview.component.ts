@@ -1,7 +1,7 @@
 import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, ViewChild, computed, inject, input, output, signal } from '@angular/core';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
-import { shareMessages, shareProfilePreviewMessages, shareRatingsMapPreviewMessages } from '../../i18n/catalogs/share.messages';
+import { shareMessages, sharePreviewMessages, shareProfilePreviewMessages, shareRatingsMapPreviewMessages } from '../../i18n/catalogs/share.messages';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 import { WATCHWISE_STAR_PATH } from '../../utils/watchwise-star';
 import { safeCssUrl } from '../../utils/safe-css-url';
@@ -78,6 +78,7 @@ export class SharePreviewComponent implements OnDestroy {
   readonly shareUrl = input('');
   readonly returnFocusTarget = input<HTMLElement | null>(null);
   protected readonly closed = output<void>();
+  protected readonly copy = sharePreviewMessages;
   protected readonly listCopy = shareMessages;
   protected readonly profileCopy = shareProfilePreviewMessages;
   protected readonly ratingsMapCopy = shareRatingsMapPreviewMessages;
@@ -215,22 +216,16 @@ export class SharePreviewComponent implements OnDestroy {
   protected readonly previewRecentItems = computed(() => this.model().kind === 'profile'
     ? this.profileContentVariant().recentItems.slice(0, 5)
     : this.model().recentItems?.slice(0, 5) ?? []);
-  protected readonly kindLabel = () => ({
-    episode: 'Episódio',
-    profile: 'Perfil',
-    'ratings-map': 'Mapa de notas',
-    list: 'Lista',
-    picks: 'Picks',
-  })[this.model().kind];
+  protected readonly kindLabel = computed(() => this.copy.kinds[this.model().kind]);
 
   protected async copyLink(): Promise<void> {
     const link = this.shareUrl();
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link);
-      this.toasts.success('Link copiado.');
+      this.toasts.success(this.copy.linkCopied);
     } catch {
-      this.toasts.error('Não foi possível copiar o link.');
+      this.toasts.error(this.copy.linkCopyError);
     }
   }
 
@@ -494,7 +489,7 @@ export class SharePreviewComponent implements OnDestroy {
           const cellWidth = Math.min(128, (968 - labelWidth - averageWidth) / matrix.columnLabels.length);
           const startY = 468;
           const rowHeight = Math.min(47, 590 / Math.max(1, matrix.rowLabels.length));
-          const header = `<text x="${left + labelWidth / 2}" y="${startY - 14}" text-anchor="middle" class="meta">Ep.</text>${matrix.columnLabels.map((label, index) => `<text x="${left + labelWidth + cellWidth * (index + .5)}" y="${startY - 14}" text-anchor="middle" class="meta">${this.escape(label)}</text>`).join('')}<text x="${left + labelWidth + matrix.columnLabels.length * cellWidth + averageWidth / 2}" y="${startY - 14}" text-anchor="middle" class="meta">Média</text>`;
+          const header = `<text x="${left + labelWidth / 2}" y="${startY - 14}" text-anchor="middle" class="meta">${this.escape(this.copy.episodeAbbreviation)}</text>${matrix.columnLabels.map((label, index) => `<text x="${left + labelWidth + cellWidth * (index + .5)}" y="${startY - 14}" text-anchor="middle" class="meta">${this.escape(label)}</text>`).join('')}<text x="${left + labelWidth + matrix.columnLabels.length * cellWidth + averageWidth / 2}" y="${startY - 14}" text-anchor="middle" class="meta">${this.escape(this.ratingsMapCopy.averageLabel)}</text>`;
           const rows = matrix.rowLabels.map((label, row) => {
             const y = startY + row * rowHeight;
             const cells = matrix.columnLabels.map((_, col) => {
@@ -509,7 +504,7 @@ export class SharePreviewComponent implements OnDestroy {
             const x = left + labelWidth + index * cellWidth;
             return `<text x="${x + cellWidth / 2}" y="${averageY + 27}" text-anchor="middle" class="map-score">${this.escape(average === null ? '0.0' : average.toFixed(1))}</text>`;
           }).join('');
-          return `${header}${rows}<text x="${left + labelWidth / 2}" y="${averageY + 27}" text-anchor="middle" class="meta">Média</text>${averages}`;
+          return `${header}${rows}<text x="${left + labelWidth / 2}" y="${averageY + 27}" text-anchor="middle" class="meta">${this.escape(this.ratingsMapCopy.averageLabel)}</text>${averages}`;
         })()
       : '';
     const scores = ratingsMap || (model.scoreGroups?.length
@@ -531,7 +526,7 @@ export class SharePreviewComponent implements OnDestroy {
     const episodeImage = model.kind === 'episode' && model.imageUrl ? `<image href="${this.escape(model.imageUrl)}" x="56" y="440" width="968" height="420" preserveAspectRatio="xMidYMid slice" clip-path="url(#episodeClip)"/>` : '';
     const headerContent = `${avatar}<text x="56" y="170" class="meta">${author}</text><text x="56" y="208" class="meta">${handle || subtitle}</text><text x="56" y="310" class="title">${title.slice(0, 46)}</text><text x="56" y="365" class="body">${description.slice(0, 96)}</text>`;
     const content = model.kind === 'episode' ? episodeImage : model.kind === 'ratings-map' ? scores : posterGrid;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#101115" stop-opacity=".38"/><stop offset="1" stop-color="#101115" stop-opacity=".96"/></linearGradient><filter id="blur"><feGaussianBlur stdDeviation="18"/></filter><clipPath id="avatarClip"><circle cx="92" cy="168" r="36"/></clipPath><clipPath id="episodeClip"><rect x="56" y="440" width="968" height="420" rx="16"/></clipPath><style>.meta{font:600 25px Arial,sans-serif;fill:#d7d9df}.title{font:700 52px Arial,sans-serif;fill:#fff}.body{font:400 25px Arial,sans-serif;fill:#d8d9df}.section-title{font:700 28px Arial,sans-serif;fill:#fff}.rating{font:700 34px Arial,sans-serif;fill:#ffcf49}.rating-small{font:700 18px Arial,sans-serif;fill:#ffcf49}.item-title{font:600 20px Arial,sans-serif;fill:#f3f4f6}.rank{font:700 24px Arial,sans-serif;fill:#fff}.map-score{font:700 30px Arial,sans-serif;fill:#ffd25a}.watermark{font:700 30px Arial,sans-serif;fill:#fff;letter-spacing:2px}</style></defs><rect width="1080" height="1920" fill="#17181d"/>${imageLayer}<rect width="1080" height="1920" fill="url(#shade)"/>${headerContent}${rating}${content}<text x="56" y="1780" class="watermark">ON WATCHWISE</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#101115" stop-opacity=".38"/><stop offset="1" stop-color="#101115" stop-opacity=".96"/></linearGradient><filter id="blur"><feGaussianBlur stdDeviation="18"/></filter><clipPath id="avatarClip"><circle cx="92" cy="168" r="36"/></clipPath><clipPath id="episodeClip"><rect x="56" y="440" width="968" height="420" rx="16"/></clipPath><style>.meta{font:600 25px Arial,sans-serif;fill:#d7d9df}.title{font:700 52px Arial,sans-serif;fill:#fff}.body{font:400 25px Arial,sans-serif;fill:#d8d9df}.section-title{font:700 28px Arial,sans-serif;fill:#fff}.rating{font:700 34px Arial,sans-serif;fill:#ffcf49}.rating-small{font:700 18px Arial,sans-serif;fill:#ffcf49}.item-title{font:600 20px Arial,sans-serif;fill:#f3f4f6}.rank{font:700 24px Arial,sans-serif;fill:#fff}.map-score{font:700 30px Arial,sans-serif;fill:#ffd25a}.watermark{font:700 30px Arial,sans-serif;fill:#fff;letter-spacing:2px}</style></defs><rect width="1080" height="1920" fill="#17181d"/>${imageLayer}<rect width="1080" height="1920" fill="url(#shade)"/>${headerContent}${rating}${content}<text x="56" y="1780" class="watermark">${this.escape(this.copy.watermarkPrefix)} WATCHWISE</text></svg>`;
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     this.downloadBlob(blob, `watchwise-${model.kind}.svg`);
   }

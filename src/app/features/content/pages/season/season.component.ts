@@ -632,7 +632,7 @@ export class SeasonComponent implements OnDestroy {
       ...submission,
     }), () => {
       this.episodeWatchTarget.set(null);
-      this.showToast(target.isRewatch ? 'Episódio registrado novamente.' : 'Episódio marcado como assistido.');
+      this.showToast(target.isRewatch ? this.copy.episodeRewatched : this.copy.episodeMarkedWatched);
       this.reload();
     });
   }
@@ -857,7 +857,7 @@ export class SeasonComponent implements OnDestroy {
     })();
     this.runAction(request, () => {
       this.ratingDialogOpen.set(false);
-      this.showToast('Avaliação salva.');
+      this.showToast(this.copy.ratingSaved);
       this.reload();
     });
   }
@@ -894,7 +894,7 @@ export class SeasonComponent implements OnDestroy {
     const nextScore = score > 0 ? score : null;
     if (!contentId || (!nextScore && !comment && currentRating === null) || (comment && (!userId || passNumber === null))) return;
     if (nextScore !== null && currentRating !== null && nextScore !== currentRating && ratingVersion === null) {
-      this.showToast('Não foi possível carregar a versão atual desta avaliação. Tente novamente.', 'warning');
+      this.showToast(this.copy.ratingVersionLoadError, 'warning');
       return;
     }
 
@@ -935,7 +935,7 @@ export class SeasonComponent implements OnDestroy {
       this.ratingDialogOpen.set(false);
       this.latestOwnSeasonReview.set(null);
       this.completedSeasonPassNumber.set(null);
-      this.showToast('Avaliação salva.');
+      this.showToast(this.copy.ratingSaved);
       this.reload();
     });
   }
@@ -992,7 +992,7 @@ export class SeasonComponent implements OnDestroy {
     const contentId = this.contentId();
     if (!userId || !contentId) {
       this.userListsStatus.set('error');
-      this.userListsError.set('Entre na sua conta para adicionar temporadas às listas.');
+      this.userListsError.set(this.copy.seasonListSignIn);
       return;
     }
     this.userListsStatus.set('loading');
@@ -1022,13 +1022,13 @@ export class SeasonComponent implements OnDestroy {
       this.runAction(this.findSeasonItemInList(list.id, this.contentId(), 1).pipe(
         switchMap((itemId) => itemId ? this.api.removeListItem(list.id, itemId) : throwError(() => new Error('List item not found'))),
       ), () => {
-        this.showToast('Temporada removida da lista.');
+        this.showToast(this.copy.seasonListRemoved);
         this.updateSeasonListMembership(list, false);
       });
       return;
     }
     this.runAction(this.api.addSeasonToList(list.id, this.tmdbId(), this.seasonNumber()), () => {
-      this.showToast('Temporada adicionada à lista.');
+      this.showToast(this.copy.seasonListAdded);
       this.updateSeasonListMembership(list, true);
     });
   }
@@ -1224,7 +1224,7 @@ export class SeasonComponent implements OnDestroy {
     this.ratingReviewLoading.set(false);
     this.activeEpisodeMenu.set(null);
     if (!tmdbId || !Number.isInteger(seasonNumber) || seasonNumber < 1) {
-      this.pageError.set('Esta temporada não foi encontrada.');
+      this.pageError.set(this.copy.seasonNotFound);
       this.status.set('error');
       return;
     }
@@ -1240,10 +1240,10 @@ export class SeasonComponent implements OnDestroy {
       next: (page) => {
         if (page.details.type !== 'SEASON') {
           if (keepCurrentPage) {
-            this.showToast('Esta temporada não foi encontrada.', 'warning');
+            this.showToast(this.copy.seasonNotFound, 'warning');
             return;
           }
-          this.pageError.set('Esta temporada não foi encontrada.');
+          this.pageError.set(this.copy.seasonNotFound);
           this.status.set('error');
           return;
         }
@@ -1316,13 +1316,13 @@ export class SeasonComponent implements OnDestroy {
   }
 
   private errorMessage(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) return 'Não foi possível carregar esta temporada.';
-    if (error.status === 0) return 'Não foi possível conectar à API. Verifique sua conexão e tente novamente.';
-    if (error.status === 400) return 'Confira os dados e tente novamente.';
-    if (error.status === 403) return 'A API não autorizou esta ação.';
-    if (error.status === 404) return 'Esta temporada não foi encontrada.';
-    if (error.status === 429) return 'Muitas ações em pouco tempo. Aguarde e tente novamente.';
-    return 'Não foi possível concluir esta ação.';
+    if (!(error instanceof HttpErrorResponse)) return this.copy.seasonLoadError;
+    if (error.status === 0) return this.copy.connectionError;
+    if (error.status === 400) return this.copy.invalid;
+    if (error.status === 403) return this.copy.forbidden;
+    if (error.status === 404) return this.copy.seasonNotFound;
+    if (error.status === 429) return this.copy.rateLimited;
+    return this.copy.actionUnavailable;
   }
 
   private localDate(date: Date): string {

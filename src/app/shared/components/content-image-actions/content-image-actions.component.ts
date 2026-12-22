@@ -189,7 +189,7 @@ export class ContentImageActionsComponent implements OnDestroy {
     const request = (this.resolvedListContentId() ? of(this.resolvedListContentId()) : this.contentReference(target)).pipe(switchMap((contentId) => removing
       ? this.findListItem(list.id, contentId, target.type).pipe(switchMap((itemId) => itemId
         ? this.contentApi.removeListItem(list.id, itemId)
-        : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))))
+        : throwError(() => new Error(this.listCopy.listItemNotFound))))
       : this.addListItem(list.id, target)));
     this.listRequests.add(request.subscribe({
       next: () => {

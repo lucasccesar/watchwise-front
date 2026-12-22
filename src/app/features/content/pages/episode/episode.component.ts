@@ -344,7 +344,7 @@ export class EpisodeComponent implements OnDestroy {
     this.runMutation(page.details.contentId, request, () => {
       this.watchLogOpen.set(false);
       this.busy.set(false);
-      this.showToast(submission.isRewatch ? 'Episódio registrado novamente.' : 'Episódio marcado como assistido.');
+      this.showToast(submission.isRewatch ? this.watchCopy.episodeRewatched : this.watchCopy.episodeMarkedWatched);
       this.reload();
       this.returnToProfileAction();
     });
@@ -402,7 +402,7 @@ export class EpisodeComponent implements OnDestroy {
     this.runMutation(page.details.contentId, request, () => {
       this.busy.set(false);
       this.closeDialog();
-      this.showToast(this.selectedRating() ? 'Registro salvo no diário.' : 'Episódio registrado no diário.');
+      this.showToast(this.selectedRating() ? this.watchCopy.diaryLogSaved : this.watchCopy.episodeLogged);
       this.reload();
     });
   }
@@ -456,7 +456,7 @@ export class EpisodeComponent implements OnDestroy {
     this.runMutation(page.details.contentId, this.api.deleteDiaryEntry(entryId), () => {
       this.busy.set(false);
       this.closeDialog();
-      this.showToast('Episódio removido do diário.');
+      this.showToast(this.watchCopy.episodeLogRemoved);
       this.reload();
     });
   }
@@ -506,7 +506,7 @@ export class EpisodeComponent implements OnDestroy {
       ? this.findEpisodeItemInList(list.id, page.details.contentId, 1).pipe(
           switchMap(itemId => itemId
             ? this.api.removeListItem(list.id, itemId)
-            : throwError(() => new Error('Não foi possível encontrar o episódio na lista.'))),
+            : throwError(() => new Error('Episode not found in the list'))),
         )
       : this.api.addEpisodeToList(list.id, this.tmdbId(), this.seasonNumber(), this.episodeNumber());
     this.runMutation(page.details.contentId, request, () => {
@@ -523,7 +523,7 @@ export class EpisodeComponent implements OnDestroy {
           return { ...current, viewerState: { ...current.viewerState, lists } };
         });
         this.busy.set(false);
-        this.showToast(containsContent ? 'Episódio adicionado à lista.' : 'Episódio removido da lista.');
+        this.showToast(containsContent ? this.watchCopy.episodeListAdded : this.watchCopy.episodeListRemoved);
     });
   }
 
@@ -834,8 +834,8 @@ export class EpisodeComponent implements OnDestroy {
   }
 
   private errorText(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 0) return 'Não foi possível conectar ao serviço. Tente novamente.';
-    if (error instanceof HttpErrorResponse && error.status === 404) return 'Este episódio não está disponível.';
-    return 'Não foi possível carregar esta tela agora. Tente novamente.';
+    if (error instanceof HttpErrorResponse && error.status === 0) return this.watchCopy.episodeConnectionError;
+    if (error instanceof HttpErrorResponse && error.status === 404) return this.watchCopy.episodeNotFound;
+    return this.watchCopy.episodeLoadError;
   }
 }

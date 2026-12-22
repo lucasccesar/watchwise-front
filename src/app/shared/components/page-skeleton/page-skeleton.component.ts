@@ -1,3 +1,4 @@
+import { layoutMessages } from '../../i18n/catalogs/layout.messages';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type PageSkeletonVariant = 'cards' | 'calendar' | 'connections' | 'content' | 'episode-content' | 'detail' | 'list' | 'profile' | 'profile-progress' | 'profile-episode-ratings-map' | 'rows' | 'settings';
@@ -292,7 +293,7 @@ export type PageSkeletonVariant = 'cards' | 'calendar' | 'connections' | 'conten
 })
 export class PageSkeletonComponent {
   readonly variant = input<PageSkeletonVariant>('cards');
-  readonly label = input('Carregando…');
+  readonly label = input<string>(layoutMessages.loading);
   readonly compact = input(false);
 
   protected readonly cards = [1, 2, 3, 4, 5, 6];

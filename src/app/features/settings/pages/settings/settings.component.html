@@ -2,15 +2,15 @@
   <header class="settings-intro">
     <div class="settings-page-width">
       @if (activeSection()) {
-        <button class="settings-back" type="button" (click)="closeMobileSection()"><span aria-hidden="true">‹</span> Configurações <span class="settings-back-separator" aria-hidden="true">/</span> <span class="settings-back-current">{{ activeSectionTitle() }}</span></button>
+        <button class="settings-back" type="button" (click)="closeMobileSection()"><span aria-hidden="true">‹</span> {{ copy.title }} <span class="settings-back-separator" aria-hidden="true">/</span> <span class="settings-back-current">{{ activeSectionTitle() }}</span></button>
       }
-      <h1>Configurações</h1>
-      <p>Gerencie seu perfil, privacidade, preferências de conteúdo e conta.</p>
+      <h1>{{ copy.title }}</h1>
+      <p>{{ copy.intro }}</p>
     </div>
   </header>
 
   <div class="settings-page-width settings-layout">
-    <nav class="settings-section-nav" data-modal-lock-preserve-sticky aria-label="Seções de configurações">
+    <nav class="settings-section-nav" data-modal-lock-preserve-sticky [attr.aria-label]="copy.sectionsLabel">
       @for (section of sections; track section.id) {
         <button type="button" [class.active]="activeSection() === section.id" (click)="openSection(section.id)">
           <span class="settings-section-icon" aria-hidden="true">
@@ -31,106 +31,106 @@
     <div class="settings-content">
       <section class="settings-section" id="settings-profile" [class.settings-section--mobile-active]="activeSection() === 'profile'">
         <header class="settings-section-heading">
-          <h2>Perfil</h2>
-          <p>Como você aparece no Watchwise: no seu perfil, avaliações, listas e Picks.</p>
+          <h2>{{ copy.profileTitle }}</h2>
+          <p>{{ copy.profileIntro }}</p>
         </header>
         <div class="settings-panel settings-profile-panel">
-          <h3>Prévia</h3>
+          <h3>{{ copy.preview }}</h3>
           <div class="settings-profile-preview" [style.background-image]="bannerBackgroundImage()">
             @if (profilePhoto()) { <img class="settings-preview-avatar" [src]="profilePhoto()" alt="" /> }
             @else { <img class="settings-preview-avatar" src="/default-user-avatar.png" alt="" /> }
-            <strong>{{ displayName() || 'Seu nome' }}</strong>
-            <span>@{{ username() || 'seuusuario' }}</span>
+            <strong>{{ displayName() || copy.previewName }}</strong>
+            <span>@{{ username() || copy.previewUsername }}</span>
           </div>
 
           <div class="settings-upload-grid">
             <label class="settings-upload-card">
-              <strong>Foto do perfil</strong>
-              <span class="settings-upload-action">Alterar foto</span>
-              <small>JPG, PNG ou WebP. Imagens quadradas funcionam melhor.</small>
+              <strong>{{ copy.profilePhoto }}</strong>
+              <span class="settings-upload-action">{{ copy.changePhoto }}</span>
+              <small>{{ copy.profilePhotoHint }}</small>
               <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onPhotoSelected($event, 'profile')" />
             </label>
             <label class="settings-upload-card">
-              <strong>Banner</strong>
-              <span class="settings-upload-action">Alterar banner</span>
-              <small>JPG, PNG ou WebP. Imagens largas ficam melhores.</small>
+              <strong>{{ copy.banner }}</strong>
+              <span class="settings-upload-action">{{ copy.changeBanner }}</span>
+              <small>{{ copy.bannerHint }}</small>
               <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onPhotoSelected($event, 'banner')" />
             </label>
           </div>
-          @if (bannerImage()) { <button class="settings-text-button" type="button" [disabled]="busy()" (click)="removeBanner()">Remover banner</button> }
+          @if (bannerImage()) { <button class="settings-text-button" type="button" [disabled]="busy()" (click)="removeBanner()">{{ copy.removeBanner }}</button> }
           <div class="settings-profile-fields">
-            <label class="settings-field"><span>Nome <b>*</b></span><input [value]="displayName()" maxlength="80" autocomplete="name" [disabled]="busy() || !settingsLoaded()" (input)="displayName.set($any($event.target).value)" /></label>
-            <label class="settings-field"><span>Nome de usuário <b>*</b></span><input [value]="username()" maxlength="30" autocomplete="username" [disabled]="busy() || !settingsLoaded()" (input)="username.set($any($event.target).value)" /><small>Use apenas letras, números, pontos e sublinhados.</small></label>
+            <label class="settings-field"><span>{{ copy.name }} <b>*</b></span><input [value]="displayName()" maxlength="80" autocomplete="name" [disabled]="busy() || !settingsLoaded()" (input)="displayName.set($any($event.target).value)" /></label>
+            <label class="settings-field"><span>{{ copy.username }} <b>*</b></span><input [value]="username()" maxlength="30" autocomplete="username" [disabled]="busy() || !settingsLoaded()" (input)="username.set($any($event.target).value)" /><small>{{ copy.usernameHint }}</small></label>
           </div>
-          <label class="settings-field"><span>Descrição <small>{{ bio().length }} / 160</small></span><textarea [value]="bio()" maxlength="160" rows="4" [disabled]="busy() || !settingsLoaded()" (input)="bio.set($any($event.target).value)"></textarea></label>
-          <footer class="settings-actions"><button class="settings-secondary-button" type="button" [disabled]="busy() || !isProfileDirty()" (click)="resetProfile()" data-ww-button="secondary">Descartar alterações</button><button class="settings-primary-button" type="button" [disabled]="busy() || !settingsLoaded() || !isProfileDirty()" (click)="saveProfile()" data-ww-button="primary">{{ busy() ? 'Salvando…' : 'Salvar alterações' }}</button></footer>
+          <label class="settings-field"><span>{{ copy.description }} <small>{{ bio().length }} / 160</small></span><textarea [value]="bio()" maxlength="160" rows="4" [disabled]="busy() || !settingsLoaded()" (input)="bio.set($any($event.target).value)"></textarea></label>
+          <footer class="settings-actions"><button class="settings-secondary-button" type="button" [disabled]="busy() || !isProfileDirty()" (click)="resetProfile()" data-ww-button="secondary">{{ copy.discardChanges }}</button><button class="settings-primary-button" type="button" [disabled]="busy() || !settingsLoaded() || !isProfileDirty()" (click)="saveProfile()" data-ww-button="primary">{{ busy() ? copy.saving : copy.saveChanges }}</button></footer>
         </div>
       </section>
 
       <section class="settings-section" id="settings-privacy" [class.settings-section--mobile-active]="activeSection() === 'privacy'">
-        <header class="settings-section-heading"><h2>Privacidade</h2><p>Solicitações para seguir, usuários bloqueados e pessoas conectadas a você.</p></header>
+        <header class="settings-section-heading"><h2>{{ copy.privacyTitle }}</h2><p>{{ copy.privacyIntro }}</p></header>
         <div class="settings-panel settings-visibility-panel">
-          <div><h3>Visibilidade do perfil</h3><p>Listas e Picks têm configurações de visibilidade próprias.</p></div>
+          <div><h3>{{ copy.profileVisibility }}</h3><p>{{ copy.visibilityHint }}</p></div>
           <div class="settings-radio-list">
-            <label><input type="radio" name="profile-visibility" value="PUBLIC" [checked]="visibility() === 'PUBLIC'" [disabled]="busy() || !settingsLoaded()" (change)="visibility.set('PUBLIC')" /><span class="settings-visibility-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span><span><strong>Público</strong><small>Qualquer pessoa pode ver seu perfil e sua atividade.</small></span></label>
-            <label><input type="radio" name="profile-visibility" value="PRIVATE" [checked]="visibility() === 'PRIVATE'" [disabled]="busy() || !settingsLoaded()" (change)="visibility.set('PRIVATE')" /><span class="settings-visibility-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span><strong>Privado</strong><small>Apenas seguidores que você aceitar podem ver sua atividade.</small></span></label>
+            <label><input type="radio" name="profile-visibility" value="PUBLIC" [checked]="visibility() === 'PUBLIC'" [disabled]="busy() || !settingsLoaded()" (change)="visibility.set('PUBLIC')" /><span class="settings-visibility-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span><span><strong>{{ copy.publicVisibility }}</strong><small>{{ copy.publicVisibilityHint }}</small></span></label>
+            <label><input type="radio" name="profile-visibility" value="PRIVATE" [checked]="visibility() === 'PRIVATE'" [disabled]="busy() || !settingsLoaded()" (change)="visibility.set('PRIVATE')" /><span class="settings-visibility-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span><strong>{{ copy.privateVisibility }}</strong><small>{{ copy.privateVisibilityHint }}</small></span></label>
           </div>
-          <p class="settings-helper"><span class="settings-helper-icon" aria-hidden="true">i</span><span>Sem uma solicitação aceita, não se vê seu diário, Top 5, watchlist, títulos abandonados, seguidores ou quem você segue.</span></p>
-          <footer class="settings-actions"><button class="settings-secondary-button" type="button" [disabled]="busy() || !isVisibilityDirty()" (click)="visibility.set(settingsBaseline()?.profile?.isProfilePublic ? 'PUBLIC' : 'PRIVATE')" data-ww-button="secondary">Descartar alterações</button><button class="settings-primary-button" type="button" [disabled]="busy() || !settingsLoaded() || !isVisibilityDirty()" (click)="saveVisibility()" data-ww-button="primary">{{ busy() ? 'Salvando…' : 'Salvar visibilidade' }}</button></footer>
+          <p class="settings-helper"><span class="settings-helper-icon" aria-hidden="true">i</span><span>{{ copy.privateVisibilityDetails }}</span></p>
+          <footer class="settings-actions"><button class="settings-secondary-button" type="button" [disabled]="busy() || !isVisibilityDirty()" (click)="visibility.set(settingsBaseline()?.profile?.isProfilePublic ? 'PUBLIC' : 'PRIVATE')" data-ww-button="secondary">{{ copy.discardChanges }}</button><button class="settings-primary-button" type="button" [disabled]="busy() || !settingsLoaded() || !isVisibilityDirty()" (click)="saveVisibility()" data-ww-button="primary">{{ busy() ? copy.saving : copy.saveVisibility }}</button></footer>
         </div>
         <div class="settings-panel settings-list-panel">
-          <header><div><h3>Solicitações para seguir</h3><p>Quem pediu para seguir você. Ao aceitar, a pessoa poderá ver sua atividade.</p></div><span>{{ followRequestCount() }} {{ followRequestCount() === 1 ? 'pendente' : 'pendentes' }}</span></header>
+          <header><div><h3>{{ copy.followRequests }}</h3><p>{{ copy.followRequestsIntro }}</p></div><span>{{ followRequestCount() }} {{ followRequestCount() === 1 ? copy.requestPending : copy.requestsPending }}</span></header>
           @if (followRequestsStatus() === 'loading') {
-            <app-page-skeleton variant="rows" [compact]="true" label="Carregando solicitações para seguir…" />
+            <app-page-skeleton variant="rows" [compact]="true" [label]="copy.loadingRequests" />
           } @else if (followRequestsStatus() === 'error') {
-            <p class="settings-empty" role="alert">{{ followRequestsError() }}</p><button class="settings-secondary-button" type="button" (click)="retryFollowRequests()" data-ww-button="secondary">Tentar novamente</button>
+            <p class="settings-empty" role="alert">{{ followRequestsError() }}</p><button class="settings-secondary-button" type="button" (click)="retryFollowRequests()" data-ww-button="secondary">{{ copy.retry }}</button>
           } @else if (followRequests().length) {
             <div class="settings-connection-list">
               @for (request of followRequests(); track request.id) {
                 <article class="settings-connection-row">
                   <a class="settings-connection-user" [routerLink]="['/users', request.username]">
                     <span class="settings-connection-avatar">@if (request.profilePicture) { <img [src]="request.profilePicture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }</span>
-                    <span><strong>{{ connectionName(request.name, request.username) }}</strong><small>@{{ request.username }} · Solicitou {{ requestDate(request.createdAt) }}</small></span>
+                    <span><strong>{{ connectionName(request.name, request.username) }}</strong><small>@{{ request.username }} · {{ copy.requested }} {{ requestDate(request.createdAt) }}</small></span>
                   </a>
                   <div class="settings-connection-actions">
-                    <button class="settings-secondary-button" type="button" [disabled]="!!followRequestActionId()" (click)="decideFollowRequest(request, 'rejected')" data-ww-button="secondary">Recusar</button>
-                    <button class="settings-primary-button" type="button" [disabled]="!!followRequestActionId()" (click)="decideFollowRequest(request, 'accepted')" data-ww-button="primary">Aceitar</button>
+                    <button class="settings-secondary-button" type="button" [disabled]="!!followRequestActionId()" (click)="decideFollowRequest(request, 'rejected')" data-ww-button="secondary">{{ copy.reject }}</button>
+                    <button class="settings-primary-button" type="button" [disabled]="!!followRequestActionId()" (click)="decideFollowRequest(request, 'accepted')" data-ww-button="primary">{{ copy.accept }}</button>
                   </div>
                 </article>
               }
             </div>
-            @if (followRequestsHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreFollowRequests()" (click)="loadMoreFollowRequests()" data-ww-button="secondary">{{ loadingMoreFollowRequests() ? 'Carregando…' : 'Carregar mais solicitações' }}</button> }
+            @if (followRequestsHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreFollowRequests()" (click)="loadMoreFollowRequests()" data-ww-button="secondary">{{ loadingMoreFollowRequests() ? copy.loading : copy.loadMoreRequests }}</button> }
             @if (followRequestsError()) { <p class="settings-inline-error" role="alert">{{ followRequestsError() }}</p> }
           } @else {
-            <p class="settings-empty">Você não tem solicitações pendentes.</p>
+            <p class="settings-empty">{{ copy.emptyRequests }}</p>
           }
-          <small>Ao tornar seu perfil público, todas as solicitações pendentes serão aceitas automaticamente.</small>
+          <small>{{ copy.publicAcceptsRequests }}</small>
         </div>
         <div class="settings-panel settings-list-panel">
-          <header><div><h3>Usuários bloqueados</h3><p>Pessoas bloqueadas não podem seguir você nem responder aos seus comentários. Elas não recebem aviso quando você as bloqueia ou desbloqueia.</p></div><span>{{ blockedUserCount() }} {{ blockedUserCount() === 1 ? 'bloqueado' : 'bloqueados' }}</span></header>
+          <header><div><h3>{{ copy.blockedUsers }}</h3><p>{{ copy.blockedUsersIntro }}</p></div><span>{{ blockedUserCount() }} {{ blockedUserCount() === 1 ? copy.blockedUserCount : copy.blockedUsersCount }}</span></header>
           @if (blockedUsersStatus() === 'loading') {
-            <app-page-skeleton variant="rows" [compact]="true" label="Carregando usuários bloqueados…" />
+            <app-page-skeleton variant="rows" [compact]="true" [label]="copy.loadingBlocked" />
           } @else if (blockedUsersStatus() === 'error') {
-            <p class="settings-empty" role="alert">{{ blockedUsersError() }}</p><button class="settings-secondary-button" type="button" (click)="retryBlockedUsers()" data-ww-button="secondary">Tentar novamente</button>
+            <p class="settings-empty" role="alert">{{ blockedUsersError() }}</p><button class="settings-secondary-button" type="button" (click)="retryBlockedUsers()" data-ww-button="secondary">{{ copy.retry }}</button>
           } @else if (blockedUsers().length) {
             <div class="settings-connection-list">
               @for (record of blockedUsers(); track record.user.id) {
                 <article class="settings-connection-row">
                   <a class="settings-connection-user" [routerLink]="['/users', record.user.username]">
                     <span class="settings-connection-avatar">@if (record.user.profilePicture) { <img [src]="record.user.profilePicture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }</span>
-                    <span><strong>{{ connectionName(record.user.name, record.user.username) }}</strong><small>@{{ record.user.username }} · Bloqueado {{ requestDate(record.createdAt) }}</small></span>
+                    <span><strong>{{ connectionName(record.user.name, record.user.username) }}</strong><small>@{{ record.user.username }} · {{ copy.blockedOn }} {{ requestDate(record.createdAt) }}</small></span>
                   </a>
-                  <div class="settings-connection-actions"><button class="settings-secondary-button" type="button" [disabled]="!!blockedUserActionId()" (click)="unblockUser(record)" data-ww-button="secondary">{{ blockedUserActionId() === record.user.id ? 'Desbloqueando…' : 'Desbloquear' }}</button></div>
+                  <div class="settings-connection-actions"><button class="settings-secondary-button" type="button" [disabled]="!!blockedUserActionId()" (click)="unblockUser(record)" data-ww-button="secondary">{{ blockedUserActionId() === record.user.id ? copy.unblocking : copy.unblock }}</button></div>
                 </article>
               }
             </div>
-            @if (blockedUsersHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreBlockedUsers()" (click)="loadMoreBlockedUsers()" data-ww-button="secondary">{{ loadingMoreBlockedUsers() ? 'Carregando…' : 'Carregar mais usuários' }}</button> }
+            @if (blockedUsersHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreBlockedUsers()" (click)="loadMoreBlockedUsers()" data-ww-button="secondary">{{ loadingMoreBlockedUsers() ? copy.loading : copy.loadMoreBlocked }}</button> }
             @if (blockedUsersError()) { <p class="settings-inline-error" role="alert">{{ blockedUsersError() }}</p> }
           } @else {
-            <p class="settings-empty">Você não bloqueou ninguém.</p>
+            <p class="settings-empty">{{ copy.emptyBlocked }}</p>
           }
         </div>
-        <div class="settings-panel settings-connections"><header><h3>Conexões</h3><p>Revise quem segue você e quem você segue.</p></header><div><a [routerLink]="['/users', username(), 'followers']"><span class="settings-connection-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6m0-5c3.2 0 5 1.8 5 5"/></svg></span><strong>Seguidores</strong><span>Veja quem segue você <b>→</b></span></a><a [routerLink]="['/users', username(), 'following']"><span class="settings-connection-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6m0-5c3.2 0 5 1.8 5 5"/></svg></span><strong>Seguindo</strong><span>Veja e deixe de seguir pessoas <b>→</b></span></a></div></div>
+        <div class="settings-panel settings-connections"><header><h3>{{ copy.connections }}</h3><p>{{ copy.connectionsIntro }}</p></header><div><a [routerLink]="['/users', username(), 'followers']"><span class="settings-connection-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6m0-5c3.2 0 5 1.8 5 5"/></svg></span><strong>{{ copy.followers }}</strong><span>{{ copy.followersHint }} <b>→</b></span></a><a [routerLink]="['/users', username(), 'following']"><span class="settings-connection-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6m0-5c3.2 0 5 1.8 5 5"/></svg></span><strong>{{ copy.following }}</strong><span>{{ copy.followingHint }} <b>→</b></span></a></div></div>
       </section>
 
       <section class="settings-section" id="settings-imports" [class.settings-section--mobile-active]="activeSection() === 'imports'">
@@ -142,16 +142,16 @@
       </section>
 
       <section class="settings-section" id="settings-content" [class.settings-section--mobile-active]="activeSection() === 'content'">
-        <header class="settings-section-heading"><h2>Preferências de conteúdo</h2><p>O idioma e a região usados para os dados de filmes e séries.</p></header>
+        <header class="settings-section-heading"><h2>{{ copy.contentTitle }}</h2><p>{{ copy.contentIntro }}</p></header>
         <div class="settings-panel settings-preferences-panel">
-          <label class="settings-field"><span>Idioma de títulos e detalhes</span><select [value]="language()" [disabled]="busy() || !settingsLoaded()" (change)="language.set($any($event.target).value)" data-ww-select-trigger><option value="pt-BR">Português (Brasil)</option><option value="en-US">Inglês</option><option value="es-ES">Espanhol</option><option value="fr-FR">Francês</option><option value="ja-JP">Japonês</option></select><small>Títulos, sinopses e nomes alternativos aparecem neste idioma quando disponível.</small></label>
-          <label class="settings-field"><span>Região de lançamentos e serviços</span><select [value]="region()" [disabled]="busy() || !settingsLoaded()" (change)="region.set($any($event.target).value)" data-ww-select-trigger><option value="BR">Brasil</option><option value="US">Estados Unidos</option><option value="GB">Reino Unido</option><option value="PT">Portugal</option><option value="JP">Japão</option></select><small>Datas de lançamento e serviços de streaming serão mostrados para esta região.</small></label>
-          <footer class="settings-actions"><button class="settings-secondary-button" type="button" [disabled]="busy() || !isPreferencesDirty()" (click)="language.set(settingsBaseline()?.contentPreferences?.preferredLanguage ?? 'pt-BR'); region.set(settingsBaseline()?.contentPreferences?.preferredRegion ?? 'BR')" data-ww-button="secondary">Descartar alterações</button><button class="settings-primary-button" type="button" [disabled]="busy() || !settingsLoaded() || !isPreferencesDirty()" (click)="savePreferences()" data-ww-button="primary">{{ busy() ? 'Salvando…' : 'Salvar alterações' }}</button></footer>
+          <label class="settings-field"><span>{{ copy.language }}</span><select [value]="language()" [disabled]="busy() || !settingsLoaded()" (change)="language.set($any($event.target).value)" data-ww-select-trigger><option value="pt-BR">{{ copy.portugueseBrazil }}</option><option value="en-US">{{ copy.english }}</option><option value="es-ES">{{ copy.spanish }}</option><option value="fr-FR">{{ copy.french }}</option><option value="ja-JP">{{ copy.japanese }}</option></select><small>{{ copy.languageHint }}</small></label>
+          <label class="settings-field"><span>{{ copy.region }}</span><select [value]="region()" [disabled]="busy() || !settingsLoaded()" (change)="region.set($any($event.target).value)" data-ww-select-trigger><option value="BR">{{ copy.brazil }}</option><option value="US">{{ copy.unitedStates }}</option><option value="GB">{{ copy.unitedKingdom }}</option><option value="PT">{{ copy.portugal }}</option><option value="JP">{{ copy.japan }}</option></select><small>{{ copy.regionHint }}</small></label>
+          <footer class="settings-actions"><button class="settings-secondary-button" type="button" [disabled]="busy() || !isPreferencesDirty()" (click)="language.set(settingsBaseline()?.contentPreferences?.preferredLanguage ?? 'pt-BR'); region.set(settingsBaseline()?.contentPreferences?.preferredRegion ?? 'BR')" data-ww-button="secondary">{{ copy.discardChanges }}</button><button class="settings-primary-button" type="button" [disabled]="busy() || !settingsLoaded() || !isPreferencesDirty()" (click)="savePreferences()" data-ww-button="primary">{{ busy() ? copy.saving : copy.saveChanges }}</button></footer>
         </div>
       </section>
 
       <section class="settings-section" id="settings-account" [class.settings-section--mobile-active]="activeSection() === 'account'">
-        <header class="settings-section-heading"><h2>Segurança e conta</h2><p>Seus dados de acesso, sessões e conta.</p></header>
+        <header class="settings-section-heading"><h2>{{ copy.accountTitle }}</h2><p>{{ copy.accountIntro }}</p></header>
         <div class="settings-panel settings-account-panel">
           <form class="settings-account-group" novalidate (submit)="$event.preventDefault(); updateEmail()">
             <header><h3>{{ copy.email }}</h3><p>{{ copy.emailIntro }}</p></header>
@@ -174,13 +174,13 @@
             <footer class="settings-actions"><span></span><button class="settings-primary-button" type="submit" [disabled]="busy()" data-ww-button="primary">{{ busy() ? copy.updating : copy.updatePassword }}</button></footer>
           </form>
           <section class="settings-account-group">
-            <header><h3>Sessões</h3><p>Encerre aqui ou em todos os dispositivos.</p></header>
-            <div class="settings-session-row"><span class="settings-session-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17 15 12 10 7M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></span><span class="settings-session-copy"><strong>Sair deste dispositivo</strong><small>Você continuará conectada nos outros dispositivos.</small></span><button class="settings-secondary-button" type="button" [disabled]="busy()" (click)="logoutHere()" data-ww-button="secondary">Sair</button></div>
-            <div class="settings-session-row"><span class="settings-session-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></span><span class="settings-session-copy"><strong>Sair de todos os dispositivos</strong><small>Encerra todas as sessões, inclusive esta. Você precisará entrar novamente.</small></span><button class="settings-secondary-button" type="button" (click)="openDialog('all-sessions')" data-ww-button="secondary">Encerrar todas</button></div>
+            <header><h3>{{ copy.sessions }}</h3><p>{{ copy.sessionsIntro }}</p></header>
+            <div class="settings-session-row"><span class="settings-session-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17 15 12 10 7M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></span><span class="settings-session-copy"><strong>{{ copy.signOutHere }}</strong><small>{{ copy.signOutHereHint }}</small></span><button class="settings-secondary-button" type="button" [disabled]="busy()" (click)="logoutHere()" data-ww-button="secondary">{{ copy.signOut }}</button></div>
+            <div class="settings-session-row"><span class="settings-session-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></span><span class="settings-session-copy"><strong>{{ copy.signOutAll }}</strong><small>{{ copy.signOutAllHint }}</small></span><button class="settings-secondary-button" type="button" (click)="openDialog('all-sessions')" data-ww-button="secondary">{{ copy.endAllSessions }}</button></div>
           </section>
           <section class="settings-account-group settings-delete-group">
-            <header><h3>Excluir conta</h3><p>Remove permanentemente sua conta e tudo o que existe nela.</p></header>
-            <div class="settings-delete-content"><span class="settings-delete-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></span><div class="settings-delete-warning"><strong>Esta ação não pode ser desfeita</strong><span>Seu diário, avaliações, listas, Picks, seguidores e conexões seriam excluídos permanentemente.</span></div><button class="settings-danger-button" type="button" (click)="openDialog('delete')" data-ww-button="danger">Excluir conta</button></div>
+            <header><h3>{{ copy.deleteAccount }}</h3><p>{{ copy.deleteAccountIntro }}</p></header>
+            <div class="settings-delete-content"><span class="settings-delete-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></span><div class="settings-delete-warning"><strong>{{ copy.deleteIrreversible }}</strong><span>{{ copy.deleteData }}</span></div><button class="settings-danger-button" type="button" (click)="openDialog('delete')" data-ww-button="danger">{{ copy.deleteAccount }}</button></div>
           </section>
         </div>
       </section>
@@ -192,9 +192,9 @@
   <app-dialog-backdrop (dismiss)="closeDialog()">
     <section class="settings-dialog ww-dialog-panel" role="dialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" [attr.aria-labelledby]="'settings-dialog-title'" (click)="$event.stopPropagation()">
       @if (dialogType === 'delete') {
-        <h2 id="settings-dialog-title">Excluir conta</h2><p>A exclusão é permanente e remove todos os dados. Digite sua senha para confirmar.</p><label class="settings-field settings-delete-confirm-field"><span>Senha atual</span><input type="password" autocomplete="current-password" [value]="deleteAccountPassword()" [disabled]="busy()" (input)="deleteAccountPassword.set($any($event.target).value)" /></label><div class="settings-dialog-actions"><button class="settings-secondary-button" type="button" [disabled]="busy()" (click)="closeDialog()" data-ww-button="secondary">Cancelar</button><button class="settings-danger-button" type="button" [disabled]="busy() || !deleteAccountPassword()" (click)="deleteAccount()" data-ww-button="danger">{{ busy() ? 'Excluindo…' : 'Excluir permanentemente' }}</button></div>
+        <h2 id="settings-dialog-title">{{ copy.deleteAccount }}</h2><p>{{ copy.deleteConfirmation }}</p><label class="settings-field settings-delete-confirm-field"><span>{{ copy.currentPassword }}</span><input type="password" autocomplete="current-password" [value]="deleteAccountPassword()" [disabled]="busy()" (input)="deleteAccountPassword.set($any($event.target).value)" /></label><div class="settings-dialog-actions"><button class="settings-secondary-button" type="button" [disabled]="busy()" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button><button class="settings-danger-button" type="button" [disabled]="busy() || !deleteAccountPassword()" (click)="deleteAccount()" data-ww-button="danger">{{ busy() ? copy.deleting : copy.deletePermanently }}</button></div>
       } @else {
-        <h2 id="settings-dialog-title">Sair de todos os dispositivos</h2><p>Esta ação não está disponível pela API atual. Nenhuma sessão foi encerrada.</p><div class="settings-dialog-actions"><button class="settings-secondary-button" type="button" (click)="closeDialog()" data-ww-button="secondary">Cancelar</button><button class="settings-primary-button" type="button" (click)="closeDialog()" data-ww-button="primary">Entendi</button></div>
+        <h2 id="settings-dialog-title">{{ copy.signOutAll }}</h2><p>{{ copy.allSessionsUnavailable }}</p><div class="settings-dialog-actions"><button class="settings-secondary-button" type="button" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button><button class="settings-primary-button" type="button" (click)="closeDialog()" data-ww-button="primary">{{ copy.acknowledge }}</button></div>
       }
     </section>
   </app-dialog-backdrop>

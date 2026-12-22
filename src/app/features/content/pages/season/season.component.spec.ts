@@ -11,6 +11,7 @@ import { ConfirmationDialogService } from '../../../../shared/components/confirm
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { ContentApiService, ContentComment, ContentPageResult, ContentReview, SeasonContentPage } from '../../data-access/content-api.service';
+import { movieMessages } from '../../i18n/movie.messages';
 import { SeasonComponent } from './season.component';
 
 function createSeasonComponent(completions: unknown[]) {
@@ -22,6 +23,7 @@ function createSeasonComponent(completions: unknown[]) {
   };
   const component = Object.assign(Object.create(SeasonComponent.prototype), {
     api,
+    copy: movieMessages['pt-BR'],
     requests: new Subscription(),
     actionPending: signal(false),
     page: signal({ details: { title: 'Temporada 1' } }),

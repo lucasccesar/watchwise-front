@@ -23,7 +23,7 @@ import {
   UpdateUserSettingsRequest,
   UserSettingsUpdate,
 } from '../../data-access/settings-api.service';
-import { settingsMessages } from '../../i18n/settings.messages';
+import { settingsMessages } from '../../../../shared/i18n/catalogs/settings.messages';
 import { safeCssUrl } from '../../../../shared/utils/safe-css-url';
 
 type SettingsSection = 'profile' | 'privacy' | 'imports' | 'content' | 'account';
@@ -32,14 +32,15 @@ type ConnectionLoadState = 'loading' | 'ready' | 'error';
 type FollowRequestDecision = 'accepted' | 'rejected';
 
 const importCopy = importsMessages['pt-BR'];
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 const MAX_PREVIEW_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: string }> = [
-  { id: 'profile', title: 'Perfil', subtitle: 'Foto, nome, bio e visibilidade' },
-  { id: 'privacy', title: 'Privacidade', subtitle: 'Solicitações para seguir e usuários bloqueados' },
+  { id: 'profile', title: settingsMessages.profileTitle, subtitle: settingsMessages.profileSubtitle },
+  { id: 'privacy', title: settingsMessages.privacyTitle, subtitle: settingsMessages.privacySubtitle },
   { id: 'imports', title: importCopy.settingsTitle, subtitle: importCopy.settingsSubtitle },
-  { id: 'content', title: 'Preferências de conteúdo', subtitle: 'Idioma e região dos títulos' },
-  { id: 'account', title: 'Segurança e conta', subtitle: 'E-mail, senha e sessões' },
+  { id: 'content', title: settingsMessages.contentTitle, subtitle: settingsMessages.contentSubtitle },
+  { id: 'account', title: settingsMessages.accountTitle, subtitle: settingsMessages.accountSubtitle },
 ];
 
 @Component({
@@ -61,11 +62,11 @@ export class SettingsComponent {
 
   protected readonly sections = SETTINGS_SECTIONS;
   protected readonly importCopy = importCopy;
-  protected readonly copy = settingsMessages['pt-BR'];
+  protected readonly copy = settingsMessages;
   protected readonly activeSection = signal<SettingsSection | null>(null);
   protected activeSectionTitle(): string {
     const section = this.activeSection();
-    return SETTINGS_SECTIONS.find((item) => item.id === section)?.title ?? 'Configurações';
+    return SETTINGS_SECTIONS.find((item) => item.id === section)?.title ?? this.copy.title;
   }
   protected readonly user = this.session.user;
   protected readonly displayName = signal('');
@@ -166,7 +167,7 @@ export class SettingsComponent {
       },
       error: () => {
         this.loadingMoreFollowRequests.set(false);
-        this.toasts.error('Não foi possível carregar mais solicitações. Tente novamente.');
+        this.toasts.error(this.copy.loadMoreRequestsError);
       },
     });
   }
@@ -183,11 +184,11 @@ export class SettingsComponent {
         this.followRequests.update((current) => current.filter((user) => user.id !== request.id));
         this.followRequestCount.update((count) => Math.max(0, count - 1));
         this.followRequestActionId.set(null);
-        this.toasts.success(decision === 'accepted' ? 'Solicitação aceita.' : 'Solicitação recusada.');
+        this.toasts.success(decision === 'accepted' ? this.copy.requestAccepted : this.copy.requestRejected);
       },
       error: () => {
         this.followRequestActionId.set(null);
-        this.toasts.error('Não foi possível atualizar a solicitação. Tente novamente.');
+        this.toasts.error(this.copy.updateRequestError);
       },
     });
   }
@@ -210,7 +211,7 @@ export class SettingsComponent {
       },
       error: () => {
         this.loadingMoreBlockedUsers.set(false);
-        this.toasts.error('Não foi possível carregar mais usuários bloqueados. Tente novamente.');
+        this.toasts.error(this.copy.loadMoreBlockedError);
       },
     });
   }
@@ -224,11 +225,11 @@ export class SettingsComponent {
         this.blockedUsers.update((current) => current.filter((item) => item.user.id !== record.user.id));
         this.blockedUserCount.update((count) => Math.max(0, count - 1));
         this.blockedUserActionId.set(null);
-        this.toasts.success('Usuário desbloqueado.');
+        this.toasts.success(this.copy.userUnblocked);
       },
       error: () => {
         this.blockedUserActionId.set(null);
-        this.toasts.error('Não foi possível desbloquear este usuário. Tente novamente.');
+        this.toasts.error(this.copy.unblockError);
       },
     });
   }
@@ -238,17 +239,17 @@ export class SettingsComponent {
   }
 
   protected requestDate(value: string | null): string {
-    if (!value) return 'data indisponível';
+    if (!value) return this.copy.dateUnavailable;
     const date = new Date(value);
-    if (!Number.isFinite(date.getTime())) return 'data indisponível';
+    if (!Number.isFinite(date.getTime())) return this.copy.dateUnavailable;
     const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
-    if (minutes < 60) return `há ${Math.max(1, minutes)} min`;
+    if (minutes < 60) return this.copy.minutesAgo.replace('{count}', String(Math.max(1, minutes)));
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `há ${hours} h`;
+    if (hours < 24) return this.copy.hoursAgo.replace('{count}', String(hours));
     const days = Math.floor(hours / 24);
-    if (days === 1) return 'ontem';
-    if (days < 7) return `há ${days} dias`;
-    return `em ${new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' }).format(date)}`;
+    if (days === 1) return this.copy.yesterday;
+    if (days < 7) return this.copy.daysAgo.replace('{count}', String(days));
+    return this.copy.onDate.replace('{date}', SHORT_DATE_FORMATTER.format(date));
   }
 
   protected openSection(section: SettingsSection): void {
@@ -268,7 +269,7 @@ export class SettingsComponent {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      this.showUnavailable('Escolha uma imagem JPG, PNG ou WebP.');
+      this.showUnavailable(this.copy.imageType);
       return;
     }
     if (file.size > MAX_PREVIEW_IMAGE_BYTES) {
@@ -283,7 +284,7 @@ export class SettingsComponent {
         this.bannerImage.set(url);
         this.removeBannerRequested.set(false);
       }
-      this.toasts.warning('Imagem disponível apenas na prévia; esta API não oferece envio de arquivos.');
+      this.toasts.warning(this.copy.previewOnly);
     };
     reader.readAsDataURL(file);
   }
@@ -299,9 +300,9 @@ export class SettingsComponent {
     if (!baseline) return;
     const name = this.displayName().trim();
     const username = this.username().trim();
-    if (!name) return this.showUnavailable('Informe seu nome para salvar o perfil.');
+    if (!name) return this.showUnavailable(this.copy.nameRequired);
     if (!/^[A-Za-z0-9._]{3,30}$/.test(username)) {
-      return this.showUnavailable('O nome de usuário deve ter de 3 a 30 caracteres: letras, números, pontos ou sublinhados.');
+      return this.showUnavailable(this.copy.usernameInvalid);
     }
 
     const patch: UpdateUserSettingsRequest = {};
@@ -317,7 +318,7 @@ export class SettingsComponent {
 
     if (!hasPatch && !removeBanner) {
       if (hasLocalOnlyMedia) {
-        this.showUnavailable('A API não oferece envio de fotos. A imagem escolhida aparece apenas nesta prévia e não foi enviada.');
+        this.showUnavailable(this.copy.photoNotUploaded);
       }
       return;
     }
@@ -330,7 +331,7 @@ export class SettingsComponent {
       }
       this.busy.set(false);
       const fullMessage = hasLocalOnlyMedia && kind === 'success'
-        ? `${message} A imagem escolhida continua apenas na prévia porque a API não oferece envio de arquivos.`
+        ? `${message} ${this.copy.imageRemainsPreview}`
         : message;
       if (kind === 'success') this.toasts.success(fullMessage);
       else this.toasts.error(fullMessage);
@@ -340,15 +341,15 @@ export class SettingsComponent {
     };
     const removeBannerAfterPatch = (): void => {
       if (!removeBanner) {
-        finishAfterRefresh('Perfil atualizado.');
+        finishAfterRefresh(this.copy.profileUpdated);
         return;
       }
       this.settingsApi.removeBanner().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.markBannerRemoved();
-          finishAfterRefresh('Perfil atualizado e banner removido.');
+          finishAfterRefresh(this.copy.profileUpdatedBannerRemoved);
         },
-        error: (error: unknown) => finishAfterRefresh(this.errorMessage(error, 'Não foi possível remover o banner.'), 'error'),
+        error: (error: unknown) => finishAfterRefresh(this.errorMessage(error, this.copy.removeBannerError), 'error'),
       });
     };
 
@@ -363,7 +364,7 @@ export class SettingsComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        this.showUnavailable(this.errorMessage(error, 'Não foi possível salvar o perfil.'), 'error');
+        this.showUnavailable(this.errorMessage(error, this.copy.saveProfileError), 'error');
       },
     });
   }
@@ -371,7 +372,7 @@ export class SettingsComponent {
   protected saveVisibility(): void {
     if (this.busy() || !this.isVisibilityDirty()) return;
     const isProfilePublic = this.visibility() === 'PUBLIC';
-    this.submitUserPatch({ isProfilePublic }, 'Visibilidade atualizada.', (updated) => {
+    this.submitUserPatch({ isProfilePublic }, this.copy.visibilityUpdated, (updated) => {
       this.visibility.set(updated.isProfilePublic ? 'PUBLIC' : 'PRIVATE');
       this.loadFollowRequests();
     });
@@ -379,7 +380,7 @@ export class SettingsComponent {
 
   protected savePreferences(): void {
     if (this.busy() || !this.isPreferencesDirty()) return;
-    this.submitUserPatch({ preferredLanguage: this.language(), preferredRegion: this.region() }, 'Preferências atualizadas.', (updated) => {
+    this.submitUserPatch({ preferredLanguage: this.language(), preferredRegion: this.region() }, this.copy.preferencesUpdated, (updated) => {
       this.language.set(updated.preferredLanguage ?? this.language());
       this.region.set(updated.preferredRegion ?? this.region());
     });
@@ -390,13 +391,13 @@ export class SettingsComponent {
     const email = this.newEmail().trim().toLowerCase();
     const currentPassword = this.emailCurrentPassword();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return this.showUnavailable('Informe um endereço de e-mail válido.');
+      return this.showUnavailable(this.copy.emailInvalid);
     }
-    if (!currentPassword) return this.showUnavailable('Informe sua senha atual para alterar o e-mail.');
+    if (!currentPassword) return this.showUnavailable(this.copy.emailPasswordRequired);
     if (email === (this.user()?.email ?? '').toLowerCase()) {
-      return this.showUnavailable('Este já é o e-mail atual da conta.');
+      return this.showUnavailable(this.copy.emailUnchanged);
     }
-    this.submitUserPatch({ email, currentPassword }, 'Enviamos um link de confirmação para o novo e-mail.', () => {
+    this.submitUserPatch({ email, currentPassword }, this.copy.emailLinkSent, () => {
       this.newEmail.set('');
       this.emailCurrentPassword.set('');
     });
@@ -406,14 +407,14 @@ export class SettingsComponent {
     if (this.busy()) return;
     const currentPassword = this.passwordCurrentPassword();
     const password = this.newPassword();
-    if (!currentPassword) return this.showUnavailable('Informe sua senha atual.');
+    if (!currentPassword) return this.showUnavailable(this.copy.passwordRequired);
     if (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
-      return this.showUnavailable('A nova senha precisa ter ao menos 8 caracteres, uma letra maiúscula, uma minúscula e um número.');
+      return this.showUnavailable(this.copy.passwordInvalid);
     }
     if (new TextEncoder().encode(password).byteLength > 72) {
       return this.showUnavailable(this.copy.passwordTooLong);
     }
-    if (password !== this.confirmPassword()) return this.showUnavailable('A confirmação da nova senha não corresponde.');
+    if (password !== this.confirmPassword()) return this.showUnavailable(this.copy.passwordMismatch);
     this.busy.set(true);
     this.settingsApi.updateUser({ password, currentPassword }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -421,7 +422,7 @@ export class SettingsComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        this.showUnavailable(this.errorMessage(error, 'Não foi possível atualizar a senha.'), 'error');
+        this.showUnavailable(this.errorMessage(error, this.copy.updatePasswordError), 'error');
       },
     });
   }
@@ -472,7 +473,7 @@ export class SettingsComponent {
   protected deleteAccount(): void {
     if (this.busy()) return;
     const password = this.deleteAccountPassword();
-    if (!password) return this.showUnavailable('Informe sua senha atual para confirmar a exclusão.');
+    if (!password) return this.showUnavailable(this.copy.deletePasswordRequired);
     this.busy.set(true);
     this.settingsApi.deleteAccount(password).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -481,12 +482,12 @@ export class SettingsComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        this.showUnavailable(this.errorMessage(error, 'Não foi possível excluir a conta.'), 'error');
+        this.showUnavailable(this.errorMessage(error, this.copy.deleteAccountError), 'error');
       },
     });
   }
 
-  protected showUnavailable(message = 'A API atual não oferece esta operação; nenhuma alteração foi salva.', type: 'warning' | 'error' = 'warning'): void {
+  protected showUnavailable(message: string = this.copy.operationUnavailable, type: 'warning' | 'error' = 'warning'): void {
     if (type === 'error') this.toasts.error(message);
     else this.toasts.warning(message);
   }
@@ -504,7 +505,7 @@ export class SettingsComponent {
       },
       error: () => {
         this.followRequestsStatus.set('error');
-        this.followRequestsError.set('Não foi possível carregar as solicitações para seguir.');
+        this.followRequestsError.set(this.copy.loadRequestsError);
       },
     });
   }
@@ -517,7 +518,7 @@ export class SettingsComponent {
       },
       error: () => {
         if (onLoaded) onLoaded();
-        else this.showUnavailable('Não foi possível carregar suas configurações. Tente novamente.', 'error');
+        else this.showUnavailable(this.copy.loadSettingsError, 'error');
       },
     });
   }
@@ -612,17 +613,17 @@ export class SettingsComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        this.showUnavailable(this.errorMessage(error, 'Não foi possível salvar as configurações.'), 'error');
+        this.showUnavailable(this.errorMessage(error, this.copy.saveSettingsError), 'error');
       },
     });
   }
 
   private errorMessage(error: unknown, fallback: string): string {
     if (!(error instanceof HttpErrorResponse)) return fallback;
-    if (error.status === 401) return 'Sua senha está incorreta ou sua sessão expirou.';
-    if (error.status === 409) return 'Este nome de usuário ou e-mail já está em uso.';
-    if (error.status === 400) return 'A API recusou os dados. Revise os campos e tente novamente.';
-    if (error.status === 0 || error.status >= 500) return 'A API não respondeu. Tente novamente em instantes.';
+    if (error.status === 401) return this.copy.passwordOrSessionInvalid;
+    if (error.status === 409) return this.copy.usernameOrEmailInUse;
+    if (error.status === 400) return this.copy.invalidSettings;
+    if (error.status === 0 || error.status >= 500) return this.copy.apiUnavailable;
     return fallback;
   }
 
@@ -639,7 +640,7 @@ export class SettingsComponent {
       },
       error: () => {
         this.blockedUsersStatus.set('error');
-        this.blockedUsersError.set('Não foi possível carregar os usuários bloqueados.');
+        this.blockedUsersError.set(this.copy.loadBlockedError);
       },
     });
   }

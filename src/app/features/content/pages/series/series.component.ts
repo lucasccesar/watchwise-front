@@ -248,7 +248,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.tmdbId.set(tmdbId);
 
     if (!tmdbId) {
-      this.pageError.set('Esta série não foi encontrada.');
+      this.pageError.set(this.copy.seriesNotFound);
       this.pageStatus.set('error');
       return;
     }
@@ -272,10 +272,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
       next: page => {
         if (!page) {
           if (keepCurrentPage) {
-            this.showToast('Esta série não foi encontrada.', 'warning');
+            this.showToast(this.copy.seriesNotFound, 'warning');
             return;
           }
-          this.pageError.set('Esta série não foi encontrada.');
+          this.pageError.set(this.copy.seriesNotFound);
           this.pageStatus.set('error');
           return;
         }
@@ -353,7 +353,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
       error: (error: unknown) => {
         this.seriesPageRefreshPending.set(false);
         if (this.handleSessionError(error)) return;
-        this.showToast('As alterações foram salvas, mas não foi possível atualizar os dados da série.', 'warning');
+        this.showToast(this.copy.seriesRefreshError, 'warning');
       },
     }));
   }
@@ -632,7 +632,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
       ...submission,
     }), () => {
       this.episodeWatchTarget.set(null);
-      this.showToast(target.isRewatch ? 'Episódio registrado novamente.' : 'Episódio marcado como assistido.');
+      this.showToast(target.isRewatch ? this.copy.episodeRewatched : this.copy.episodeMarkedWatched);
       this.refreshSeriesAfterDiaryChange();
     });
   }
@@ -801,7 +801,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
       const comment = this.ratingReview().trim();
       const passNumber = this.seriesReviewPassNumber();
       if (comment && passNumber === null) {
-        this.showToast('Conclua uma passada da série para publicar uma resenha.', 'warning');
+        this.showToast(this.copy.seriesReviewNeedsCompletion, 'warning');
         return;
       }
       const reviewId = this.ratingReviewId();
@@ -809,7 +809,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
       const nextScore = score > 0 ? score : null;
       const ratingVersion = currentPage.viewerState.currentRatingVersion ?? null;
       if (nextScore !== null && currentScore !== null && (nextScore !== currentScore || (comment && !reviewId)) && ratingVersion === null) {
-        this.showToast('Não foi possível carregar a versão atual desta avaliação. Tente novamente.', 'warning');
+        this.showToast(this.copy.ratingVersionLoadError, 'warning');
         return;
       }
       const requests: Observable<unknown>[] = [];
@@ -836,7 +836,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
       if (!requests.length) return;
       this.runAction(forkJoin(requests), () => {
         this.closeDialog();
-        this.showToast('Avaliação salva.');
+        this.showToast(this.copy.ratingSaved);
         this.refreshSeriesAfterDiaryChange();
       });
       return;
@@ -860,7 +860,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
         });
     this.runAction(episodeRequest, () => {
       this.closeDialog();
-      this.showToast('Avaliação salva.');
+      this.showToast(this.copy.ratingSaved);
       this.refreshSeriesAfterDiaryChange();
     });
   }
@@ -868,7 +868,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private saveSeasonRating(target: Extract<RatingTarget, { type: 'SEASON' }>, score: number): void {
     const season = this.findSeasonCard(target.season);
     if (!season?.contentId || season.seasonNumber === null || season.seasonNumber < 1) {
-      this.showToast('Esta temporada não está disponível para avaliação.', 'warning');
+      this.showToast(this.copy.seasonRatingUnavailable, 'warning');
       return;
     }
 
@@ -876,11 +876,11 @@ export class SeriesComponent implements OnInit, OnDestroy {
     const passNumber = this.seasonReviewPassNumber(season);
     const userId = this.session.user()?.id;
     if (comment && passNumber === null) {
-      this.showToast('Conclua uma passada da temporada para publicar uma resenha.', 'warning');
+      this.showToast(this.copy.seasonReviewNeedsCompletion, 'warning');
       return;
     }
     if (comment && !userId) {
-      this.showToast('Entre na sua conta para publicar uma resenha.', 'warning');
+      this.showToast(this.copy.reviewSignIn, 'warning');
       return;
     }
 
@@ -888,7 +888,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     const ratingVersion = season.viewerState.currentRatingVersion ?? null;
     const nextScore = score > 0 ? score : null;
     if (nextScore !== null && currentRating !== null && nextScore !== currentRating && ratingVersion === null) {
-      this.showToast('Não foi possível carregar a versão atual desta avaliação. Tente novamente.', 'warning');
+      this.showToast(this.copy.ratingVersionLoadError, 'warning');
       return;
     }
     const saveReviewAndRating = (existingReview: ContentReview | null): Observable<unknown> => {
@@ -930,7 +930,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
     this.runAction(request, () => {
       this.closeDialog();
-      this.showToast('Avaliação salva.');
+      this.showToast(this.copy.ratingSaved);
       this.refreshSeriesAfterDiaryChange();
     });
   }
@@ -991,13 +991,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
       this.runAction(this.findSeriesItemInList(list.id, this.contentId(), 1).pipe(
         switchMap((itemId) => itemId ? this.api.removeListItem(list.id, itemId) : throwError(() => new Error('List item not found'))),
       ), () => {
-        this.showToast('Série removida da lista.');
+        this.showToast(this.copy.seriesListRemoved);
         this.updateSeriesListMembership(list, false);
       });
       return;
     }
     this.runAction(this.api.addSeriesToList(list.id, this.tmdbId()), () => {
-      this.showToast('Série adicionada à lista.');
+      this.showToast(this.copy.seriesListAdded);
       this.updateSeriesListMembership(list, true);
     });
   }
@@ -1055,7 +1055,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }, (error) => {
       if (error instanceof HttpErrorResponse && error.status === 409 &&
         error.error?.message === 'Content already has watched activity') {
-        this.showToast('Não é possível adicionar esta série à watchlist porque ela já tem episódios assistidos.', 'warning');
+        this.showToast(this.copy.seriesWatchlistAlreadyWatched, 'warning');
         this.reload();
         return;
       }
@@ -1659,14 +1659,14 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   private errorMessage(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) return 'Não foi possível carregar a série.';
-    if (error.status === 0) return 'Não foi possível conectar à API. Verifique sua conexão e tente novamente.';
-    if (error.status === 400) return 'Confira os dados e tente novamente.';
-    if (error.status === 403) return 'A API não autorizou esta ação.';
-    if (error.status === 404) return 'Esta série não foi encontrada.';
-    if (error.status === 429) return 'Muitas ações em pouco tempo. Aguarde e tente novamente.';
-    if (error.status === 502) return 'Os dados desta série estão temporariamente indisponíveis.';
-    return 'Não foi possível concluir esta ação.';
+    if (!(error instanceof HttpErrorResponse)) return this.copy.seriesLoadError;
+    if (error.status === 0) return this.copy.connectionError;
+    if (error.status === 400) return this.copy.invalid;
+    if (error.status === 403) return this.copy.forbidden;
+    if (error.status === 404) return this.copy.seriesNotFound;
+    if (error.status === 429) return this.copy.rateLimited;
+    if (error.status === 502) return this.copy.seriesUnavailable;
+    return this.copy.actionUnavailable;
   }
 
   private showToast(message: string, type: ToastNotificationType = 'success'): void {

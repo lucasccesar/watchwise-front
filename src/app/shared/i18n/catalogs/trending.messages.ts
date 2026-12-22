@@ -54,6 +54,7 @@ export const trendingMessages = {
   createList: 'Criar nova lista',
   newListName: 'Nome da lista',
   listLoadError: 'Não foi possível carregar suas listas. Tente novamente.',
+  listItemNotFound: 'O conteúdo indicado não foi encontrado na lista.',
   loadMoreLists: 'Carregar mais listas',
   alreadyInList: 'Já adicionada',
   listAdded: 'Título adicionado à lista.',

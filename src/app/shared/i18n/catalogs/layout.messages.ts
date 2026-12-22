@@ -1,4 +1,5 @@
 export const layoutMessages = {
+  loading: 'Carregando…',
   movieDetailTitle: 'Filme | Watchwise',
   publicFooter: {
     navLabel: 'Links legais',
