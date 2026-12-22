@@ -8,6 +8,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../data-access/content-api.service';
@@ -23,6 +24,7 @@ const movie = {
 const emptyPanel = { content: [] };
 
 function openMovie(hint?: string, result = of(movie), state?: Record<string, unknown>) {
+  const lifecycle = { clearAll: vi.fn() };
   const params = new BehaviorSubject(convertToParamMap({ tmdbId: '680' }));
   let navigationState = state;
   const router = {
@@ -45,7 +47,8 @@ function openMovie(hint?: string, result = of(movie), state?: Record<string, unk
     } },
     { provide: Router, useValue: router },
     { provide: ContentApiService, useValue: api },
-    { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }), clear: vi.fn() } },
+    { provide: SessionLifecycleService, useValue: lifecycle },
     { provide: ConfirmationDialogService, useValue: {} },
     { provide: ToastNotificationsService, useValue: {} },
     { provide: DomSanitizer, useValue: {} },
@@ -56,7 +59,7 @@ function openMovie(hint?: string, result = of(movie), state?: Record<string, unk
   const component = runInInjectionContext(injector, () => new MovieComponent(injector.get(ActivatedRoute), injector.get(Router), injector.get(ContentApiService), injector.get(AuthSessionService), new FormBuilder()));
   component.ngOnInit();
   return {
-    api, component, router,
+    api, component, router, lifecycle,
     navigate: (tmdbId: string, extras?: Record<string, unknown>) => {
       navigationState = extras;
       api.createMovieReference.mockReturnValueOnce(of({ id: other }));
@@ -69,6 +72,14 @@ function openMovie(hint?: string, result = of(movie), state?: Record<string, unk
     },
   };
 }
+
+it('clears the complete session before setting a watch edit error for 401', () => {
+  const { component, api, lifecycle } = openMovie();
+  api.getDiaryEntry.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+  component['loadDiaryEntryForEdit']('first-watch');
+  expect(lifecycle.clearAll).toHaveBeenCalledExactlyOnceWith({ navigateToLogin: true });
+  expect(component['watchDetailsError']()).toBe('');
+});
 
 describe('Movie reference on navigation and reload', () => {
   it('uses the UUID when its page confirms the movie identity', () => {

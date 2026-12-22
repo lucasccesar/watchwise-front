@@ -51,7 +51,8 @@ export class ContentPosterPickerComponent implements OnDestroy {
   @ViewChild('optionsPanel')
   private set optionsPanel(reference: ElementRef<HTMLDivElement> | undefined) {
     if (!reference || !this.open()) return;
-    reference.nativeElement.showPopover();
+    const panel = reference.nativeElement;
+    if (typeof panel.showPopover === 'function' && !panel.matches(':popover-open')) panel.showPopover();
   }
 
   constructor(

@@ -1,3 +1,4 @@
+import { localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,6 +21,7 @@ import { concatMap, forkJoin, from, map, Observable, Subscription, of, switchMap
 import { catchError } from 'rxjs/operators';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { ContentCommentsSectionComponent } from '../../components/content-comments-section/content-comments-section.component';
@@ -195,6 +197,7 @@ export class SeasonComponent implements OnDestroy {
   protected readonly countries = computed(() => this.page()?.details.countries ?? []);
   protected readonly commentMaxLength = 280;
 
+  private readonly lifecycle = inject(SessionLifecycleService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
@@ -210,6 +213,7 @@ export class SeasonComponent implements OnDestroy {
   private requests = new Subscription();
   private reviewsRequest?: Subscription;
   private commentsRequest?: Subscription;
+  private listsRequest?: Subscription;
   private openShareReviewAfterLoad = false;
   private shareReturnUrl: string | null = null;
 
@@ -220,12 +224,10 @@ export class SeasonComponent implements OnDestroy {
   private seasonHistoryDialog?: ElementRef<HTMLElement>;
 
   constructor() {
-    const navigationState = this.router.getCurrentNavigation()?.extras.state;
-    this.openShareReviewAfterLoad = navigationState?.['openShareReview'] === true;
-    this.shareReturnUrl = typeof navigationState?.['shareReturnUrl'] === 'string'
-      ? navigationState['shareReturnUrl']
-      : null;
     this.routeRequest = this.route.paramMap.subscribe((params) => {
+      const state = this.router.getCurrentNavigation()?.extras.state;
+      this.openShareReviewAfterLoad = state?.['openShareReview'] === true;
+      this.shareReturnUrl = localContentReturnUrl(state?.['shareReturnUrl']);
       const tmdbId = params.get('tmdbId')?.trim() ?? '';
       const season = Number(params.get('seasonNumber'));
       this.loadSeason(tmdbId, season);
@@ -238,6 +240,7 @@ export class SeasonComponent implements OnDestroy {
     this.requests.unsubscribe();
     this.reviewsRequest?.unsubscribe();
     this.commentsRequest?.unsubscribe();
+    this.listsRequest?.unsubscribe();
   }
 
   protected reload(): void {
@@ -988,6 +991,7 @@ export class SeasonComponent implements OnDestroy {
   }
 
   protected loadUserLists(pageNumber: number): void {
+    this.listsRequest?.unsubscribe();
     const userId = this.session.user()?.id;
     const contentId = this.contentId();
     if (!userId || !contentId) {
@@ -997,7 +1001,7 @@ export class SeasonComponent implements OnDestroy {
     }
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.requests.add(this.api.getListPickerOptions(contentId, pageNumber).subscribe({
+    this.listsRequest = this.api.getListPickerOptions(contentId, pageNumber).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -1008,7 +1012,7 @@ export class SeasonComponent implements OnDestroy {
         this.userListsError.set(this.errorMessage(error));
         this.userListsStatus.set('error');
       },
-    }));
+    });
   }
 
   protected canAddToList(list: UserListPickerOption): boolean {
@@ -1196,6 +1200,7 @@ export class SeasonComponent implements OnDestroy {
     this.requests = new Subscription();
     this.reviewsRequest?.unsubscribe();
     this.commentsRequest?.unsubscribe();
+    this.listsRequest?.unsubscribe();
     const keepCurrentPage = preserveExisting && this.page() !== null;
     if (!keepCurrentPage) {
       this.page.set(null);
@@ -1310,8 +1315,7 @@ export class SeasonComponent implements OnDestroy {
 
   private handleSessionError(error: unknown): boolean {
     if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
-    this.session.clear();
-    void this.router.navigateByUrl('/login');
+    this.lifecycle.clearAll({ navigateToLogin: true });
     return true;
   }
 

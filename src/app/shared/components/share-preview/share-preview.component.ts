@@ -732,7 +732,7 @@ export class SharePreviewComponent implements OnDestroy {
 
     const isInter = ({ css }: { css: string }) => /^@font-face\b/i.test(css)
       && /font-family:\s*['"]?Inter['"]?\s*;/i.test(css)
-      && (!/unicode-range:/i.test(css) || /unicode-range:\s*U\+0{0,2}00-0{0,2}FF/i.test(css));
+      && (!/unicode-range:/i.test(css) || /unicode-range:\s*U\+0+-0*FF\b/i.test(css));
     if (!rules.some(isInter)) {
       const link = this.document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css2?family=Inter"]');
       if (!link) return '';

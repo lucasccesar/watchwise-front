@@ -30,12 +30,14 @@ function episodePage() {
     getReviews: vi.fn().mockReturnValue(of(result([{ id: 'review-1' }]))), getComments: vi.fn().mockReturnValue(of(result([{ id: 'comment-1' }]))),
     updateDiaryEntry: vi.fn().mockReturnValue(NEVER), createSeriesDiaryEntry: vi.fn().mockReturnValue(NEVER), createComment: vi.fn().mockReturnValue(NEVER),
     deleteDiaryEntry: vi.fn().mockReturnValue(of(undefined)),
+    getListPickerOptions: vi.fn(),
   };
   const lifecycle = { clearAll: vi.fn() };
+  const toasts = { success: vi.fn(), error: vi.fn() };
   const confirmation = { requestConfirmation: vi.fn().mockResolvedValue(false) };
   const router = { getCurrentNavigation: vi.fn().mockReturnValue(null), navigateByUrl: vi.fn() };
   const injector = Injector.create({ providers: [
-    { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
+    { provide: ToastNotificationsService, useValue: toasts },
     { provide: DOCUMENT, useValue: { baseURI: 'http://localhost/', head: {} } },
     { provide: Renderer2, useValue: { createElement: vi.fn(() => ({})), setAttribute: vi.fn(), appendChild: vi.fn(), removeChild: vi.fn() } },
     { provide: Router, useValue: router },
@@ -48,10 +50,27 @@ function episodePage() {
   ] });
   const page = runInInjectionContext(injector, () => new EpisodeComponent()) as any;
   params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '1' }));
-  return { page, api, params, lifecycle, confirmation, router };
+  return { page, api, params, lifecycle, confirmation, router, toasts };
 }
 
 describe('Episode review fixes', () => {
+  it('reports a failed background refresh as an error', () => {
+    const { page, api, toasts } = episodePage();
+    api.getEpisodePage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.reload();
+    expect(toasts.error).toHaveBeenCalledOnce();
+    expect(toasts.success).not.toHaveBeenCalled();
+    expect(page.page()).not.toBeNull();
+  });
+
+  it('requests a list picker page only once while it is pending', () => {
+    const { page, api } = episodePage();
+    api.getListPickerOptions.mockReturnValueOnce(of(result([]))).mockReturnValue(new Subject());
+    page.loadUserLists(1);
+    page.loadMoreLists();
+    page.loadMoreLists();
+    expect(api.getListPickerOptions.mock.calls).toEqual([['episode-id', 1], ['episode-id', 2]]);
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

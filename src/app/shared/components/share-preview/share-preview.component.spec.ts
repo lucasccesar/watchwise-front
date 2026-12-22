@@ -43,9 +43,9 @@ describe('SharePreview dialog dismissal', () => {
 describe('SharePreview image export', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('inlines and caches the Inter font from CSS rules in the production document', async () => {
+  it.each(['U+0000-00FF', 'U+0-FF'])('inlines and caches the Inter font with range %s', async (range) => {
     const { component } = preview([{ cssRules: [{
-      cssText: '@font-face { font-family: "Inter"; font-weight: 400; src: url("https://fonts.gstatic.com/inter.woff2") format("woff2"); unicode-range: U+0000-00FF; }',
+      cssText: `@font-face { font-family: "Inter"; font-weight: 400; src: url("https://fonts.gstatic.com/inter-${range.length}.woff2") format("woff2"); unicode-range: ${range}; }`,
     }] }]);
     const fetchFont = vi.fn().mockResolvedValue(new Response(new Blob(['woff2'], { type: 'font/woff2' })));
     vi.stubGlobal('fetch', fetchFont);

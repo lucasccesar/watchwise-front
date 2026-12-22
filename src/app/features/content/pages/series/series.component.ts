@@ -1,3 +1,4 @@
+import { hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -191,18 +192,18 @@ export class SeriesComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    const navigationState = this.router.getCurrentNavigation()?.extras.state;
-    const profileAction = navigationState?.['profileContentAction'];
-    this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;
-    this.profileActionReturnUrl = typeof navigationState?.['profileActionReturnUrl'] === 'string'
-      ? navigationState['profileActionReturnUrl']
-      : typeof navigationState?.['shareReturnUrl'] === 'string'
-        ? navigationState['shareReturnUrl']
-        : null;
-    const openShareReview = navigationState?.['openShareReview'] === true;
-    this.openShareReviewAfterLoad = openShareReview;
+    let previousTmdbId: string | undefined;
     this.subscriptions.add(combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(([params, query]) => {
-      this.loadSeries(params.get('tmdbId')?.trim() ?? '', query.get('contentId') ?? '');
+      const tmdbId = params.get('tmdbId')?.trim() ?? '';
+      if (tmdbId !== previousTmdbId) {
+        previousTmdbId = tmdbId;
+        const state = this.router.getCurrentNavigation()?.extras.state;
+        const action = state?.['profileContentAction'];
+        this.profileContentActionAfterLoad = action === 'rate' || action === 'rewatch' ? action : null;
+        this.profileActionReturnUrl = localContentReturnUrl(state?.['profileActionReturnUrl'] ?? state?.['shareReturnUrl']);
+        this.openShareReviewAfterLoad = state?.['openShareReview'] === true;
+      }
+      this.loadSeries(tmdbId, query.get('contentId') ?? '');
     }));
   }
 
@@ -1581,7 +1582,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onDocumentKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || event.defaultPrevented || this.dialog() || this.shareReviewOpen() || this.episodeWatchTarget()) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || this.dialog() || this.shareReviewOpen() || this.episodeWatchTarget()
+        || hasOpenPopover(this.document)) return;
     const openImageMenu = this.activeSeriesImageMenu();
     if (openImageMenu) {
       const trigger = this.document.querySelector<HTMLElement>(`app-content-image-actions[data-menu-key="${openImageMenu}"] .content-menu-trigger`);

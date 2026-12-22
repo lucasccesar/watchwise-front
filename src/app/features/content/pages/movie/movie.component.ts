@@ -1,3 +1,4 @@
+import { hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
@@ -23,6 +24,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { catchError, combineLatest, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import {
   ContentApiService,
   ContentComment,
@@ -171,6 +173,7 @@ export class MovieComponent implements OnInit, OnDestroy {
   private openShareReviewAfterLoad = false;
   private profileContentActionAfterLoad: 'rate' | 'rewatch' | null = null;
   private shareReturnUrl: string | null = null;
+  private readonly lifecycle = inject(SessionLifecycleService);
   private readonly document = inject(DOCUMENT);
   private readonly title = inject(Title);
   private readonly toasts = inject(ToastNotificationsService);
@@ -224,9 +227,7 @@ export class MovieComponent implements OnInit, OnDestroy {
     const profileAction = state?.['profileContentAction'];
     this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;
     const returnUrl = typeof state?.['profileActionReturnUrl'] === 'string' ? state['profileActionReturnUrl'] : state?.['shareReturnUrl'];
-    this.shareReturnUrl = typeof returnUrl === 'string'
-      && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.includes('\\') && !/[\u0000-\u001f\u007f]/.test(returnUrl)
-      ? returnUrl : null;
+    this.shareReturnUrl = localContentReturnUrl(returnUrl);
   }
 
   protected loadMovie(tmdbId: string, knownContentId = '', preserveExisting = false): void {
@@ -965,7 +966,7 @@ export class MovieComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape', ['$event'])
   protected onDocumentKeydown(event: Event): void {
-    if (this.dialog() || event.defaultPrevented) return;
+    if (this.dialog() || event.defaultPrevented || hasOpenPopover(this.document)) return;
     const menu = this.document.querySelector<HTMLDetailsElement>('.movie-mobile-more-actions[open]');
     if (!menu) return;
     menu.open = false;
@@ -1057,8 +1058,8 @@ export class MovieComponent implements OnInit, OnDestroy {
         },
         error: (error: unknown) => {
           this.watchDetailsLoading.set(false);
+          if (this.handleSessionError(error)) return;
           this.watchDetailsError.set(this.copy.diaryLoadError);
-          this.handleSessionError(error);
         },
       }),
     );
@@ -1066,8 +1067,7 @@ export class MovieComponent implements OnInit, OnDestroy {
 
   private handleSessionError(error: unknown): boolean {
     if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
-    this.session.clear();
-    void this.router.navigateByUrl('/login');
+    this.lifecycle.clearAll({ navigateToLogin: true });
     return true;
   }
 

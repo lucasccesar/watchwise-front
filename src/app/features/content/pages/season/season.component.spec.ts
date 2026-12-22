@@ -7,6 +7,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, Subscription, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
@@ -171,6 +172,7 @@ function openSeason() {
   const route = new BehaviorSubject(convertToParamMap({ tmdbId: 'series-1', seasonNumber: '1' }));
   const router = { getCurrentNavigation: vi.fn(), navigateByUrl: vi.fn() };
   const session = { user: () => ({ id: 'viewer' }), clear: vi.fn() };
+  const lifecycle = { clearAll: vi.fn() };
   const api = {
     createSeasonReference: vi.fn().mockReturnValue(of({ id: 'season-1' })),
     getSeasonPage: vi.fn().mockReturnValue(of({
@@ -179,12 +181,14 @@ function openSeason() {
     } as SeasonContentPage)),
     getReviews: vi.fn<ContentApiService['getReviews']>().mockReturnValue(of(sectionPage())),
     getComments: vi.fn<ContentApiService['getComments']>().mockReturnValue(of(sectionPage())),
+    getListPickerOptions: vi.fn<ContentApiService['getListPickerOptions']>().mockReturnValue(of(sectionPage())),
     createComment: vi.fn<ContentApiService['createComment']>().mockReturnValue(of({ id: 'comment' } as ContentComment)),
   };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { paramMap: route } },
     { provide: Router, useValue: router },
     { provide: AuthSessionService, useValue: session },
+    { provide: SessionLifecycleService, useValue: lifecycle },
     { provide: ContentApiService, useValue: api },
     { provide: DiaryApiService, useValue: {} },
     { provide: ConfirmationDialogService, useValue: {} },
@@ -194,10 +198,32 @@ function openSeason() {
     { provide: Renderer2, useValue: { createElement: () => ({}), setAttribute: vi.fn(), appendChild: vi.fn(), removeChild: vi.fn() } },
   ] });
   const component = runInInjectionContext(injector, () => new SeasonComponent());
-  return { component, api, router, route, session };
+  return { component, api, router, route, session, lifecycle };
 }
 
 describe('season reviews and comments', () => {
+  it('cancels a stale list picker request when starting another one', () => {
+    const { component, api } = openSeason();
+    const pending = new Subject<ContentPageResult<never>>();
+    api.getListPickerOptions.mockReturnValueOnce(pending);
+    component['loadUserLists'](1);
+    expect(pending.observed).toBe(true);
+    component['loadUserLists'](1);
+    expect(pending.observed).toBe(false);
+  });
+
+  it('uses the local return URL for the current season and ignores an external one', () => {
+    const { component, route, router } = openSeason();
+    router.getCurrentNavigation.mockReturnValue({ extras: { state: { shareReturnUrl: '/users/viewer' } } });
+    route.next(convertToParamMap({ tmdbId: 'series-1', seasonNumber: '2' }));
+    component['closeShareReview']();
+    expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/users/viewer', { replaceUrl: true });
+    router.navigateByUrl.mockClear();
+    router.getCurrentNavigation.mockReturnValue({ extras: { state: { shareReturnUrl: '//external.test' } } });
+    route.next(convertToParamMap({ tmdbId: 'series-1', seasonNumber: '3' }));
+    component['closeShareReview']();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
   it('blocks saving a selected score until the existing review finishes loading', () => {
     const { component } = openSeason();
     component['ratingTarget'].set({ type: 'SEASON' });
@@ -250,7 +276,7 @@ describe('season reviews and comments', () => {
   });
 
   it('returns to login on an expired session without displaying section errors', () => {
-    const { component, api, router, session } = openSeason();
+    const { component, api, lifecycle } = openSeason();
     const expired = throwError(() => new HttpErrorResponse({ status: 401 }));
     api.getReviews.mockReturnValueOnce(expired);
     api.getComments.mockReturnValueOnce(expired);
@@ -258,8 +284,9 @@ describe('season reviews and comments', () => {
     component['loadMoreReviews']();
     component['loadMoreComments']();
 
-    expect(session.clear).toHaveBeenCalled();
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
+    expect(lifecycle.clearAll.mock.calls).toEqual([
+      [{ navigateToLogin: true }], [{ navigateToLogin: true }],
+    ]);
     expect(component['reviewStatus']()).not.toBe('error');
     expect(component['commentStatus']()).not.toBe('error');
   });

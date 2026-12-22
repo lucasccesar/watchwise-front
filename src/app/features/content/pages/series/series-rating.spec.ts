@@ -3,7 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, Renderer2, runInInjectionContext, signal } from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
-import type { ActivatedRoute, Router } from '@angular/router';
+import { convertToParamMap, type ActivatedRoute, type Router } from '@angular/router';
 import { NEVER, Observable, Subject, Subscription, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -56,6 +56,7 @@ const response = <T>(content: T[] = [], page = 1, hasNext = false): ContentPageR
 });
 
 function openSeries() {
+  const params = new Subject<ReturnType<typeof convertToParamMap>>();
   const api = {
     createSeriesReference: vi.fn(() => of({ id: canonicalId })),
     getSeriesPage: vi.fn((id: string): Observable<SeriesPage> => of(showPage(id))),
@@ -65,7 +66,7 @@ function openSeries() {
     createComment: vi.fn(() => of({ id: 'new' })),
   };
   const lifecycle = { clearAll: vi.fn() };
-  const router = { navigateByUrl: vi.fn() };
+  const router = { navigateByUrl: vi.fn(), getCurrentNavigation: vi.fn() };
   const session = { user: () => ({ id: 'viewer' }), clear: vi.fn() };
   const diaryApi = { getMySeriesProgress: vi.fn(() => of(null)) };
   const injector = Injector.create({ providers: [
@@ -78,13 +79,28 @@ function openSeries() {
     { provide: SessionLifecycleService, useValue: lifecycle },
   ] });
   const component = runInInjectionContext(injector, () => new SeriesComponent(
-    {} as ActivatedRoute, router as unknown as Router, api as unknown as ContentApiService,
+    { paramMap: params, queryParamMap: of(convertToParamMap({})) } as ActivatedRoute, router as unknown as Router, api as unknown as ContentApiService,
     diaryApi as unknown as DiaryApiService, session as unknown as AuthSessionService,
   ));
-  return { api, component, lifecycle, router, session, destroy: () => { component.ngOnDestroy(); injector.destroy(); } };
+  return { api, component, lifecycle, router, session, params, destroy: () => { component.ngOnDestroy(); injector.destroy(); } };
 }
 
 describe('Series page references and requests', () => {
+  it('reads and validates return destinations on each series navigation', () => {
+    const { component, api, params, router, destroy } = openSeries();
+    component.ngOnInit();
+    router.getCurrentNavigation.mockReturnValue({ extras: { state: { profileActionReturnUrl: '/users/viewer' } } });
+    params.next(convertToParamMap({ tmdbId: '1396' }));
+    component['closeShareReview']();
+    expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/users/viewer', { replaceUrl: true });
+    router.navigateByUrl.mockClear();
+    router.getCurrentNavigation.mockReturnValue({ extras: { state: { profileActionReturnUrl: '//external.test' } } });
+    api.getSeriesPage.mockReturnValueOnce(of(showPage(canonicalId, '7')));
+    params.next(convertToParamMap({ tmdbId: '7' }));
+    component['closeShareReview']();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    destroy();
+  });
   it('does not use an invalid navigation content ID for the aggregate read', () => {
     const work = openSeries();
     work.component['loadSeries']('1396', 'invalid');

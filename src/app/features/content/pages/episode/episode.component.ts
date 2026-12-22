@@ -1,3 +1,4 @@
+import { localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -190,12 +191,8 @@ export class EpisodeComponent implements OnDestroy {
     this.openShareReviewAfterLoad = navigationState?.['openShareReview'] === true;
     const profileAction = navigationState?.['profileContentAction'];
     this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;
-    this.profileActionReturnUrl = this.localReturnUrl(navigationState?.['profileActionReturnUrl']);
-    this.shareReturnUrl = this.localReturnUrl(navigationState?.['shareReturnUrl']);
-  }
-
-  private localReturnUrl(value: unknown): string | null {
-    return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : null;
+    this.profileActionReturnUrl = localContentReturnUrl(navigationState?.['profileActionReturnUrl']);
+    this.shareReturnUrl = localContentReturnUrl(navigationState?.['shareReturnUrl']);
   }
 
   ngOnDestroy(): void {
@@ -528,6 +525,7 @@ export class EpisodeComponent implements OnDestroy {
   }
 
   protected loadMoreLists(): void {
+    if (this.userListsStatus() === 'loading') return;
     const current = this.userListsPage();
     if (current?.hasNext) this.loadUserLists(current.page + 1);
   }
@@ -796,7 +794,7 @@ export class EpisodeComponent implements OnDestroy {
     this.commentsLoading.set(false);
     if (this.handleSessionError(error)) return;
     if (keepCurrentPage) {
-      this.showToast(this.errorText(error));
+      this.toasts.error(this.errorText(error));
       return;
     }
     this.status.set('error');
