@@ -9,7 +9,7 @@ import { AppShellStateService } from '../../../../core/ui/app-shell-state.servic
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
-import { HomeApiService, type HomeSocialActivity, type HomeSummary } from '../../data-access/home-api.service';
+import { HomeApiService, type HomeSocialActivity, type HomeSummary, type UpcomingRelease } from '../../data-access/home-api.service';
 import { HomeComponent } from './home.component';
 
 class TestHome extends HomeComponent {
@@ -17,7 +17,7 @@ class TestHome extends HomeComponent {
   readStatus = this.status;
   unavailable = (item: HomeSocialActivity) => this.socialLikeUnavailable(item);
   like = (item: HomeSocialActivity) => this.toggleDiaryLike(item);
-  reload = () => this.loadSummary(undefined, true);
+  upcomingKey = (release: UpcomingRelease) => this.trackByUpcoming(0, release);
   title = (item: HomeSocialActivity) => this.socialActivityTitle(item);
 }
 
@@ -40,13 +40,13 @@ function home(socialActivities: HomeSocialActivity[]): HomeSummary {
   };
 }
 
-function component(activities: HomeSocialActivity[]) {
+function component(activities: HomeSocialActivity[], userId: string | null = 'viewer') {
   const get = vi.fn().mockReturnValue(of(home(activities)));
   const api = new HomeApiService({ get } as unknown as HttpClient);
   const getHomeSummary = vi.spyOn(api, 'getHomeSummary');
   const content = { setReviewLike: vi.fn(), getEpisodePage: vi.fn() };
   const router = { navigateByUrl: vi.fn() };
-  const session = { user: () => ({ id: 'viewer' }), clear: vi.fn() };
+  const session = { user: () => userId ? { id: userId } : null, clear: vi.fn() };
   const shell = { clearHomeState: vi.fn(), updateHomeState: vi.fn() };
   const toasts = { error: vi.fn() };
   const injector = Injector.create({ providers: [
@@ -57,7 +57,7 @@ function component(activities: HomeSocialActivity[]) {
     api, content as unknown as ContentApiService, session as unknown as AuthSessionService,
     shell as unknown as AppShellStateService, router as unknown as Router,
   ));
-  return { page, getHomeSummary, get, content, router, session, toasts };
+  return { page, getHomeSummary, get, content, router, session, toasts, injector };
 }
 
 describe('Home social activity', () => {
@@ -119,33 +119,36 @@ describe('Home social activity', () => {
     expect(get).toHaveBeenCalledExactlyOnceWith('/api/v1/users/viewer/summary/home', { params: { includeDiaryActivity: true } });
   });
 
-  it('looks up an episode title from the summary without blocking readiness or actions', () => {
-    const {page, content, get} = component([pick, episode]);
-    const title = new Subject<unknown>();
-    content.getEpisodePage.mockReturnValue(title);
+  it('uses the summary for all episode activity cards without extra reads', () => {
+    const hydrated = { ...episode, id: 'hydrated', episodeTitle: 'Estreia', seriesTitle: 'Série' };
+    const legacy = { ...episode, id: 'legacy-episode' };
+    const { page, content, get } = component([pick, episode, legacy, hydrated]);
+    content.getEpisodePage.mockReturnValue(of({ details: { title: 'Extra', parentTitle: 'Extra' } }));
     page.ngOnInit();
-    expect(get).toHaveBeenCalledExactlyOnceWith('/api/v1/users/viewer/summary/home', { params: { includeDiaryActivity: true } });
-    expect(content.getEpisodePage).toHaveBeenCalledExactlyOnceWith('episode-id');
+    expect(get).toHaveBeenCalledOnce();
+    expect(content.getEpisodePage).not.toHaveBeenCalled();
     expect(page.readStatus()).toBe('ready');
-    expect(page.unavailable(episode)).toBe(false);
     expect(page.title(episode)).toBe('Fallback');
-    title.next({details: {title: 'Episode title', parentTitle: 'Series title'}});
-    const items = page.readSummary()!.socialActivities;
-    expect(items).toEqual([pick, {...episode, episodeTitle: 'Episode title', seriesTitle: 'Series title'}]);
-    expect(page.title(items[1])).toBe('Episode title');
+    expect(page.title(hydrated)).toBe('Estreia');
   });
 
-  it('keeps the fallback on episode failure and ignores an obsolete lookup after reload', () => {
-    const {page, getHomeSummary, content} = component([episode]);
-    const old = new Subject<unknown>();
-    content.getEpisodePage.mockReturnValueOnce(old)
-      .mockReturnValueOnce(throwError(() => new Error('Unavailable')));
+  it('distinguishes releases for different series on the same date', () => {
+    const { page } = component([]);
+    const release: UpcomingRelease = {
+      date: '2026-05-01', eventType: 'EPISODE', releaseStatus: 'UPCOMING',
+      watchStatus: 'UNWATCHED', sources: [], releaseContext: null,
+      content: { seriesTmdbId: '10', seasonNumber: 1, episodeNumber: 1 },
+    };
+    expect(page.upcomingKey(release)).not.toEqual(page.upcomingKey({
+      ...release, content: { ...release.content, seriesTmdbId: '20' },
+    }));
+  });
+
+  it('redirects to login if session identity is unavailable during initialization', () => {
+    const { page, router, get } = component([], null);
     page.ngOnInit();
-    getHomeSummary.mockReturnValue(of(home([episode])));
-    page.reload();
-    old.next({details: {title: 'Stale', parentTitle: 'Stale'}});
-    expect(page.readStatus()).toBe('ready');
-    expect(page.title(page.readSummary()!.socialActivities[0])).toBe('Fallback');
+    expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/login', { replaceUrl: true });
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('keeps the episode fallback when the authorized summary has no internal ID', () => {
@@ -157,14 +160,17 @@ describe('Home social activity', () => {
     expect(page.unavailable(item)).toBe(false);
   });
 
-  it('does not apply a title arriving after the component is destroyed', () => {
-    const { page, content } = component([episode]);
-    const title = new Subject<unknown>();
-    content.getEpisodePage.mockReturnValue(title);
+  it('does not apply a like response after leaving Home', () => {
+    const item = diary('liked-after-exit', { likedByMe: false });
+    const { page, content, injector } = component([item]);
+    const pending = new Subject<void>();
+    content.setReviewLike.mockReturnValue(pending);
     page.ngOnInit();
+    page.like(item);
     page.ngOnDestroy();
-    title.next({ details: { title: 'Obsolete', parentTitle: 'Obsolete' } });
-    expect(page.readSummary()?.socialActivities).toEqual([episode]);
+    injector.destroy();
+    pending.next();
+    expect(page.readSummary()?.socialActivities).toEqual([item]);
   });
 
   it('keeps the existing session error policy', () => {

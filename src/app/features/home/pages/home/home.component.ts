@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   OnDestroy,
@@ -12,11 +14,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
+import { toContentListTarget } from '../../../../shared/utils/content-list-target';
+import { formatPtBrNumber, formatPtBrScore } from '../../../../shared/utils/formatters';
 import { Observable, Subscription } from 'rxjs';
 import { formatHomeHeroDate, homeContentRoute } from './home-display.utils';
 import { messageCatalog } from '../../../../shared/i18n/messages';
@@ -94,8 +99,10 @@ interface RatingDialogTarget {
 
 type HomeStatus = 'loading' | 'ready' | 'error';
 const GENRE_CHART_COLOR_ORDER = [1, 3, 4, 5, 2, 6] as const;
+const USER_SCORE_FORMATTER = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, RatingDialogComponent],
   selector: 'app-home',
   standalone: true,
@@ -119,6 +126,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly status = signal<HomeStatus>('loading');
   protected readonly errorMessage = signal<string | null>(null);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly confirmation = inject(ConfirmationDialogService);
   protected readonly openContentMenuId = signal<string | null>(null);
   protected readonly shareReviewTarget = signal<ShareReviewDialogModel | null>(null);
@@ -150,7 +158,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private genreLabelObserver: ResizeObserver | null = null;
   private genreLabelChanges?: Subscription;
   private summaryRequest?: Subscription;
-  private episodeTitleRequests?: Subscription;
   private shareReviewRequest?: Subscription;
   private ratingDetailsRequest?: Subscription;
 
@@ -167,9 +174,11 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     const user = this.session.user();
-    if (user) {
-      this.loadSummary(user.id);
+    if (!user) {
+      void this.router.navigateByUrl('/login', { replaceUrl: true });
+      return;
     }
+    this.loadSummary(user.id);
   }
 
   ngAfterViewInit(): void {
@@ -182,7 +191,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.summaryRequest?.unsubscribe();
-    this.episodeTitleRequests?.unsubscribe();
     this.genreLabelChanges?.unsubscribe();
     this.genreLabelObserver?.disconnect();
     this.shareReviewRequest?.unsubscribe();
@@ -200,7 +208,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!preserveExisting) {
       this.status.set('loading');
       this.errorMessage.set(null);
-      this.episodeTitleRequests?.unsubscribe();
       this.shellState.clearHomeState();
     }
     this.summaryRequest = this.api.getHomeSummary(userId, true).subscribe({
@@ -211,7 +218,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
           summary.hasUnreadNotifications,
         );
         this.status.set('ready');
-        this.loadEpisodeActivityTitles(summary.socialActivities);
       },
       error: (error: unknown) => {
         if (preserveExisting && this.summary()) {
@@ -228,20 +234,13 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  protected formatNumber(value: number | null | undefined): string {
-    return new Intl.NumberFormat('pt-BR').format(value ?? 0);
-  }
+  protected readonly formatNumber = formatPtBrNumber;
 
   protected quantityLabel(count: number | null | undefined, singular: string, plural: string): string {
     return `${this.formatNumber(count)} ${count === 1 ? singular : plural}`;
   }
 
-  protected formatScore(value: number): string {
-    return new Intl.NumberFormat('pt-BR', {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(value);
-  }
+  protected readonly formatScore = formatPtBrScore;
 
   protected nextEpisodeRating(
     episode: NextEpisode,
@@ -281,9 +280,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected formatUserScore(value: number): string {
-    return new Intl.NumberFormat('pt-BR', {
-      maximumFractionDigits: 0,
-    }).format(value);
+    return USER_SCORE_FORMATTER.format(value);
   }
 
   protected setHoveredGenre(index: number): void {
@@ -394,17 +391,9 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     seasonNumber?: number | null;
     episodeNumber?: number | null;
   } | null): ContentListTarget | null {
-    if (!content) return null;
-    const type = content.type?.toUpperCase();
-    if (type === 'MOVIE' && content.tmdbId) return { type, tmdbId: content.tmdbId, contentId: content.id };
-    if (type === 'SERIES' && (content.tmdbId || content.seriesTmdbId)) return { type, tmdbId: content.tmdbId || content.seriesTmdbId!, contentId: content.id };
-    if (type === 'SEASON' && content.seriesTmdbId && content.seasonNumber !== null && content.seasonNumber !== undefined) {
-      return { type, seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, contentId: content.id };
-    }
-    if (type === 'EPISODE' && content.seriesTmdbId && content.seasonNumber !== null && content.seasonNumber !== undefined && content.episodeNumber !== null && content.episodeNumber !== undefined) {
-      return { type, seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, episodeNumber: content.episodeNumber, contentId: content.id };
-    }
-    return null;
+    return content && toContentListTarget({
+      ...content, type: content.type?.toUpperCase(), contentId: content.id,
+    });
   }
 
   protected listTargetForNextEpisode(episode: NextEpisode): ContentListTarget | null {
@@ -552,7 +541,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.isSaving()) return;
     this.openContentMenuId.set(null);
     this.isSaving.set(true);
-    this.contentApi.markSeriesDropped(seriesTmdbId).subscribe({
+    this.contentApi.markSeriesDropped(seriesTmdbId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isSaving.set(false);
         this.loadSummary(undefined, true);
@@ -660,9 +649,9 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       message: movieMessages['pt-BR'].removeWatchConfirm,
       confirmLabel: movieMessages['pt-BR'].removeWatch,
     });
-    if (!confirmed || this.isSaving()) return;
+    if (!confirmed || this.destroyRef.destroyed || this.isSaving() || this.ratingTarget() !== target) return;
     this.isSaving.set(true);
-    this.contentApi.deleteDiaryEntry(target.diaryEntryId).subscribe({
+    this.contentApi.deleteDiaryEntry(target.diaryEntryId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isSaving.set(false);
         this.closeDialog();
@@ -841,7 +830,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.isSaving.set(true);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isSaving.set(false);
         this.closeDialog();
@@ -882,10 +871,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       default:
         return this.copy.actionSaveError;
     }
-  }
-
-  private firstOfMonth(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), 1);
   }
 
   private toDateKey(date: Date): string {
@@ -1242,7 +1227,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const nextLiked = !activity.likedByMe;
     this.busySocialLikeIds.update((current) => new Set(current).add(activity.id));
-    this.contentApi.setReviewLike(activity.id, 'DIARY', nextLiked).subscribe({
+    this.contentApi.setReviewLike(activity.id, 'DIARY', nextLiked).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.summary.update((current) => current ? {
           ...current,
@@ -1321,37 +1306,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.formatLongDate(value);
   }
 
-  private loadEpisodeActivityTitles(activities: HomeSocialActivity[]): void {
-    this.episodeTitleRequests?.unsubscribe();
-    this.episodeTitleRequests = new Subscription();
-    for (const activity of activities) {
-      const contentId = activity.content?.id;
-      if (
-        activity.eventType !== 'DIARY_ENTRY' ||
-        activity.content?.type !== 'EPISODE' ||
-        !contentId
-      ) {
-        continue;
-      }
-
-      this.episodeTitleRequests.add(this.contentApi.getEpisodePage(contentId).subscribe({
-        next: (page) => {
-          this.summary.update((current) => current ? {
-            ...current,
-            socialActivities: current.socialActivities.map((item) => item.id === activity.id
-              ? {
-                  ...item,
-                  episodeTitle: page.details.title,
-                  seriesTitle: page.details.parentTitle,
-                }
-              : item),
-          } : current);
-        },
-        error: () => {},
-      }));
-    }
-  }
-
   protected watchActivitySummary(): string {
     const count = (this.summary()?.watchCountByDayLast30Days ?? [])
       .reduce((total, day) => total + day.count, 0);
@@ -1385,7 +1339,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected trackByUpcoming(_index: number, release: UpcomingRelease): string {
-    return `${release.eventType}-${release.date}-${release.content.tmdbId ?? ''}-${release.content.seasonNumber ?? ''}-${release.content.episodeNumber ?? ''}`;
+    return `${release.eventType}-${release.date}-${release.content.tmdbId ?? ''}-${release.content.seriesTmdbId ?? ''}-${release.content.seasonNumber ?? ''}-${release.content.episodeNumber ?? ''}`;
   }
 
   protected genreColorToken(index: number): string {
