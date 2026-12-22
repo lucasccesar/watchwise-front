@@ -87,6 +87,8 @@ export class ListsComponent implements OnDestroy {
   private request?: Subscription;
   private orderRequest?: Subscription;
   private orderObserver?: IntersectionObserver;
+  private deleteRequest?: Subscription;
+  private deleteOutcomeUnknownFor?: string;
   private refreshTargetIds: string[] | null = null;
   private refreshBaselineIds: string[] | null = null;
   private refreshExpectedRevision: string | null = null;
@@ -98,6 +100,7 @@ export class ListsComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.request?.unsubscribe();
+    this.deleteRequest?.unsubscribe();
     this.clearOrderSession();
   }
 
@@ -218,33 +221,50 @@ export class ListsComponent implements OnDestroy {
   }
   protected requestDeleteList(list: UserListCard, event: MouseEvent): void {
     event.stopPropagation();
-    if (!list.ownedByMe) return;
+    if (!list.ownedByMe || this.deletingList()) return;
     this.deleteListReturnFocusTarget.set(this.cardMenuTrigger(event));
     this.activeCardMenu.set(null);
+    this.deleteOutcomeUnknownFor = undefined;
     this.deleteListTarget.set(list);
   }
   protected cancelDeleteList(): void {
     if (this.deletingList()) return;
+    this.deleteOutcomeUnknownFor = undefined;
     this.deleteListTarget.set(null);
   }
   protected confirmDeleteList(): void {
     const list = this.deleteListTarget();
     if (!list?.ownedByMe || this.deletingList()) return;
     this.deletingList.set(true);
-    this.api.deleteList(list.id).subscribe({
-      next: () => {
-        this.deletingList.set(false);
-        this.deleteListTarget.set(null);
-        this.toasts.success(this.copy.deleteListSuccess);
-        if (this.page() > 1 && this.pageData()?.content.length === 1) this.page.update((page) => page - 1);
-        this.load(true);
-      },
-      error: () => {
+    this.deleteRequest = this.api.deleteList(list.id).subscribe({
+      next: () => this.finishListDeletion(list.id, false),
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse) {
+          if (error.status === 404 && error.error?.status === 404 && this.deleteOutcomeUnknownFor === list.id) {
+            this.finishListDeletion(list.id, true);
+            return;
+          }
+          if (error.status === 0 || error.status >= 500) this.deleteOutcomeUnknownFor = list.id;
+        }
         this.deletingList.set(false);
         this.toasts.error(this.detailCopy.actionError);
       },
     });
   }
+
+  private finishListDeletion(listId: string, recovered: boolean): void {
+    this.deletingList.set(false);
+    this.deleteOutcomeUnknownFor = undefined;
+    this.deleteListTarget.set(null);
+    if (recovered) this.toasts.info(this.copy.deleteListUnavailable);
+    else this.toasts.success(this.copy.deleteListSuccess);
+    const cards = this.pageData()?.content;
+    if (this.page() > 1 && cards?.length === 1 && cards[0].id === listId) {
+      this.page.update((page) => page - 1);
+    }
+    this.load(true);
+  }
+
   protected toggleListLike(list: UserListCard): void {
     if (this.likingListIds().has(list.id)) return;
 
