@@ -1,5 +1,8 @@
 export const importsMessages = {
   'pt-BR': {
+    settingsTitle: 'Importar dados',
+    settingsSubtitle: 'Traga seus dados do Trakt ou Letterboxd',
+    settingsDescription: 'Traga seu histórico e suas listas de um arquivo exportado.',
     panelTitle: 'Importar do Trakt ou Letterboxd',
     panelDescription: 'Envie um arquivo exportado manualmente. A importação é uma cópia pontual; não há sincronização automática.',
     progress: {
@@ -131,6 +134,9 @@ export const importsMessages = {
     },
   },
   en: {
+    settingsTitle: 'Import data',
+    settingsSubtitle: 'Bring your data from Trakt or Letterboxd',
+    settingsDescription: 'Bring your history and lists from an exported file.',
     panelTitle: 'Import from Trakt or Letterboxd',
     panelDescription: 'Upload a manually exported file. Imports are one-time snapshots; there is no automatic sync.',
     progress: {

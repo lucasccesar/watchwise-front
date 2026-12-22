@@ -8,6 +8,8 @@ import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthApiService } from '../../../auth/data-access/auth-api.service';
 import { AuthSessionService, SessionUser } from '../../../../core/session/session.service';
+import { SettingsImportComponent } from '../../../imports/components/settings-import/settings-import.component';
+import { importsMessages } from '../../../imports/i18n/imports.messages';
 import {
   FollowRequestUser,
   NotificationsApiService,
@@ -20,14 +22,17 @@ import {
   UserSettingsUpdate,
 } from '../../data-access/settings-api.service';
 
-type SettingsSection = 'profile' | 'privacy' | 'content' | 'account';
+type SettingsSection = 'profile' | 'privacy' | 'imports' | 'content' | 'account';
 type SettingsDialog = 'delete' | 'all-sessions' | null;
 type ConnectionLoadState = 'loading' | 'ready' | 'error';
 type FollowRequestDecision = 'accepted' | 'rejected';
 
+const importCopy = importsMessages['pt-BR'];
+
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: string }> = [
   { id: 'profile', title: 'Perfil', subtitle: 'Foto, nome, bio e visibilidade' },
   { id: 'privacy', title: 'Privacidade', subtitle: 'Solicitações para seguir e usuários bloqueados' },
+  { id: 'imports', title: importCopy.settingsTitle, subtitle: importCopy.settingsSubtitle },
   { id: 'content', title: 'Preferências de conteúdo', subtitle: 'Idioma e região dos títulos' },
   { id: 'account', title: 'Segurança e conta', subtitle: 'E-mail, senha e sessões' },
 ];
@@ -35,7 +40,7 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: s
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [DialogBackdropComponent, ModalFocusDirective, RouterLink, PageSkeletonComponent],
+  imports: [DialogBackdropComponent, ModalFocusDirective, RouterLink, PageSkeletonComponent, SettingsImportComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.css',
 })
@@ -49,6 +54,7 @@ export class SettingsComponent {
   private readonly toasts = inject(ToastNotificationsService);
 
   protected readonly sections = SETTINGS_SECTIONS;
+  protected readonly importCopy = importCopy;
   protected readonly activeSection = signal<SettingsSection | null>(null);
   protected activeSectionTitle(): string {
     const section = this.activeSection();

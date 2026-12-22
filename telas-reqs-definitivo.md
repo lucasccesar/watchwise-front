@@ -84,6 +84,29 @@ personalizadas e prévias recentes usam a mesma regra, antes da seleção dos tr
 Comentários existentes não são apagados; agregados públicos globais continuam globais. Não presumir que
 esse bloqueio esconde perfis, busca, feed ou likes em toda a aplicação.
 
+### Importar dados do Trakt e do Letterboxd
+
+A seção **Importar dados** fica em `/settings` e não faz chamadas de importação na abertura da tela.
+O painel aceita arquivos de exportação ZIP e arquivos avulsos de lista ou Watchlist
+(JSON do Trakt e CSV do Letterboxd). O envio é autenticado, usa `multipart/form-data` e tem limite de 50 MiB.
+
+| Ação | Requisição |
+| --- | --- |
+| Enviar o arquivo | `POST /imports` |
+| Acompanhar o estado do job | `GET /imports/{importId}` |
+| Selecionar o que importar | `PUT /imports/{importId}/selection` |
+| Consultar a prévia paginada | `GET /imports/{importId}/preview` |
+| Consultar a fila de revisão | `GET /imports/{importId}/review-items` |
+| Resolver pendências | `PATCH /imports/{importId}/resolutions` |
+| Confirmar a prévia | `POST /imports/{importId}/commit` |
+| Consultar o resultado paginado | `GET /imports/{importId}/result` |
+| Cancelar ou tentar novamente | `POST /imports/{importId}/cancel` ou `POST /imports/{importId}/retry` |
+
+O painel já usa essas rotas sob `/api/v1`. A cópia `docs/openapi.yaml` deste repositório
+antecede a fila `review-items`. O `ImportController` e `docs/context/openapi.yaml` da API
+documentam a fila e o estado de revisão. A importação de listas externas pertence a esta
+seção de Configurações. A criação manual de listas usa seu próprio fluxo.
+
 ## Contrato vigente de modelos de leitura (Task 11)
 
 Os contratos abaixo substituem as instruções antigas deste documento que mandavam buscar
@@ -2451,7 +2474,7 @@ prévia visual da lista criada, o cliente pode manter os resultados de busca/sel
 ou recarregar `GET /users/me/lists/view?source=OWNED`; não deve chamar `/contents/details` para cada
 item.
 
-Importação de listas não possui endpoint implementado e permanece escopo futuro.
+Listas externas são importadas pela seção **Importar dados** em Configurações.
 
 ## Ações, carregamento e erros
 
