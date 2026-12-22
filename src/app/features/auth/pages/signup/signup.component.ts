@@ -12,7 +12,8 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { Observable, Subject, finalize, takeUntil } from 'rxjs';
 import { messageCatalog } from '../../../../shared/i18n/messages';
-import { AuthApiService } from '../../data-access/auth-api.service';
+import { AuthApiService, isAlreadyAuthenticated } from '../../data-access/auth-api.service';
+import { AuthSessionService } from '../../../../core/session/session.service';
 
 function maxUtf8Bytes(maxBytes: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -93,6 +94,7 @@ export class SignupComponent implements OnDestroy {
   constructor(
     private readonly authApi: AuthApiService,
     private readonly router: Router,
+    private readonly session: AuthSessionService,
   ) {}
 
   protected nameError(): string | null {
@@ -191,7 +193,8 @@ export class SignupComponent implements OnDestroy {
       .subscribe({
         next: () => this.registrationEmail.set(account.email),
         error: (error: unknown) => {
-          if (this.isAlreadyAuthenticated(error)) {
+          if (isAlreadyAuthenticated(error)) {
+            this.session.resetSignedOut();
             void this.router.navigateByUrl('/home');
             return;
           }
@@ -209,6 +212,7 @@ export class SignupComponent implements OnDestroy {
     }
     this.verifyRegistration(this.authApi.confirmRegistration(code), () => {
       this.registrationCode.reset();
+      this.session.resetSignedOut();
       void this.router.navigateByUrl('/home');
     });
   }
@@ -249,14 +253,6 @@ export class SignupComponent implements OnDestroy {
     this.destroyed.complete();
   }
 
-  private isAlreadyAuthenticated(error: unknown): boolean {
-    return (
-      error instanceof HttpErrorResponse &&
-      error.status === 409 &&
-      this.apiMessage(error) === 'Already authenticated'
-    );
-  }
-
   private messageFor(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 409) return this.copy.accountConflict;
@@ -265,11 +261,6 @@ export class SignupComponent implements OnDestroy {
       if (error.status === 0) return this.copy.connectionError;
     }
     return this.copy.genericError;
-  }
-
-  private apiMessage(error: HttpErrorResponse): string | null {
-    const body = error.error as { message?: unknown } | null;
-    return typeof body?.message === 'string' ? body.message : null;
   }
 
   private shouldShowError(control: FormControl): boolean {

@@ -41,8 +41,11 @@ export class GoogleIdentityService {
     element: HTMLElement,
     clientId: string,
     onCredential: (idToken: string) => void,
+    signal?: AbortSignal,
   ): Promise<void> {
+    if (signal?.aborted) return;
     await this.loadScript();
+    if (signal?.aborted) return;
 
     const googleIdentity = window.google;
     if (!googleIdentity) {
@@ -52,7 +55,7 @@ export class GoogleIdentityService {
     googleIdentity.accounts.id.initialize({
       client_id: clientId,
       callback: (response) => {
-        if (response.credential) {
+        if (!signal?.aborted && response.credential) {
           onCredential(response.credential);
         }
       },
@@ -77,8 +80,8 @@ export class GoogleIdentityService {
       return this.scriptPromise;
     }
 
+    const script = document.createElement('script');
     this.scriptPromise = new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script');
       script.src = 'https://accounts.google.com/gsi/client';
       script.async = true;
       script.defer = true;
@@ -86,6 +89,10 @@ export class GoogleIdentityService {
       script.onload = () => (window.google ? resolve() : reject(new Error('Google Identity Services unavailable.')));
       script.onerror = () => reject(new Error('Google Identity Services failed to load.'));
       document.head.appendChild(script);
+    }).catch((error: unknown) => {
+      this.scriptPromise = undefined;
+      script.remove();
+      throw error;
     });
 
     return this.scriptPromise;

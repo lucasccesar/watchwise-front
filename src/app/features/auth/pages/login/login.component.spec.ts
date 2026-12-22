@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { LoginComponent } from './login.component';
@@ -71,7 +71,7 @@ describe('LoginComponent API errors', () => {
     expect(session.setUser).not.toHaveBeenCalled();
   });
 
-  it('defaults rememberMe to false and sends it with the identifier and password', () => {
+  it('defaults rememberMe to true and honors the submitted checkbox value', () => {
     const authApi = {
       login: vi.fn().mockReturnValue(
         of({ id: 'user-1', username: 'watchwise', email: 'user@example.com' }),
@@ -120,4 +120,24 @@ describe('LoginComponent API errors', () => {
     expect(loginCopy.rememberLabel).toBe('Manter minha sessão por 30 dias');
     expect('rememberNote' in loginCopy).toBe(false);
   });
+
+  it.each([['Already authenticated', true], ['Another conflict', false]])(
+    'restores navigation only for the known authenticated conflict (%s)',
+    (message, alreadyAuthenticated) => {
+      const authApi = { login: () => throwError(() => new HttpErrorResponse({ status: 409, error: { message } })) };
+      const session = { resetSignedOut: vi.fn() };
+      const router = { navigateByUrl: vi.fn() };
+      const login = new LoginComponent(authApi as never, router as never, {} as never, session as never);
+      login['form'].setValue({ identifier: 'lucas', password: 'valid-password', rememberMe: true });
+      login['submit']();
+      if (alreadyAuthenticated) {
+        expect(session.resetSignedOut).toHaveBeenCalledBefore(router.navigateByUrl);
+        expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/home');
+      } else {
+        expect(session.resetSignedOut).not.toHaveBeenCalled();
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+        expect(login['serverError']()).toBeTruthy();
+      }
+    },
+  );
 });

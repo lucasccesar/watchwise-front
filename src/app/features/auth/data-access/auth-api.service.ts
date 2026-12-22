@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -19,6 +19,13 @@ export interface AuthenticatedUser {
   id: string;
   username: string;
   email: string;
+}
+
+export function isAlreadyAuthenticated(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) return false;
+  const body: unknown = error.error;
+  return typeof body === 'object' && body !== null
+    && 'message' in body && body.message === 'Already authenticated';
 }
 
 @Injectable({ providedIn: 'root' })

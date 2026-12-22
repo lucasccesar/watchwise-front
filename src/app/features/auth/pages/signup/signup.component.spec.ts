@@ -8,14 +8,17 @@ describe('SignupComponent', () => {
   function createSignup() {
     const authApi = { register: vi.fn(() => of(undefined)) };
     const router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+    const session = { resetSignedOut: vi.fn() };
     const SignupWithDependencies = SignupComponent as unknown as new (
       authApi: unknown,
       router: unknown,
+      session: unknown,
     ) => SignupComponent;
-    const component = new SignupWithDependencies(authApi, router);
+    const component = new SignupWithDependencies(authApi, router, session);
     return component as unknown as {
       authApi: typeof authApi;
       router: typeof router;
+      session: typeof session;
       form: {
         controls: {
           name: {
@@ -62,7 +65,7 @@ describe('SignupComponent', () => {
       confirmRegistration: vi.fn(() => confirmation),
     };
     const router = { navigateByUrl: vi.fn() };
-    const component = new SignupComponent(api as never, router as never);
+    const component = new SignupComponent(api as never, router as never, { resetSignedOut: vi.fn() } as never);
     const state = component as unknown as {
       registrationEmail: { set(value: string): void };
       registrationCode: { setValue(value: string): void };
@@ -215,6 +218,20 @@ describe('SignupComponent', () => {
 
     signup.submit();
 
+    expect(signup.session.resetSignedOut).toHaveBeenCalledBefore(signup.router.navigateByUrl);
     expect(signup.router.navigateByUrl).toHaveBeenCalledWith('/home');
+  });
+
+  it('allows restoration after a successful email confirmation', () => {
+    const api = { confirmRegistration: () => of(undefined) };
+    const router = { navigateByUrl: vi.fn() };
+    const session = { resetSignedOut: vi.fn() };
+    const component = new SignupComponent(api as never, router as never, session as never);
+    component['registrationEmail'].set('new@example.test');
+    component['registrationCode'].setValue('123456');
+    component['confirmRegistration']();
+
+    expect(session.resetSignedOut).toHaveBeenCalledBefore(router.navigateByUrl);
+    expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/home');
   });
 });

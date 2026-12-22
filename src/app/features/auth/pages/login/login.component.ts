@@ -15,7 +15,7 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ReplaySubject, finalize, takeUntil } from 'rxjs';
-import { AuthApiService } from '../../data-access/auth-api.service';
+import { AuthApiService, isAlreadyAuthenticated } from '../../data-access/auth-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { GoogleIdentityService } from '../../data-access/google-identity.service';
 import { GOOGLE_OAUTH_CLIENT_ID } from '../../auth.config';
@@ -30,6 +30,7 @@ import { messageCatalog } from '../../../../shared/i18n/messages';
 })
 export class LoginComponent implements AfterViewInit, OnDestroy {
   private readonly destroyed = new ReplaySubject<void>(1);
+  private readonly googleRender = new AbortController();
   protected readonly copy = messageCatalog['pt-BR'].auth.login;
   protected readonly googleClientId = GOOGLE_OAUTH_CLIENT_ID;
   protected readonly showPassword = signal(false);
@@ -66,10 +67,15 @@ export class LoginComponent implements AfterViewInit, OnDestroy {
     }
 
     void this.googleIdentity
-      .renderButton(buttonHost, this.googleClientId, (idToken) =>
-        this.authenticateWithGoogle(idToken),
+      .renderButton(
+        buttonHost,
+        this.googleClientId,
+        (idToken) => this.authenticateWithGoogle(idToken),
+        this.googleRender.signal,
       )
-      .catch(() => this.serverError.set(this.copy.googleLoadError));
+      .catch(() => {
+        if (!this.googleRender.signal.aborted) this.serverError.set(this.copy.googleLoadError);
+      });
   }
 
   protected identifierError(): string | null {
@@ -124,7 +130,8 @@ export class LoginComponent implements AfterViewInit, OnDestroy {
           void this.router.navigateByUrl('/home');
         },
         error: (error: unknown) => {
-          if (this.isAlreadyAuthenticated(error)) {
+          if (isAlreadyAuthenticated(error)) {
+            this.session.resetSignedOut();
             void this.router.navigateByUrl('/home');
             return;
           }
@@ -149,7 +156,8 @@ export class LoginComponent implements AfterViewInit, OnDestroy {
           void this.router.navigateByUrl('/home');
         },
         error: (error: unknown) => {
-          if (this.isAlreadyAuthenticated(error)) {
+          if (isAlreadyAuthenticated(error)) {
+            this.session.resetSignedOut();
             void this.router.navigateByUrl('/home');
             return;
           }
@@ -159,12 +167,9 @@ export class LoginComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.googleRender.abort();
     this.destroyed.next();
     this.destroyed.complete();
-  }
-
-  private isAlreadyAuthenticated(error: unknown): boolean {
-    return error instanceof HttpErrorResponse && error.status === 409;
   }
 
   private messageFor(
