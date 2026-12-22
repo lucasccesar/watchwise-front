@@ -1,10 +1,12 @@
 import '@angular/compiler';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { PicksApiService } from '../../data-access/picks-api.service';
 import { PicksMyComponent } from './picks-my.component';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 
 const listUrl = '/api/v1/users/me/picks/list';
 const templateUrl = '/api/v1/users/me/picks-templates/view';
@@ -17,17 +19,25 @@ const cards = Array.from({length: 10}, (_, i) => ({
 }));
 const empty = {content: [], page: 1, size: 10, totalElements: 0, totalPages: 0, hasNext: false};
 
-function open(state: 'populated' | 'empty' | 'denied' = 'populated') {
+function open(state: 'populated' | 'empty' | 'denied' = 'populated', initial = {}) {
+  const navigation = createQueryNavigation(initial);
   const get = vi.fn((url: string, options?: {params: HttpParams}) => {
     if (url === listUrl && state === 'denied') return throwError(() => new HttpErrorResponse({status: 401}));
+    if (url === templateUrl && state === 'populated') {
+      return of({ ...empty, page: Number(options?.params.get('page')), totalElements: 20, totalPages: 4, hasNext: true });
+    }
     if (url !== listUrl || state === 'empty') return of(empty);
     const second = options?.params.get('page') === '2';
     return of({...empty, content: second ? [cards[9]] : cards, page: second ? 2 : 1, totalElements: 11, totalPages: 2, hasNext: !second});
   });
   const api = new PicksApiService({get} as unknown as HttpClient);
-  const injector = Injector.create({providers: [{provide: PicksApiService, useValue: api}]});
+  const injector = Injector.create({providers: [
+    {provide: PicksApiService, useValue: api},
+    {provide: ActivatedRoute, useValue: { queryParamMap: navigation.queryParamMap }},
+    {provide: Router, useValue: navigation},
+  ]});
   const page = runInInjectionContext(injector, () => new PicksMyComponent());
-  return {page, get, api, injector};
+  return {page, get, api, injector, navigation};
 }
 
 describe('Meus Picks list projection', () => {
@@ -67,6 +77,18 @@ describe('Meus Picks list projection', () => {
     expect(page['status']()).toBe('error');
     expect(page['templatesStatus']()).toBe('ready');
     expect(page['error']()).toBe(page['copy'].loadPicksError);
+    injector.destroy();
+  });
+
+  it('restores both paginators and requests only the one that changed', () => {
+    const { page, get, injector, navigation } = open('populated', { page: '2', templatesPage: '3' });
+    expect(page['page']()).toBe(2);
+    expect(page['templatesPageNumber']()).toBe(3);
+    page['nextTemplatesPage']();
+    expect(get.mock.calls.filter(([url]) => url === listUrl)).toHaveLength(1);
+    expect(navigation.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { templatesPage: 4 }, replaceUrl: false,
+    }));
     injector.destroy();
   });
 });

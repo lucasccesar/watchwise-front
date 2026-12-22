@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { PicksApiService, PicksOrigin, PicksTemplatePage, PicksTemplatePreview, PicksTemplateSort } from '../../data-access/picks-api.service';
 import { PicksPageHeroComponent } from '../../shared/picks-page-hero.component';
@@ -35,6 +37,7 @@ export class PicksExploreComponent {
   protected readonly allSort = signal<PicksTemplateSort>('POPULAR_WEEK');
   protected readonly allPage = signal(1);
   protected readonly error = signal('');
+  protected readonly sectionErrors = signal<ReadonlySet<PicksTemplateSort>>(new Set());
   protected readonly busyLikeIds = signal<ReadonlySet<string>>(new Set());
   protected readonly heroStats = computed(() => {
     const picks = this.myPicksCount();
@@ -50,26 +53,28 @@ export class PicksExploreComponent {
 
   private readonly api = inject(PicksApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private reads = new Subscription();
   private readonly emptyPage: PicksTemplatePage = { content: [], page: 1, size: 20, totalElements: 0, totalPages: 0, hasNext: false };
 
   constructor() {
     const isCatalogRoute = this.route.snapshot.pathFromRoot.some((route) => route.routeConfig?.path === 'picks/templates');
-    if (isCatalogRoute) {
-      this.section.set('all');
-      this.myTemplatesOnly.set(this.route.snapshot.queryParamMap.get('scope') === 'mine');
-      const origin = this.route.snapshot.queryParamMap.get('origin');
-      if (origin === 'OFFICIAL' || origin === 'COMMUNITY') this.origin.set(origin);
-      const sort = this.route.snapshot.queryParamMap.get('sort');
-      if (sort === 'POPULAR_WEEK' || sort === 'MOST_PICKED' || sort === 'RECENT') this.allSort.set(sort);
-      this.query.set(this.route.snapshot.queryParamMap.get('name') ?? '');
-      const page = Number(this.route.snapshot.queryParamMap.get('page'));
-      if (Number.isInteger(page) && page > 0) this.allPage.set(page);
-    }
+    this.section.set(isCatalogRoute ? 'all' : 'explore');
     this.loadStats();
-    this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
+      this.myTemplatesOnly.set(isCatalogRoute && query.get('scope') === 'mine');
+      this.origin.set(readViewOption(query.get('origin'), ['OFFICIAL', 'COMMUNITY'] as const));
+      this.allSort.set(readViewOption(query.get('sort'), ['POPULAR_WEEK', 'MOST_PICKED', 'RECENT'] as const, 'POPULAR_WEEK'));
+      this.query.set(query.get('name') ?? '');
+      this.allPage.set(isCatalogRoute ? readViewPage(query.get('page')) : 1);
+      this.load();
+    });
   }
 
   protected load(): void {
+    this.reads.unsubscribe();
+    this.reads = new Subscription();
     this.status.set('loading');
     this.error.set('');
     const name = this.query().trim() || undefined;
@@ -77,41 +82,60 @@ export class PicksExploreComponent {
       const request = this.myTemplatesOnly()
         ? this.api.getMyTemplates({ page: this.allPage(), size: 5, sort: 'RECENT' })
         : this.api.getTemplates({ origin: this.origin() ?? undefined, name, page: this.allPage(), size: 20, sort: this.allSort() });
-      request.subscribe({
-        next: (page) => { this.allTemplates.set(page); this.status.set('ready'); },
+      this.reads.add(request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (page) => {
+          const lastPage = Math.max(1, page.totalPages);
+          if (this.allPage() > lastPage) {
+            this.updateQueryParams({ page: lastPage === 1 ? null : lastPage }, true);
+            return;
+          }
+          this.allTemplates.set(page);
+          this.status.set('ready');
+        },
         error: (error: unknown) => this.fail(error),
-      });
+      }));
       return;
     }
-    forkJoin({
-      popular: this.api.getTemplates({ origin: this.origin() ?? undefined, name, page: 1, size: 5, sort: 'POPULAR_WEEK' }),
-      mostPicked: this.api.getTemplates({ origin: this.origin() ?? undefined, name, page: 1, size: 5, sort: 'MOST_PICKED' }),
-      recent: this.api.getTemplates({ origin: this.origin() ?? undefined, name, page: 1, size: 5, sort: 'RECENT' }),
-    }).subscribe({
-      next: (pages) => { this.popular.set(pages.popular); this.mostPicked.set(pages.mostPicked); this.recent.set(pages.recent); this.status.set('ready'); },
-      error: (error: unknown) => this.fail(error),
-    });
+    this.sectionErrors.set(new Set());
+    const sections = [
+      ['POPULAR_WEEK', this.popular], ['MOST_PICKED', this.mostPicked], ['RECENT', this.recent],
+    ] as const;
+    sections.forEach(([, page]) => page.set(null));
+    for (const [sort, page] of sections) {
+      this.reads.add(this.api.getTemplates({ origin: this.origin() ?? undefined, name, page: 1, size: 5, sort })
+        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: result => { page.set(result); this.status.set('ready'); },
+          error: (error: unknown) => {
+            this.sectionErrors.update(errors => new Set([...errors, sort]));
+            if (this.sectionErrors().size === sections.length) this.fail(error);
+            else this.status.set('ready');
+          },
+        }));
+    }
   }
 
-  protected selectOrigin(origin: PicksOrigin | null): void { this.origin.set(origin); this.allPage.set(1); this.load(); }
+  protected selectOrigin(origin: PicksOrigin | null): void { this.updateQueryParams({ origin }, true); }
   protected updateQuery(event: Event): void { this.query.set((event.target as HTMLInputElement).value); }
-  protected submitSearch(event: Event): void { event.preventDefault(); this.allPage.set(1); this.load(); }
+  protected submitSearch(event: Event): void {
+    event.preventDefault();
+    this.updateQueryParams({ name: this.query().trim() || null }, true);
+  }
   protected setAllSort(value: string): void {
     if (value !== 'POPULAR_WEEK' && value !== 'MOST_PICKED' && value !== 'RECENT') return;
     if (this.allSort() === value) return;
-    this.allSort.set(value);
-    this.allPage.set(1);
-    this.load();
+    this.updateQueryParams({ sort: value }, true);
   }
   protected previousAllPage(): void {
     if (this.allPage() <= 1) return;
-    this.allPage.update((page) => page - 1);
-    this.load();
+    this.updateQueryParams({ page: this.allPage() === 2 ? null : this.allPage() - 1 }, false);
   }
   protected nextAllPage(): void {
     if (!this.allTemplates()?.hasNext) return;
-    this.allPage.update((page) => page + 1);
-    this.load();
+    this.updateQueryParams({ page: this.allPage() + 1 }, false);
+  }
+
+  private updateQueryParams(params: Record<string, number | string | null>, replaceUrl: boolean): void {
+    void writeViewQuery(this.router, this.route, params, replaceUrl);
   }
   protected trackTemplate(_index: number, template: PicksTemplatePreview): string { return template.id; }
 
@@ -150,7 +174,7 @@ export class PicksExploreComponent {
   protected dateLabel(date: string | null): string { return date ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date)) : ''; }
 
   private loadStats(): void {
-    this.api.getMyTotals().subscribe({
+    this.api.getMyTotals().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ picksCount, templatesCount }) => {
         this.myPicksCount.set(picksCount);
         this.myTemplatesCount.set(templatesCount);

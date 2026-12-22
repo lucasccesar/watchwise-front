@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { readViewOption, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { Subscription } from 'rxjs';
 import { CalendarApiService, CalendarEventType, CalendarMonthResponse, CalendarReleaseEvent } from '../../data-access/calendar-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -66,10 +68,19 @@ export class CalendarComponent {
   private readonly api = inject(CalendarApiService);
   private readonly session = inject(AuthSessionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
 
   constructor() {
-    this.loadMonth();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
+      const value = query.get('month');
+      const month = value && /^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/.test(value) ? value : this.currentMonth();
+      this.filter.set(readViewOption(query.get('type'), ['ALL', 'EPISODE', 'SEASON', 'MOVIE'] as const, 'ALL'));
+      if (this.request && this.month() === month) return;
+      this.month.set(month);
+      this.loadMonth();
+    });
   }
 
   protected loadMonth(): void {
@@ -83,7 +94,7 @@ export class CalendarComponent {
     this.heroBackdropFailed.set(false);
     this.response.set(null);
     this.error.set('');
-    this.request = this.api.getMonth(this.month()).subscribe({
+    this.request = this.api.getMonth(this.month()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.response.set(response);
         this.heroBackdropPath.set(response.backdropPath ?? null);
@@ -102,17 +113,20 @@ export class CalendarComponent {
   protected changeMonth(offset: number): void {
     const [year, month] = this.month().split('-').map(Number);
     const next = new Date(year, month - 1 + offset, 1);
-    this.month.set(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
-    this.loadMonth();
+    if (next.getFullYear() < 1000 || next.getFullYear() > 9999) return;
+    void writeViewQuery(this.router, this.route, {
+      month: `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`,
+    }, false);
   }
 
   protected goToToday(): void {
-    this.month.set(this.currentMonth());
-    this.filter.set('ALL');
-    this.loadMonth();
+    const month = this.currentMonth();
+    void writeViewQuery(this.router, this.route, { month, type: null }, month === this.month());
   }
 
-  protected setFilter(filter: CalendarFilter): void { this.filter.set(filter); }
+  protected setFilter(filter: CalendarFilter): void {
+    void writeViewQuery(this.router, this.route, { type: filter === 'ALL' ? null : filter }, true);
+  }
 
   protected onHeroBackdropError(): void { this.heroBackdropFailed.set(true); }
 

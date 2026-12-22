@@ -1,11 +1,12 @@
 import '@angular/compiler';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { PicksApiService } from '../../data-access/picks-api.service';
 import { PicksExploreComponent } from './picks-explore.component';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 
 const totalsPath = '/api/v1/users/me/picks/totals';
 const catalogPath = '/api/v1/picks-templates';
@@ -13,30 +14,33 @@ const templatePage = { content: [], page: 1, size: 5, totalElements: 0, totalPag
 
 function open(query?: Record<string, string>, totals: { picksCount: number | null; templatesCount: number | null } | null = {
   picksCount: 3, templatesCount: 2,
-}) {
+}, pendingSort?: string) {
+  const navigation = createQueryNavigation(query);
+  const pending = new Subject<typeof templatePage>();
   const get = vi.fn((url: string, options?: { params: { get(key: string): string | null } }) => {
     if (url === totalsPath) return totals === null
       ? throwError(() => new HttpErrorResponse({ status: 503 }))
       : of(totals);
     if (url === catalogPath) {
       const sort = options?.params.get('sort');
+      if (sort === pendingSort) return pending;
       return of(sort === 'POPULAR_WEEK' ? templatePage : {
-        ...templatePage, content: [{ id: sort }], totalElements: 1, totalPages: 1,
+        ...templatePage, content: [{ id: sort }], totalElements: 60, totalPages: 3, hasNext: true,
       });
     }
     return of(templatePage);
   });
-  const route = { snapshot: {
+  const route = { queryParamMap: navigation.queryParamMap, snapshot: {
     pathFromRoot: query ? [{ routeConfig: { path: 'picks/templates' } }] : [],
-    queryParamMap: convertToParamMap(query ?? {}),
   } };
   const api = new PicksApiService({ get } as unknown as HttpClient);
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: route },
+    { provide: Router, useValue: navigation },
     { provide: PicksApiService, useValue: api },
   ] });
   const page = runInInjectionContext(injector, () => new PicksExploreComponent());
-  return { page, get };
+  return { page, get, pending, navigation };
 }
 
 describe('Picks Explore header totals', () => {
@@ -65,6 +69,28 @@ describe('Picks Explore header totals', () => {
     const { get } = open({ scope: 'mine' });
     expect(get.mock.calls.map(([url]) => url)).toEqual([totalsPath, '/api/v1/users/me/picks-templates/view']);
     expect(get.mock.calls[1][1]?.params.get('size')).toBe('5');
+  });
+
+  it('renders ready collections while a different collection is pending', () => {
+    const { page, pending } = open(undefined, undefined, 'RECENT');
+    expect(page['status']()).toBe('ready');
+    expect(page['mostPicked']()?.content[0]?.id).toBe('MOST_PICKED');
+    expect(page['recent']()).toBeNull();
+    pending.next(templatePage);
+    expect(page['recent']()).toEqual(templatePage);
+  });
+
+  it('pushes catalog pages and replaces the current entry for filters', () => {
+    const { page, navigation } = open({ sort: 'MOST_PICKED', page: '2' });
+    page['nextAllPage']();
+    expect(navigation.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { page: 3 }, replaceUrl: false,
+    }));
+    page['selectOrigin']('COMMUNITY');
+    expect(navigation.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { origin: 'COMMUNITY' }, replaceUrl: true,
+    }));
+    expect(page['allPage']()).toBe(3);
   });
 
   it.each([

@@ -65,17 +65,21 @@
       <span class="picks-results-count">{{ pageCount(popular()) }}</span>
     </form>
     <section class="picks-feed">
-      <ng-container *ngTemplateOutlet="templateSection; context: { title: copy.popularThisWeek, page: popular() }" />
-      <ng-container *ngTemplateOutlet="templateSection; context: { title: copy.mostPicked, page: mostPicked() }" />
-      <ng-container *ngTemplateOutlet="templateSection; context: { title: copy.recentlyAdded, page: recent() }" />
+      <ng-container *ngTemplateOutlet="templateSection; context: { title: copy.popularThisWeek, page: popular(), failed: sectionErrors().has('POPULAR_WEEK') }" />
+      <ng-container *ngTemplateOutlet="templateSection; context: { title: copy.mostPicked, page: mostPicked(), failed: sectionErrors().has('MOST_PICKED') }" />
+      <ng-container *ngTemplateOutlet="templateSection; context: { title: copy.recentlyAdded, page: recent(), failed: sectionErrors().has('RECENT') }" />
     </section>
   }
 </main>
 
-<ng-template #templateSection let-title="title" let-page="page">
+<ng-template #templateSection let-title="title" let-page="page" let-failed="failed">
   <section class="picks-section">
     <header class="picks-section-heading"><h2>{{ title }}</h2><a routerLink="/picks/templates" [queryParams]="{ sort: title === copy.mostPicked ? 'MOST_PICKED' : title === copy.recentlyAdded ? 'RECENT' : 'POPULAR_WEEK', origin: origin(), name: query() }">{{ copy.seeAll }}<span aria-hidden="true">→</span></a></header>
-    @if (page?.content?.length) { <div class="picks-grid">@for (template of page.content; track template.id) { <ng-container *ngTemplateOutlet="templateCard; context: { $implicit: template }" /> }</div> }
+    @if (failed) {
+      <p class="picks-section-empty ww-empty-message">{{ copy.loadError }} <button type="button" (click)="load()">{{ copy.retry }}</button></p>
+    } @else if (!page) {
+      <app-page-skeleton variant="cards" [label]="copy.loading" />
+    } @else if (page.content.length) { <div class="picks-grid">@for (template of page.content; track template.id) { <ng-container *ngTemplateOutlet="templateCard; context: { $implicit: template }" /> }</div> }
     @else { <p class="picks-section-empty ww-empty-message">{{ copy.noTemplates }}</p> }
   </section>
 </ng-template>

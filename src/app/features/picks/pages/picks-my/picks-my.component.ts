@@ -1,6 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, distinctUntilChanged, map } from 'rxjs';
+import { readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { PicksApiService, PicksMyListCard, PicksMyListPage, PicksTemplatePage, PicksTemplatePreview } from '../../data-access/picks-api.service';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { PicksPageHeroComponent } from '../../shared/picks-page-hero.component';
@@ -39,19 +42,44 @@ export class PicksMyComponent {
   });
 
   private readonly api = inject(PicksApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private picksRequest?: Subscription;
+  private templatesRequest?: Subscription;
   private readonly pageSize = 10;
   private readonly templatesPageSize = 5;
 
   constructor() {
-    this.load();
-    this.loadTemplates();
+    this.route.queryParamMap.pipe(
+      map(query => readViewPage(query.get('page'))), distinctUntilChanged(), takeUntilDestroyed(),
+    ).subscribe(page => {
+      this.page.set(page);
+      this.load();
+    });
+    this.route.queryParamMap.pipe(
+      map(query => readViewPage(query.get('templatesPage'))), distinctUntilChanged(), takeUntilDestroyed(),
+    ).subscribe(page => {
+      this.templatesPageNumber.set(page);
+      this.loadTemplates();
+    });
   }
 
   protected load(): void {
+    this.picksRequest?.unsubscribe();
     this.status.set('loading');
     this.error.set('');
-    this.api.getMyPicksList(this.page(), this.pageSize).subscribe({
-      next: (page) => { this.picks.set(page); this.status.set('ready'); },
+    this.picksRequest = this.api.getMyPicksList(this.page(), this.pageSize).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: (page) => {
+        if (this.page() > Math.max(1, page.totalPages)) {
+          this.updatePage('page', Math.max(1, page.totalPages), true);
+          return;
+        }
+        this.picks.set(page);
+        this.status.set('ready');
+      },
       error: (error: unknown) => {
         this.status.set('error');
         this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadPicksError);
@@ -61,21 +89,25 @@ export class PicksMyComponent {
 
   protected nextPage(): void {
     if (!this.picks()?.hasNext) return;
-    this.page.update((value) => value + 1);
-    this.load();
+    this.updatePage('page', this.page() + 1);
   }
 
   protected previousPage(): void {
     if (this.page() <= 1) return;
-    this.page.update((value) => value - 1);
-    this.load();
+    this.updatePage('page', this.page() - 1);
   }
 
   protected loadTemplates(): void {
+    this.templatesRequest?.unsubscribe();
     this.templatesStatus.set('loading');
     this.templatesError.set('');
-    this.api.getMyTemplates({ page: this.templatesPageNumber(), size: this.templatesPageSize, sort: 'RECENT' }).subscribe({
+    this.templatesRequest = this.api.getMyTemplates({ page: this.templatesPageNumber(), size: this.templatesPageSize, sort: 'RECENT' })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (page) => {
+        if (this.templatesPageNumber() > Math.max(1, page.totalPages)) {
+          this.updatePage('templatesPage', Math.max(1, page.totalPages), true);
+          return;
+        }
         this.templates.set(page);
         this.templateCount.set(page.totalElements);
         this.templatesStatus.set('ready');
@@ -89,14 +121,16 @@ export class PicksMyComponent {
 
   protected nextTemplatesPage(): void {
     if (!this.templates()?.hasNext) return;
-    this.templatesPageNumber.update((value) => value + 1);
-    this.loadTemplates();
+    this.updatePage('templatesPage', this.templatesPageNumber() + 1);
   }
 
   protected previousTemplatesPage(): void {
     if (this.templatesPageNumber() <= 1) return;
-    this.templatesPageNumber.update((value) => value - 1);
-    this.loadTemplates();
+    this.updatePage('templatesPage', this.templatesPageNumber() - 1);
+  }
+
+  private updatePage(key: 'page' | 'templatesPage', page: number, replaceUrl = false): void {
+    void writeViewQuery(this.router, this.route, { [key]: page === 1 ? null : page }, replaceUrl);
   }
 
   protected trackPick(_index: number, pick: PicksMyListCard): string { return pick.id; }
