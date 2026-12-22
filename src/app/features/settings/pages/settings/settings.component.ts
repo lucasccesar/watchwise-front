@@ -4,7 +4,7 @@ import { PageSkeletonComponent } from '../../../../shared/components/page-skelet
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthApiService } from '../../../auth/data-access/auth-api.service';
 import { AuthSessionService, SessionUser } from '../../../../core/session/session.service';
@@ -119,6 +119,9 @@ export class SettingsComponent {
   });
 
   constructor() {
+    inject(ActivatedRoute).fragment.pipe(takeUntilDestroyed()).subscribe(fragment => {
+      if (fragment === 'settings-imports') this.activeSection.set('imports');
+    });
     this.loadFollowRequests();
     this.loadBlockedUsers();
     this.session.ensureUser().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {

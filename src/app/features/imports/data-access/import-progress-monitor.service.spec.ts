@@ -5,7 +5,7 @@ import { Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService, SessionUser } from '../../../core/session/session.service';
 import { ImportJob, ImportsApiService } from './imports-api.service';
-import { ImportProgressMonitorService } from './import-progress-monitor.service';
+import { ImportProgressMonitorService, isImportSettingsRoute } from './import-progress-monitor.service';
 
 const user: SessionUser = {
   id: 'viewer-1', username: 'viewer', email: 'viewer@example.test', name: 'Viewer',
@@ -55,6 +55,12 @@ const storage = (() => {
 Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: storage });
 
 describe('ImportProgressMonitorService', () => {
+  it('recognizes the Settings import deep link without matching other pages', () => {
+    expect(isImportSettingsRoute('/settings#settings-imports')).toBe(true);
+    expect(isImportSettingsRoute('/settings?section=imports')).toBe(true);
+    expect(isImportSettingsRoute('/lists?return=/settings')).toBe(false);
+  });
+
   it('persists only the owner-scoped id and removes it after a terminal result', () => {
     const { service } = setup();
 

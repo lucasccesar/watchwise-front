@@ -20,6 +20,11 @@ const TERMINAL_STATES: readonly ImportJobState[] = [
   'EXPIRED',
 ];
 
+export function isImportSettingsRoute(url: string): boolean {
+  const path = url.split(/[?#]/, 1)[0];
+  return path === '/settings' || path.startsWith('/settings/');
+}
+
 /**
  * Keeps the current import alive independently of the Settings route.
  * Only the owner, server-side job id and existence of an account id are persisted; all job data is read
@@ -178,7 +183,7 @@ export class ImportProgressMonitorService {
   }
 
   private isSettingsRoute(): boolean {
-    return this.router.url === '/settings' || this.router.url.startsWith('/settings/');
+    return isImportSettingsRoute(this.router.url);
   }
 
   private documentVisibility(): DocumentVisibilityState | 'visible' {

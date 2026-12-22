@@ -1,9 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ImportJob, ImportJobState } from '../../data-access/imports-api.service';
-import { ImportProgressMonitorService } from '../../data-access/import-progress-monitor.service';
+import { ImportProgressMonitorService, isImportSettingsRoute } from '../../data-access/import-progress-monitor.service';
 import { importsMessages } from '../../i18n/imports.messages';
 
 @Component({
@@ -21,7 +22,7 @@ export class ImportProgressPopupComponent {
   protected readonly job = this.monitor.job;
   protected readonly visibleJob = computed(() => {
     const currentJob = this.job();
-    return currentJob && this.session.user() && !this.isSettingsRoute(this.routeUrl()) ? currentJob : null;
+    return currentJob && this.session.user() && !isImportSettingsRoute(this.routeUrl()) ? currentJob : null;
   });
   protected readonly progressPercentage = computed(() => {
     const currentJob = this.visibleJob();
@@ -38,9 +39,10 @@ export class ImportProgressPopupComponent {
   });
 
   constructor() {
-    this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe((event) => {
-      this.routeUrl.set(event.urlAfterRedirects);
-    });
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe(event => this.routeUrl.set(event.urlAfterRedirects));
   }
 
   protected stateLabel(state: ImportJobState): string {
@@ -66,15 +68,11 @@ export class ImportProgressPopupComponent {
   }
 
   protected openSettings(): void {
-    void this.router.navigateByUrl('/settings');
+    void this.router.navigate(['/settings'], { fragment: 'settings-imports' });
   }
 
   protected dismiss(): void {
     this.monitor.dismissTerminal();
-  }
-
-  private isSettingsRoute(url: string): boolean {
-    return url === '/settings' || url.startsWith('/settings/');
   }
 
   private progressProcessedItems(job: ImportJob): number {
