@@ -38,6 +38,19 @@ export class ListsComponent implements OnDestroy {
     this.orderObserver.observe(ref.nativeElement);
   }
 
+  @ViewChild('activeListCardMenu') set activeListCardMenu(ref: ElementRef<HTMLElement> | undefined) {
+    const menu = ref?.nativeElement;
+    const view = menu?.ownerDocument.defaultView;
+    const trigger = menu?.previousElementSibling;
+    if (!menu || !view || !trigger) return;
+    const navigation = menu.ownerDocument.querySelector<HTMLElement>('.mobile-bottom-navigation');
+    const navigationTop = navigation?.getBoundingClientRect().top ?? view.innerHeight;
+    const visibleBottom = navigationTop > 0 ? Math.min(navigationTop, view.innerHeight) : view.innerHeight;
+    const menuBounds = menu.getBoundingClientRect();
+    menu.classList.toggle('list-card-menu--above',
+      menuBounds.bottom > visibleBottom && trigger.getBoundingClientRect().top >= menuBounds.height);
+  }
+
   protected readonly copy = messageCatalog['pt-BR'].listsPage;
   protected readonly detailCopy = messageCatalog['pt-BR'].listDetailPage;
   protected readonly homeCopy = messageCatalog['pt-BR'].home;

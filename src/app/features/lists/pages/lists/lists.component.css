@@ -122,6 +122,7 @@
 .list-card-menu-wrap { position: relative; display: flex; }
 .list-card-more svg { fill: currentColor; stroke: none; }
 .list-card-menu { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: flex; width: max-content; min-width: 214px; max-width: min(320px, calc(100vw - 32px)); flex-direction: column; padding: 7px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-secondary); box-shadow: 0 12px 24px rgb(0 0 0 / 38%); }
+.list-card-menu--above { top: auto; bottom: calc(100% + 6px); }
 .list-card-menu button { display: flex; width: 100%; min-height: 38px; align-items: center; gap: 10px; padding: 0 9px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font: inherit; font-size: var(--font-size-sm); text-align: left; cursor: pointer; }
 .list-card-menu button:hover { background: var(--color-secondary); }
 .list-card-menu button svg { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
