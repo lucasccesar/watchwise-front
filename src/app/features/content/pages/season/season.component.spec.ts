@@ -1,7 +1,16 @@
 import '@angular/compiler';
-import { signal } from '@angular/core';
-import { of, Subscription, throwError } from 'rxjs';
+import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injector, Renderer2, runInInjectionContext, signal } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, of, Subject, Subscription, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthSessionService } from '../../../../core/session/session.service';
+import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
+import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
+import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
+import { ContentApiService, ContentComment, ContentPageResult, ContentReview, SeasonContentPage } from '../../data-access/content-api.service';
 import { SeasonComponent } from './season.component';
 
 function createSeasonComponent(completions: unknown[]) {
@@ -149,5 +158,117 @@ describe('season bulk watch completion flow', () => {
     expect(api.createBulkSeriesDiaryEntry).toHaveBeenCalledOnce();
     expect(api.setContentRating).not.toHaveBeenCalled();
     expect(api.createContentReview).not.toHaveBeenCalled();
+  });
+});
+
+function sectionPage<T>(content: T[] = [], page = 1): ContentPageResult<T> {
+  return { content, page, size: 20, totalElements: 24, totalPages: 2, hasNext: page < 2 };
+}
+
+function openSeason() {
+  const route = new BehaviorSubject(convertToParamMap({ tmdbId: 'series-1', seasonNumber: '1' }));
+  const router = { getCurrentNavigation: vi.fn(), navigateByUrl: vi.fn() };
+  const session = { user: () => ({ id: 'viewer' }), clear: vi.fn() };
+  const api = {
+    createSeasonReference: vi.fn().mockReturnValue(of({ id: 'season-1' })),
+    getSeasonPage: vi.fn().mockReturnValue(of({
+      details: { type: 'SEASON', title: 'Temporada 1', contentId: 'season-1' },
+      viewerState: { myRating: null },
+    } as SeasonContentPage)),
+    getReviews: vi.fn<ContentApiService['getReviews']>().mockReturnValue(of(sectionPage())),
+    getComments: vi.fn<ContentApiService['getComments']>().mockReturnValue(of(sectionPage())),
+    createComment: vi.fn<ContentApiService['createComment']>().mockReturnValue(of({ id: 'comment' } as ContentComment)),
+  };
+  const injector = Injector.create({ providers: [
+    { provide: ActivatedRoute, useValue: { paramMap: route } },
+    { provide: Router, useValue: router },
+    { provide: AuthSessionService, useValue: session },
+    { provide: ContentApiService, useValue: api },
+    { provide: DiaryApiService, useValue: {} },
+    { provide: ConfirmationDialogService, useValue: {} },
+    { provide: ToastNotificationsService, useValue: { error: vi.fn() } },
+    { provide: Title, useValue: { setTitle: vi.fn() } },
+    { provide: DOCUMENT, useValue: { head: {} } },
+    { provide: Renderer2, useValue: { createElement: () => ({}), setAttribute: vi.fn(), appendChild: vi.fn(), removeChild: vi.fn() } },
+  ] });
+  const component = runInInjectionContext(injector, () => new SeasonComponent());
+  return { component, api, router, route, session };
+}
+
+describe('season reviews and comments', () => {
+  it('blocks saving a selected score until the existing review finishes loading', () => {
+    const { component } = openSeason();
+    component['ratingTarget'].set({ type: 'SEASON' });
+    component['ratingScore'].set(8);
+    expect(component['canSaveRating']()).toBe(true);
+
+    component['ratingReviewLoading'].set(true);
+    expect(component['canSaveRating']()).toBe(false);
+  });
+
+  it('coalesces review pagination and cancels the old page when sorting changes', () => {
+    const { component, api } = openSeason();
+    const stale = new Subject<ContentPageResult<ContentReview>>();
+    const current = new Subject<ContentPageResult<ContentReview>>();
+    api.getReviews.mockReturnValueOnce(stale).mockReturnValueOnce(current);
+
+    component['loadMoreReviews']();
+    component['loadMoreReviews']();
+    expect(api.getReviews).toHaveBeenCalledTimes(2);
+    component['changeReviewSort']('RECENT');
+    expect(api.getReviews).toHaveBeenLastCalledWith('season-1', 1, 'RECENT');
+    expect(stale.observed).toBe(false);
+
+    const review = { id: 'current' } as ContentReview;
+    current.next(sectionPage([review]));
+    expect(component['reviews']()).toEqual([review]);
+  });
+
+  it('coalesces comment pagination and tears down pending section requests on season changes and destruction', () => {
+    const { component, api, route } = openSeason();
+    const stale = new Subject<ContentPageResult<ContentComment>>();
+    api.getComments.mockReturnValueOnce(stale);
+
+    component['loadMoreComments']();
+    component['loadMoreComments']();
+    expect(api.getComments).toHaveBeenCalledTimes(2);
+
+    const reviews = new Subject<ContentPageResult<ContentReview>>();
+    const comments = new Subject<ContentPageResult<ContentComment>>();
+    api.getReviews.mockReturnValueOnce(reviews);
+    api.getComments.mockReturnValueOnce(comments);
+    route.next(convertToParamMap({ tmdbId: 'series-1', seasonNumber: '2' }));
+    expect(stale.observed).toBe(false);
+    expect(reviews.observed).toBe(true);
+    expect(comments.observed).toBe(true);
+
+    component.ngOnDestroy();
+    expect(reviews.observed).toBe(false);
+    expect(comments.observed).toBe(false);
+  });
+
+  it('returns to login on an expired session without displaying section errors', () => {
+    const { component, api, router, session } = openSeason();
+    const expired = throwError(() => new HttpErrorResponse({ status: 401 }));
+    api.getReviews.mockReturnValueOnce(expired);
+    api.getComments.mockReturnValueOnce(expired);
+
+    component['loadMoreReviews']();
+    component['loadMoreComments']();
+
+    expect(session.clear).toHaveBeenCalled();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
+    expect(component['reviewStatus']()).not.toBe('error');
+    expect(component['commentStatus']()).not.toBe('error');
+  });
+
+  it('fetches comments once through the season reload after posting', () => {
+    const { component, api } = openSeason();
+    api.getComments.mockClear();
+    component['commentDraft'].set('Novo comentário');
+    component['submitComment']();
+
+    expect(api.createComment).toHaveBeenCalledExactlyOnceWith('season-1', { text: 'Novo comentário', parentCommentId: null });
+    expect(api.getComments).toHaveBeenCalledExactlyOnceWith('season-1', 1);
   });
 });

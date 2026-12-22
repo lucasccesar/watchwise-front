@@ -1,17 +1,26 @@
 import '@angular/compiler';
 import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, Renderer2, runInInjectionContext } from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
+import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../data-access/content-api.service';
 import { EpisodeComponent } from './episode.component';
 
 const result = (content: any[], page = 1, hasNext = true) => ({ content, page, size: 20, totalElements: 40, totalPages: 2, hasNext });
-const episode = () => ({ details: { contentId: 'episode-id', type: 'EPISODE', runtimeMinutes: 25 }, viewerState: { myRating: 5, myReview: 'Anterior', latestDiaryEntryId: 'watch-id', lastWatchedDate: '2024-02-03', watchStatus: 'WATCHED' }, navigation: { seriesTmdbId: 'show', seasonNumber: 2, episodeNumber: 1, seasonEpisodeCount: 3, previousEpisode: { type: 'EPISODE', seriesTmdbId: 'show', seasonNumber: 1, episodeNumber: 9 }, nextEpisode: { type: 'EPISODE', seriesTmdbId: 'show', seasonNumber: 2, episodeNumber: 2 } } });
+const episode = (episodeNumber = 1, contentId = 'episode-id') => ({
+  details: { contentId, type: 'EPISODE', seriesTmdbId: 'show', seasonNumber: 2, episodeNumber, runtimeMinutes: 25 },
+  viewerState: { myRating: 5, myReview: 'Anterior', latestDiaryEntryId: 'watch-id', lastWatchedDate: '2024-02-03', watchStatus: 'WATCHED' },
+  navigation: { seriesTmdbId: 'show', seasonNumber: 2, episodeNumber, seasonEpisodeCount: 3,
+    previousEpisode: { type: 'EPISODE', seriesTmdbId: 'show', seasonNumber: 1, episodeNumber: 9 },
+    nextEpisode: { type: 'EPISODE', seriesTmdbId: 'show', seasonNumber: 2, episodeNumber: 2 } },
+});
 function episodePage() {
   const params = new Subject<ReturnType<typeof convertToParamMap>>();
   const api = {
@@ -20,26 +29,84 @@ function episodePage() {
     setReviewLike: vi.fn().mockReturnValue(of(undefined)),
     getReviews: vi.fn().mockReturnValue(of(result([{ id: 'review-1' }]))), getComments: vi.fn().mockReturnValue(of(result([{ id: 'comment-1' }]))),
     updateDiaryEntry: vi.fn().mockReturnValue(NEVER), createSeriesDiaryEntry: vi.fn().mockReturnValue(NEVER), createComment: vi.fn().mockReturnValue(NEVER),
+    deleteDiaryEntry: vi.fn().mockReturnValue(of(undefined)),
   };
+  const lifecycle = { clearAll: vi.fn() };
+  const confirmation = { requestConfirmation: vi.fn().mockResolvedValue(false) };
+  const router = { getCurrentNavigation: vi.fn().mockReturnValue(null), navigateByUrl: vi.fn() };
   const injector = Injector.create({ providers: [
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: DOCUMENT, useValue: { baseURI: 'http://localhost/', head: {} } },
     { provide: Renderer2, useValue: { createElement: vi.fn(() => ({})), setAttribute: vi.fn(), appendChild: vi.fn(), removeChild: vi.fn() } },
-    { provide: Router, useValue: { getCurrentNavigation: () => null, navigateByUrl: vi.fn() } },
+    { provide: Router, useValue: router },
     { provide: Title, useValue: { setTitle: vi.fn() } },
     { provide: DomSanitizer, useValue: { bypassSecurityTrustResourceUrl: vi.fn() } },
     { provide: ActivatedRoute, useValue: { paramMap: params } }, { provide: ContentApiService, useValue: api },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    { provide: SessionLifecycleService, useValue: lifecycle },
+    { provide: ConfirmationDialogService, useValue: confirmation },
   ] });
   const page = runInInjectionContext(injector, () => new EpisodeComponent()) as any;
   params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '1' }));
-  return { page, api, params };
+  return { page, api, params, lifecycle, confirmation, router };
 }
 
 describe('Episode review fixes', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('clears session after an unrecoverable episode read 401', () => {
+    const { page, api, lifecycle } = episodePage();
+    api.getEpisodePage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+    page.load('show', 2, 1, 'episode-id');
+    expect(lifecycle.clearAll).toHaveBeenCalledWith({ navigateToLogin: true });
+  });
+
+  it('verifies router state content coordinates before fetching associated reviews and comments', () => {
+    const { page, api } = episodePage();
+    api.getEpisodePage.mockReturnValueOnce(of(episode(3, 'wrong'))).mockReturnValueOnce(of(episode(2, 'correct')));
+    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'correct' }));
+    page.load('show', 2, 2, 'wrong');
+    expect(api.createEpisodeReference).toHaveBeenLastCalledWith('show', 2, 2);
+    expect(page.page()?.details.contentId).toBe('correct');
+    expect(api.getReviews).not.toHaveBeenCalledWith('wrong', 1, expect.any(String));
+    expect(api.getComments).not.toHaveBeenCalledWith('wrong', 1);
+  });
+
+  it.each([400, 404])('recovers an episode reference that returns %i', (status) => {
+    const { page, api } = episodePage();
+    api.getEpisodePage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+    page.load('show', 2, 1, 'old-id');
+    expect(api.getEpisodePage).toHaveBeenLastCalledWith('episode-id');
+    expect(page.status()).toBe('ready');
+  });
+
+  it('cancels pending comments when the route moves to a different episode', () => {
+    const { page, api, params } = episodePage();
+    const pending = new Subject<{ id: string }>();
+    api.createComment.mockReturnValueOnce(pending);
+    page.commentText.set('Comentário anterior');
+    page.submitComment({ preventDefault: vi.fn() });
+    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'next' }));
+    api.getEpisodePage.mockReturnValueOnce(of(episode(2, 'next')));
+    params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '2' }));
+    pending.next({ id: 'old' });
+    expect(pending.observed).toBe(false);
+    expect(page.comments()).toEqual([{ id: 'comment-1' }]);
+    expect(page.busy()).toBe(false);
+  });
+
+  it('requires confirmation before deleting the latest diary entry', async () => {
+    const { page, api, confirmation } = episodePage();
+    await page.removeFromDiary();
+    expect(confirmation.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(api.deleteDiaryEntry).not.toHaveBeenCalled();
+
+    confirmation.requestConfirmation.mockResolvedValueOnce(true);
+    await page.removeFromDiary();
+    expect(api.deleteDiaryEntry).toHaveBeenCalledWith('watch-id');
   });
   it('renders the episode before independent reviews and comments finish', () => {
     const { page, api } = episodePage();
@@ -219,7 +286,7 @@ describe('Episode review fixes', () => {
     const delayed = new Subject<ReturnType<typeof result>>();
     api.getReviews.mockReturnValueOnce(delayed).mockReturnValueOnce(of(result([{ id: 'next-review' }])));
     api.createEpisodeReference.mockReturnValueOnce(of({ id: 'next-episode' }));
-    api.getEpisodePage.mockReturnValueOnce(of({ ...episode(), details: { ...episode().details, contentId: 'next-episode' } }));
+    api.getEpisodePage.mockReturnValueOnce(of(episode(2, 'next-episode')));
 
     page.toggleReviewLike({ id: 'target', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 0 });
     params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '2' }));

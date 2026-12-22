@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   HostListener,
   OnDestroy,
@@ -68,6 +69,7 @@ type WatchForm = FormGroup<{
 @Component({
   selector: 'app-movie-content',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, NgTemplateOutlet, PageSkeletonComponent, ContentListSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, CommentItemComponent, ModalFocusDirective, CheckIconComponent],
   templateUrl: './movie.component.html',
   styleUrl: './movie.component.css',
@@ -175,6 +177,10 @@ export class MovieComponent implements OnInit, OnDestroy {
   private readonly subscriptions = new Subscription();
   private requestSubscriptions = new Subscription();
   private watchHydrationSubscription = new Subscription();
+  private reviewsRequest?: Subscription;
+  private commentsRequest?: Subscription;
+  private listsRequest?: Subscription;
+  private followingRequest?: Subscription;
   protected modalOpener: HTMLElement | null = null;
   private movieStylesheet: HTMLLinkElement | null = null;
   private openShareReviewAfterLoad = false;
@@ -207,19 +213,11 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const navigationState = this.router.getCurrentNavigation()?.extras.state;
-    this.openShareReviewAfterLoad = navigationState?.['openShareReview'] === true;
-    const profileAction = navigationState?.['profileContentAction'];
-    this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;
-    this.shareReturnUrl = typeof navigationState?.['profileActionReturnUrl'] === 'string'
-      ? navigationState['profileActionReturnUrl']
-      : typeof navigationState?.['shareReturnUrl'] === 'string'
-        ? navigationState['shareReturnUrl']
-      : null;
     this.loadMovieStylesheet();
     this.subscriptions.add(
       combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(
         ([params, queryParams]) => {
+          this.readNavigationState();
           const tmdbId = params.get('tmdbId')?.trim() ?? '';
           const contentId = queryParams.get('contentId')?.trim() ?? '';
           this.loadMovie(tmdbId, contentId);
@@ -232,22 +230,47 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.subscriptions.unsubscribe();
     this.requestSubscriptions.unsubscribe();
     this.watchHydrationSubscription.unsubscribe();
+    this.reviewsRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
+    this.listsRequest?.unsubscribe();
+    this.followingRequest?.unsubscribe();
     if (this.movieStylesheet) {
       this.renderer.removeChild(this.document.head, this.movieStylesheet);
     }
   }
 
+  private readNavigationState(): void {
+    const state = this.router.getCurrentNavigation()?.extras.state;
+    this.openShareReviewAfterLoad = state?.['openShareReview'] === true;
+    const profileAction = state?.['profileContentAction'];
+    this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;
+    const returnUrl = typeof state?.['profileActionReturnUrl'] === 'string' ? state['profileActionReturnUrl'] : state?.['shareReturnUrl'];
+    this.shareReturnUrl = typeof returnUrl === 'string'
+      && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.includes('\\') && !/[\u0000-\u001f\u007f]/.test(returnUrl)
+      ? returnUrl : null;
+  }
+
   protected loadMovie(tmdbId: string, knownContentId = '', preserveExisting = false): void {
     this.requestSubscriptions.unsubscribe();
     this.requestSubscriptions = new Subscription();
+    this.reviewsRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
+    this.actionPending.set(false);
+    this.commentPending.set(false);
     const keepCurrentPage = preserveExisting && this.page() !== null;
     if (!keepCurrentPage) {
+      this.listsRequest?.unsubscribe();
+      this.resetDialog();
       this.page.set(null);
       this.pageStatus.set('loading');
       this.contentId.set('');
+      this.commentDraft.set('');
+      this.commentHasSpoiler.set(false);
+      this.replyTo.set(null);
       this.listsExpanded.set(false);
       this.userListsPage.set(null);
       this.userLists.set([]);
+      this.userListsStatus.set('loading');
       this.reviews.set([]);
       this.comments.set([]);
       this.reviewPage.set(null);
@@ -342,49 +365,43 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   protected loadReviews(pageNumber: number): void {
+    this.reviewsRequest?.unsubscribe();
     const contentId = this.contentId();
     if (!contentId) return;
     this.reviewStatus.set('loading');
     this.reviewError.set('');
-    this.requestSubscriptions.add(
-      this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
-        next: (response) => {
-          this.reviewPage.set(response);
-          this.reviews.update((current) =>
-            pageNumber === 1 ? response.content : [...current, ...response.content],
-          );
-          this.reviewStatus.set('ready');
-        },
-        error: (error: unknown) => {
-          if (this.handleSessionError(error)) return;
-          this.reviewError.set(this.errorMessage(error));
-          this.reviewStatus.set('error');
-        },
-      }),
-    );
+    this.reviewsRequest = this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
+      next: (response) => {
+        this.reviewPage.set(response);
+        this.reviews.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
+        this.reviewStatus.set('ready');
+      },
+      error: (error: unknown) => {
+        if (this.handleSessionError(error)) return;
+        this.reviewError.set(this.errorMessage(error));
+        this.reviewStatus.set('error');
+      },
+    });
   }
 
   protected loadComments(pageNumber: number): void {
+    this.commentsRequest?.unsubscribe();
     const contentId = this.contentId();
     if (!contentId) return;
     this.commentStatus.set('loading');
     this.commentError.set('');
-    this.requestSubscriptions.add(
-      this.api.getComments(contentId, pageNumber).subscribe({
-        next: (response) => {
-          this.commentPage.set(response);
-          this.comments.update((current) =>
-            pageNumber === 1 ? response.content : [...current, ...response.content],
-          );
-          this.commentStatus.set('ready');
-        },
-        error: (error: unknown) => {
-          if (this.handleSessionError(error)) return;
-          this.commentError.set(this.errorMessage(error));
-          this.commentStatus.set('error');
-        },
-      }),
-    );
+    this.commentsRequest = this.api.getComments(contentId, pageNumber).subscribe({
+      next: (response) => {
+        this.commentPage.set(response);
+        this.comments.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
+        this.commentStatus.set('ready');
+      },
+      error: (error: unknown) => {
+        if (this.handleSessionError(error)) return;
+        this.commentError.set(this.errorMessage(error));
+        this.commentStatus.set('error');
+      },
+    });
   }
 
   protected changeReviewSort(sort: ReviewSort): void {
@@ -406,7 +423,7 @@ export class MovieComponent implements OnInit, OnDestroy {
       score: editing ? (viewer?.myRating ?? 0) : 0,
       comment: editing ? (viewer?.myReview ?? '') : '',
       watchedInTheater: editing ? (viewer?.watchedInTheater ?? false) : false,
-      isRewatch: mode === 'again' || Boolean(viewer?.playsCount),
+      isRewatch: mode === 'again' || (viewer?.playsCount ?? 0) > 1,
       watchedWith: [],
     });
     this.watchDate.set(this.watchForm.controls.watchedDate.value);
@@ -417,6 +434,8 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.watchDetailsReady.set(!editing);
     this.watchDetailsError.set('');
     this.editingDiaryEntry.set(null);
+    this.following.set([]);
+    this.followingPage.set(null);
     this.loadFollowing(1);
     this.dialog.set('watch');
 
@@ -467,6 +486,7 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   protected loadFollowing(pageNumber: number): void {
+    this.followingRequest?.unsubscribe();
     const userId = this.session.user()?.id;
     if (!userId) {
       this.followingStatus.set('error');
@@ -476,25 +496,22 @@ export class MovieComponent implements OnInit, OnDestroy {
 
     this.followingStatus.set('loading');
     this.followingError.set('');
-    this.watchHydrationSubscription.add(
-      this.api.getFollowing(userId, pageNumber).subscribe({
-        next: (response) => {
-          this.followingPage.set(response);
-          this.following.update((current) =>
-            pageNumber === 1 ? response.content : [...current, ...response.content],
-          );
-          this.followingStatus.set('ready');
-        },
-        error: (error: unknown) => {
-          this.followingError.set(this.errorMessage(error));
-          this.followingStatus.set('error');
-          this.handleSessionError(error);
-        },
-      }),
-    );
+    this.followingRequest = this.api.getFollowing(userId, pageNumber).subscribe({
+      next: (response) => {
+        this.followingPage.set(response);
+        this.following.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
+        this.followingStatus.set('ready');
+      },
+      error: (error: unknown) => {
+        if (this.handleSessionError(error)) return;
+        this.followingError.set(this.errorMessage(error));
+        this.followingStatus.set('error');
+      },
+    });
   }
 
   protected loadMoreFollowing(): void {
+    if (this.followingStatus() === 'loading') return;
     const page = this.followingPage();
     if (page?.hasNext) this.loadFollowing(page.page + 1);
   }
@@ -592,6 +609,7 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   protected loadUserLists(pageNumber: number): void {
+    this.listsRequest?.unsubscribe();
     const userId = this.session.user()?.id;
     const contentId = this.contentId();
     if (!userId || !contentId) {
@@ -602,22 +620,18 @@ export class MovieComponent implements OnInit, OnDestroy {
 
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.requestSubscriptions.add(
-      this.api.getListPickerOptions(contentId, pageNumber).subscribe({
-        next: (response) => {
-          this.userListsPage.set(response);
-          this.userLists.update((current) =>
-            pageNumber === 1 ? response.content : [...current, ...response.content],
-          );
-          this.userListsStatus.set('ready');
-        },
-        error: (error: unknown) => {
-          if (this.handleSessionError(error)) return;
-          this.userListsError.set(this.errorMessage(error));
-          this.userListsStatus.set('error');
-        },
-      }),
-    );
+    this.listsRequest = this.api.getListPickerOptions(contentId, pageNumber).subscribe({
+      next: (response) => {
+        this.userListsPage.set(response);
+        this.userLists.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
+        this.userListsStatus.set('ready');
+      },
+      error: (error: unknown) => {
+        if (this.handleSessionError(error)) return;
+        this.userListsError.set(this.errorMessage(error));
+        this.userListsStatus.set('error');
+      },
+    });
   }
 
   protected toggleMovieInList(list: UserListPickerOption): void {
@@ -674,6 +688,7 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   protected loadMoreLists(): void {
+    if (this.userListsStatus() === 'loading') return;
     const current = this.userListsPage();
     if (current?.hasNext) this.loadUserLists(current.page + 1);
   }
@@ -681,15 +696,20 @@ export class MovieComponent implements OnInit, OnDestroy {
   protected closeDialog(): void {
     const returnUrl = this.shareReturnUrl;
     this.shareReturnUrl = null;
+    this.resetDialog();
+    if (returnUrl) void this.router.navigateByUrl(returnUrl, { replaceUrl: true });
+  }
+
+  private resetDialog(): void {
     this.watchCalendarOpen.set(false);
     this.videoPlaying.set(false);
     this.watchHydrationSubscription.unsubscribe();
+    this.followingRequest?.unsubscribe();
     this.watchDetailsLoading.set(false);
     this.watchDetailsReady.set(true);
     this.watchDetailsError.set('');
     this.dialog.set(null);
     this.modalOpener = null;
-    if (returnUrl) void this.router.navigateByUrl(returnUrl, { replaceUrl: true });
   }
 
   private captureDialogOpener(event?: Event, closeMenu = true): void {
@@ -1001,11 +1021,13 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   protected nextReviews(): void {
+    if (this.reviewStatus() === 'loading') return;
     const page = this.reviewPage();
     if (page?.hasNext) this.loadReviews(page.page + 1);
   }
 
   protected nextComments(): void {
+    if (this.commentStatus() === 'loading') return;
     const page = this.commentPage();
     if (page?.hasNext) this.loadComments(page.page + 1);
   }
@@ -1100,7 +1122,7 @@ export class MovieComponent implements OnInit, OnDestroy {
       score: entry.score ?? 0,
       comment: entry.comment ?? '',
       watchedInTheater: entry.watchedInTheater ?? false,
-      isRewatch: Boolean(this.page()?.viewerState.playsCount),
+      isRewatch: (this.page()?.viewerState.playsCount ?? 0) > 1,
       watchedWith: entry.watchedWith?.map((user) => user.id) ?? [],
     });
     this.watchDate.set(this.watchForm.controls.watchedDate.value);

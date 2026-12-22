@@ -5,8 +5,8 @@ import { FormBuilder } from '@angular/forms';
 import { Injector, Renderer2, runInInjectionContext } from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -16,41 +16,63 @@ import { MovieComponent } from './movie.component';
 const id = '44317204-e413-43bd-a7c5-b34f4ebd6952';
 const other = '70000000-0000-4000-8000-000000000004';
 const movie = {
-  details: { contentId: id, type: 'MOVIE', title: 'Pulp Fiction' },
+  details: { contentId: id, tmdbId: '680', type: 'MOVIE', title: 'Pulp Fiction' },
   metadata: { tmdbUrl: 'https://www.themoviedb.org/movie/680' },
+  viewerState: { playsCount: 1, latestDiaryEntryId: 'first-watch' },
 };
 const emptyPanel = { content: [] };
 
-function openMovie(hint?: string, result = of(movie)) {
+function openMovie(hint?: string, result = of(movie), state?: Record<string, unknown>) {
+  const params = new BehaviorSubject(convertToParamMap({ tmdbId: '680' }));
+  let navigationState = state;
+  const router = {
+    getCurrentNavigation: () => navigationState ? { extras: { state: navigationState } } : null,
+    navigateByUrl: vi.fn(),
+  };
   const api = {
     getPage: vi.fn().mockImplementation((uuid: string) => uuid === hint ? result : of(movie)),
     createMovieReference: vi.fn().mockReturnValue(of({ id })),
     getReviews: vi.fn().mockReturnValue(of(emptyPanel)),
     getComments: vi.fn().mockReturnValue(of(emptyPanel)),
+    getListPickerOptions: vi.fn().mockReturnValue(of(emptyPanel)),
+    getFollowing: vi.fn().mockReturnValue(of(emptyPanel)),
+    getDiaryEntry: vi.fn(),
   };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: {
-      paramMap: of(convertToParamMap({ tmdbId: '680' })),
+      paramMap: params,
       queryParamMap: of(convertToParamMap(hint ? { contentId: hint } : {})),
     } },
-    { provide: Router, useValue: { getCurrentNavigation: () => null } },
+    { provide: Router, useValue: router },
     { provide: ContentApiService, useValue: api },
-    { provide: AuthSessionService, useValue: { user: () => null } },
+    { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: ConfirmationDialogService, useValue: {} },
     { provide: ToastNotificationsService, useValue: {} },
     { provide: DomSanitizer, useValue: {} },
     { provide: DOCUMENT, useValue: { baseURI: 'http://localhost/', head: {} } },
-    { provide: Renderer2, useValue: { createElement: vi.fn(() => ({})), setAttribute: vi.fn(), appendChild: vi.fn() } },
+    { provide: Renderer2, useValue: { createElement: vi.fn(() => ({})), setAttribute: vi.fn(), appendChild: vi.fn(), removeChild: vi.fn() } },
     { provide: Title, useValue: { setTitle: vi.fn() } },
   ] });
   const component = runInInjectionContext(injector, () => new MovieComponent(injector.get(ActivatedRoute), injector.get(Router), injector.get(ContentApiService), injector.get(AuthSessionService), new FormBuilder()));
   component.ngOnInit();
-  return api;
+  return {
+    api, component, router,
+    navigate: (tmdbId: string, extras?: Record<string, unknown>) => {
+      navigationState = extras;
+      api.createMovieReference.mockReturnValueOnce(of({ id: other }));
+      api.getPage.mockReturnValueOnce(of({
+        ...movie,
+        details: { ...movie.details, contentId: other, tmdbId },
+        metadata: { tmdbUrl: `https://www.themoviedb.org/movie/${tmdbId}` },
+      }));
+      params.next(convertToParamMap({ tmdbId }));
+    },
+  };
 }
 
 describe('Movie reference on navigation and reload', () => {
   it('uses the UUID when its page confirms the movie identity', () => {
-    const api = openMovie(id);
+    const { api } = openMovie(id);
     expect(api.getPage).toHaveBeenCalledExactlyOnceWith(id);
     expect(api.createMovieReference).not.toHaveBeenCalled();
     expect(api.getReviews).toHaveBeenCalledWith(id, 1, 'RECENT');
@@ -58,7 +80,7 @@ describe('Movie reference on navigation and reload', () => {
   });
 
   it.each([undefined, 'invalid-uuid'])('resolves the route without a usable hint (%s)', hint => {
-    const api = openMovie(hint);
+    const { api } = openMovie(hint);
     expect(api.createMovieReference).toHaveBeenCalledExactlyOnceWith('680');
     expect(api.getPage).toHaveBeenCalledExactlyOnceWith(id);
   });
@@ -68,7 +90,7 @@ describe('Movie reference on navigation and reload', () => {
     { ...movie, details: { ...movie.details, contentId: other, type: 'SERIES' } },
     { ...movie, details: { ...movie.details, contentId: other }, metadata: { tmdbUrl: null } },
   ])('does not load panels from an incompatible hint', hintedPage => {
-    const api = openMovie(other, of(hintedPage as typeof movie));
+    const { api } = openMovie(other, of(hintedPage as typeof movie));
     expect(api.createMovieReference).toHaveBeenCalledExactlyOnceWith('680');
     expect(api.getPage.mock.calls).toEqual([[other], [id]]);
     expect(api.getReviews.mock.calls.map(([uuid]) => uuid)).toEqual([id]);
@@ -76,14 +98,113 @@ describe('Movie reference on navigation and reload', () => {
   });
 
   it('resolves a hint whose UUID no longer exists', () => {
-    const api = openMovie(other, throwError(() => new HttpErrorResponse({ status: 404 })));
+    const { api } = openMovie(other, throwError(() => new HttpErrorResponse({ status: 404 })));
     expect(api.createMovieReference).toHaveBeenCalledExactlyOnceWith('680');
     expect(api.getPage.mock.calls).toEqual([[other], [id]]);
   });
 
   it('does not repeat the request on transient errors', () => {
-    const api = openMovie(other, throwError(() => new HttpErrorResponse({ status: 502 })));
+    const { api } = openMovie(other, throwError(() => new HttpErrorResponse({ status: 502 })));
     expect(api.createMovieReference).not.toHaveBeenCalled();
     expect(api.getReviews).not.toHaveBeenCalled();
+  });
+});
+
+describe('Movie watch edit and navigation state', () => {
+  beforeEach(() => vi.stubGlobal('HTMLElement', class {}));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps an edited first watch from being marked as a rewatch before and after hydration', () => {
+    const { component, api } = openMovie(id);
+    const diary = new Subject<{ watchedDate: string; score: number }>();
+    const rewatch = component['watchForm'].controls.isRewatch;
+    api.getDiaryEntry.mockReturnValueOnce(diary);
+
+    component['openWatchDialog']('edit');
+    expect(rewatch.value).toBe(false);
+    diary.next({ watchedDate: '2026-12-21', score: 8 });
+    expect(component['watchForm'].controls.score.value).toBe(8);
+    expect(rewatch.value).toBe(false);
+
+    component['openWatchDialog']('again');
+    expect(rewatch.value).toBe(true);
+  });
+
+  it('opens and closes a share dialog with the current movie navigation state', () => {
+    const { component, navigate, router } = openMovie();
+    navigate('90', { openShareReview: true, shareReturnUrl: '/users/viewer/reviews?mode=MOVIE' });
+
+    expect(component['dialog']()).toBe('share');
+    component['closeDialog']();
+    expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/users/viewer/reviews?mode=MOVIE', { replaceUrl: true });
+  });
+
+  it.each(['https://example.invalid/', '//example.invalid/', 'profile'])('rejects a return URL outside the expected application path (%s)', returnUrl => {
+    const { component, router } = openMovie(undefined, of(movie), { openShareReview: true, shareReturnUrl: returnUrl });
+    expect(component['dialog']()).toBe('share');
+    component['closeDialog']();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('clears the previous watch dialog and its following request after the movie changes', () => {
+    const { api, component, navigate } = openMovie();
+    const following = new Subject<typeof emptyPanel>();
+    api.getFollowing.mockReturnValueOnce(following);
+    component['openWatchDialog']('again');
+    expect(following.observed).toBe(true);
+
+    navigate('90');
+
+    expect(following.observed).toBe(false);
+    expect(component['dialog']()).toBeNull();
+  });
+});
+
+describe('Movie panel requests', () => {
+  const panels = [
+    ['loadReviews', 'nextReviews', 'getReviews'],
+    ['loadComments', 'nextComments', 'getComments'],
+    ['loadUserLists', 'loadMoreLists', 'getListPickerOptions'],
+    ['loadFollowing', 'loadMoreFollowing', 'getFollowing'],
+  ] as const;
+
+  it('ignores reviews from the previous sort', () => {
+    const { api, component } = openMovie();
+    const popular = new Subject();
+    const recent = new Subject();
+    api.getReviews.mockReturnValueOnce(popular).mockReturnValueOnce(recent);
+    component['changeReviewSort']('POPULAR');
+    component['changeReviewSort']('RECENT');
+    popular.next({ content: [{ id: 'previous' }] });
+
+    expect(component['reviews']()).toEqual([]);
+    expect(popular.observed).toBe(false);
+    recent.next({ content: [{ id: 'current' }] });
+    expect(component['reviews']()).toEqual([{ id: 'current' }]);
+  });
+
+  it.each(panels)('%s replaces a request and cancels it on teardown', (load, _more, read) => {
+    const { api, component } = openMovie();
+    const obsolete = new Subject();
+    const pending = new Subject();
+    api[read].mockReturnValueOnce(obsolete).mockReturnValueOnce(pending);
+    component[load](1);
+    component[load](1);
+    expect(obsolete.observed).toBe(false);
+    expect(pending.observed).toBe(true);
+
+    component.ngOnDestroy();
+    expect(pending.observed).toBe(false);
+  });
+
+  it.each(panels)('%s requests the next page only once while it is loading', (load, more, read) => {
+    const { api, component } = openMovie();
+    const pending = new Subject();
+    api[read].mockClear().mockReturnValueOnce(of({ content: [], page: 1, hasNext: true })).mockReturnValue(pending);
+    component[load](1);
+    component[more]();
+    component[more]();
+
+    expect(api[read]).toHaveBeenCalledTimes(2);
   });
 });

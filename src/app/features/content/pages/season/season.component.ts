@@ -211,6 +211,8 @@ export class SeasonComponent implements OnDestroy {
   private routeRequest?: Subscription;
   private request?: Subscription;
   private requests = new Subscription();
+  private reviewsRequest?: Subscription;
+  private commentsRequest?: Subscription;
   private stylesheet: HTMLLinkElement | null = null;
   private openShareReviewAfterLoad = false;
   private shareReturnUrl: string | null = null;
@@ -239,6 +241,8 @@ export class SeasonComponent implements OnDestroy {
     this.routeRequest?.unsubscribe();
     this.request?.unsubscribe();
     this.requests.unsubscribe();
+    this.reviewsRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
     if (this.stylesheet) this.renderer.removeChild(this.document.head, this.stylesheet);
   }
 
@@ -379,10 +383,6 @@ export class SeasonComponent implements OnDestroy {
     if (rating.value === null) return '';
     const source = rating.source === 'tmdb' ? 'Nota no TMDB' : 'Nota média da comunidade';
     return `${source}: ${this.formatRating(rating.value)} de 10`;
-  }
-
-  private saveSeasonSelectionRating(season: SeasonListItem, score: number): Observable<{ score: number; version: number }> {
-    return this.api.setContentRating(season.contentId, score, season.viewerState.currentRatingVersion ?? null);
   }
 
   protected seasonActions(season: SeasonListItem): readonly ContentImageAction[] {
@@ -831,7 +831,7 @@ export class SeasonComponent implements OnDestroy {
     const existingRating = target?.type === 'SEASON'
       ? (target.season ? target.season.viewerState.myRating : this.page()?.viewerState.myRating) ?? null
       : null;
-    return !!target && (this.ratingScore() > 0 || this.ratingReview().trim().length > 0
+    return !!target && !this.ratingReviewLoading() && (this.ratingScore() > 0 || this.ratingReview().trim().length > 0
       || (target.type === 'SEASON' && this.ratingScore() === 0 && existingRating !== null));
   }
 
@@ -1010,7 +1010,8 @@ export class SeasonComponent implements OnDestroy {
         this.userListsStatus.set('ready');
       },
       error: (error: unknown) => {
-        if (!this.handleSessionError(error)) this.userListsError.set(this.errorMessage(error));
+        if (this.handleSessionError(error)) return;
+        this.userListsError.set(this.errorMessage(error));
         this.userListsStatus.set('error');
       },
     }));
@@ -1062,19 +1063,6 @@ export class SeasonComponent implements OnDestroy {
     });
   }
 
-  private refreshSeasonViewerState(): void {
-    const contentId = this.contentId();
-    if (!contentId) return;
-    this.requests.add(this.api.getSeasonPage(contentId).subscribe({
-      next: (page) => this.page.update((current) => current
-        ? { ...current, viewerState: page.viewerState }
-        : current),
-      error: (error: unknown) => {
-        if (!this.handleSessionError(error)) this.showToast(this.errorMessage(error), 'error');
-      },
-    }));
-  }
-
   protected loadMoreLists(): void {
     const current = this.userListsPage();
     if (current?.hasNext && this.userListsStatus() !== 'loading') this.loadUserLists(current.page + 1);
@@ -1090,47 +1078,51 @@ export class SeasonComponent implements OnDestroy {
   protected loadReviews(pageNumber: number): void {
     const contentId = this.contentId();
     if (!contentId) return;
+    this.reviewsRequest?.unsubscribe();
     this.reviewStatus.set('loading');
     this.reviewError.set('');
-    this.requests.add(this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
+    this.reviewsRequest = this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
       next: (response) => {
         this.reviewPage.set(response);
         this.reviews.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
         this.reviewStatus.set('ready');
       },
       error: (error: unknown) => {
-        if (!this.handleSessionError(error)) this.reviewError.set(this.errorMessage(error));
+        if (this.handleSessionError(error)) return;
+        this.reviewError.set(this.errorMessage(error));
         this.reviewStatus.set('error');
       },
-    }));
+    });
   }
 
   protected loadComments(pageNumber: number): void {
     const contentId = this.contentId();
     if (!contentId) return;
+    this.commentsRequest?.unsubscribe();
     this.commentStatus.set('loading');
     this.commentError.set('');
-    this.requests.add(this.api.getComments(contentId, pageNumber).subscribe({
+    this.commentsRequest = this.api.getComments(contentId, pageNumber).subscribe({
       next: (response) => {
         this.commentPage.set(response);
         this.comments.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
         this.commentStatus.set('ready');
       },
       error: (error: unknown) => {
-        if (!this.handleSessionError(error)) this.commentError.set(this.errorMessage(error));
+        if (this.handleSessionError(error)) return;
+        this.commentError.set(this.errorMessage(error));
         this.commentStatus.set('error');
       },
-    }));
+    });
   }
 
   protected loadMoreReviews(): void {
     const current = this.reviewPage();
-    if (current?.hasNext) this.loadReviews(current.page + 1);
+    if (current?.hasNext && this.reviewStatus() !== 'loading') this.loadReviews(current.page + 1);
   }
 
   protected loadMoreComments(): void {
     const current = this.commentPage();
-    if (current?.hasNext) this.loadComments(current.page + 1);
+    if (current?.hasNext && this.commentStatus() !== 'loading') this.loadComments(current.page + 1);
   }
 
   protected reviewerName(review: ContentReview): string {
@@ -1158,7 +1150,6 @@ export class SeasonComponent implements OnDestroy {
         this.commentPending.set(false);
         this.commentDraft.set('');
         this.replyTo.set(null);
-        this.loadComments(1);
         this.reload();
       },
       error: (error: unknown) => {
@@ -1219,6 +1210,8 @@ export class SeasonComponent implements OnDestroy {
     this.request?.unsubscribe();
     this.requests.unsubscribe();
     this.requests = new Subscription();
+    this.reviewsRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
     const keepCurrentPage = preserveExisting && this.page() !== null;
     if (!keepCurrentPage) {
       this.page.set(null);

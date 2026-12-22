@@ -1,13 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
-  ElementRef,
   HostListener,
   OnDestroy,
   OnInit,
   Renderer2,
-  ViewChild,
   computed,
   inject,
   signal,
@@ -15,8 +14,9 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { combineLatest, forkJoin, Observable, Subscription, of, switchMap, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { DiaryApiService, IndividualSeriesProgress } from '../../../diary/data-access/diary-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import {
@@ -70,6 +70,7 @@ type EpisodeWatchTarget = { episode: SeriesEpisodeSummary; isRewatch: boolean };
   selector: 'app-series-content',
   standalone: true,
   imports: [NgTemplateOutlet, RouterLink, ContentImageActionsComponent, PageSkeletonComponent, ContentListSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, CommentItemComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, WatchLogDialogComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './series.component.html',
 })
 export class SeriesComponent implements OnInit, OnDestroy {
@@ -186,6 +187,9 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private readonly title = inject(Title);
   private readonly subscriptions = new Subscription();
   private requests = new Subscription();
+  private reviewsRequest?: Subscription;
+  private commentsRequest?: Subscription;
+  private listsRequest?: Subscription;
   protected modalOpener: HTMLElement | null = null;
   private stylesheet: HTMLLinkElement | null = null;
   private openShareReviewAfterLoad = false;
@@ -193,9 +197,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private profileActionReturnUrl: string | null = null;
   private readonly toasts = inject(ToastNotificationsService);
   private readonly confirmation = inject(ConfirmationDialogService);
-
-  @ViewChild('seriesDialog')
-  private seriesDialog?: ElementRef<HTMLElement>;
+  private readonly lifecycle = inject(SessionLifecycleService);
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -225,12 +227,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
     this.requests.unsubscribe();
+    this.cancelSectionRequests();
     if (this.stylesheet) this.renderer.removeChild(this.document.head, this.stylesheet);
   }
 
   protected loadSeries(tmdbId: string, knownContentId = '', preserveExisting = false): void {
     this.requests.unsubscribe();
     this.requests = new Subscription();
+    this.cancelSectionRequests();
+    this.actionPending.set(false);
+    this.commentPending.set(false);
+    this.seriesPageRefreshPending.set(false);
     const keepCurrentPage = preserveExisting && this.page() !== null;
     if (!keepCurrentPage) {
       this.page.set(null);
@@ -246,6 +253,15 @@ export class SeriesComponent implements OnInit, OnDestroy {
       this.listsExpanded.set(false);
       this.userLists.set([]);
       this.userListsPage.set(null);
+      this.userListsStatus.set('loading');
+      this.commentDraft.set('');
+      this.commentHasSpoiler.set(false);
+      this.replyTo.set(null);
+      this.dialog.set(null);
+      this.shareReviewOpen.set(false);
+      this.episodeWatchTarget.set(null);
+      this.ratingTarget.set(null);
+      this.ratingReviewLoading.set(false);
     }
     this.pageError.set('');
     this.tmdbId.set(tmdbId);
@@ -256,16 +272,24 @@ export class SeriesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const reference$ = knownContentId ? of({ id: knownContentId }) : this.api.createSeriesReference(tmdbId);
-    this.requests.add(reference$.subscribe({
-      next: (reference) => {
-        this.contentId.set(reference.id);
-        this.requests.add(this.getSeriesProgressRecord(tmdbId).subscribe((progress) => {
-          this.progressRecord.set(progress);
-        }));
-        this.requests.add(this.api.getSeriesPage(reference.id).subscribe({
-          next: (page) => {
-        if (page.details.type !== 'SERIES') {
+    const resolveByTmdbId = () => this.api.createSeriesReference(tmdbId).pipe(
+      switchMap(reference => this.api.getSeriesPage(reference.id).pipe(
+        map(page => this.matchesSeries(page, tmdbId, reference.id) ? page : null),
+      )),
+    );
+    const page$ = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(knownContentId)
+      ? this.api.getSeriesPage(knownContentId).pipe(
+          catchError((error: unknown) => {
+            if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 404)) return of(null);
+            return throwError(() => error);
+          }),
+          switchMap(page => page && this.matchesSeries(page, tmdbId, knownContentId) ? of(page) : resolveByTmdbId()),
+        )
+      : resolveByTmdbId();
+
+    this.requests.add(page$.subscribe({
+      next: page => {
+        if (!page) {
           if (keepCurrentPage) {
             this.showToast('Esta série não foi encontrada.', 'warning');
             return;
@@ -275,9 +299,10 @@ export class SeriesComponent implements OnInit, OnDestroy {
           return;
         }
         this.page.set(page);
-        this.tmdbId.set(page.details.tmdbId || tmdbId);
+        this.contentId.set(page.details.contentId);
         this.title.setTitle(`${page.details.title?.trim() || 'Série'} | Watchwise`);
         this.pageStatus.set('ready');
+        this.requests.add(this.getSeriesProgressRecord(tmdbId).subscribe(progress => this.progressRecord.set(progress)));
         this.loadReviews(1);
         this.loadComments(1);
         if (this.openShareReviewAfterLoad) {
@@ -294,17 +319,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
           if (action === 'rewatch') this.openSeriesWatch();
           else this.openRating({ type: 'SERIES' });
         }
-          },
-          error: (error: unknown) => {
-        if (this.handleSessionError(error)) return;
-        if (keepCurrentPage) {
-          this.showToast(this.errorMessage(error), 'warning');
-          return;
-        }
-        this.pageError.set(this.errorMessage(error));
-        this.pageStatus.set('error');
-          },
-        }));
       },
       error: (error: unknown) => {
         if (this.handleSessionError(error)) return;
@@ -316,6 +330,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
         this.pageStatus.set('error');
       },
     }));
+  }
+
+  private matchesSeries(page: SeriesPage, tmdbId: string, contentId: string): boolean {
+    return page.details.type === 'SERIES' && page.details.tmdbId === tmdbId
+      && page.details.contentId.toLowerCase() === contentId.toLowerCase();
+  }
+
+  private cancelSectionRequests(): void {
+    this.reviewsRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
+    this.listsRequest?.unsubscribe();
   }
 
   protected reload(): void {
@@ -337,7 +362,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }).subscribe({
       next: ({ page, progress }) => {
         this.seriesPageRefreshPending.set(false);
-        if (page.details.type !== 'SERIES') return;
+        if (!this.matchesSeries(page, tmdbId, contentId)) return;
         this.page.set(page);
         this.progressRecord.set(progress);
         this.tmdbId.set(page.details.tmdbId || tmdbId);
@@ -353,11 +378,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   protected loadReviews(pageNumber: number): void {
+    this.reviewsRequest?.unsubscribe();
     const contentId = this.contentId();
     if (!contentId) return;
     this.reviewStatus.set('loading');
     this.reviewError.set('');
-    this.requests.add(this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
+    this.reviewsRequest = this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
       next: (response) => {
         this.reviewPage.set(response);
         this.reviews.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -368,25 +394,27 @@ export class SeriesComponent implements OnInit, OnDestroy {
         this.reviewError.set(this.errorMessage(error));
         this.reviewStatus.set('error');
       },
-    }));
+    });
   }
 
   protected loadComments(pageNumber: number): void {
+    this.commentsRequest?.unsubscribe();
     const contentId = this.contentId();
     if (!contentId) return;
     this.commentStatus.set('loading');
     this.commentError.set('');
-    this.requests.add(this.api.getComments(contentId, pageNumber).subscribe({
+    this.commentsRequest = this.api.getComments(contentId, pageNumber).subscribe({
       next: (response) => {
         this.commentPage.set(response);
         this.comments.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
         this.commentStatus.set('ready');
       },
       error: (error: unknown) => {
-        if (!this.handleSessionError(error)) this.commentError.set(this.errorMessage(error));
+        if (this.handleSessionError(error)) return;
+        this.commentError.set(this.errorMessage(error));
         this.commentStatus.set('error');
       },
-    }));
+    });
   }
 
   protected changeReviewSort(sort: ReviewSort): void {
@@ -482,7 +510,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.watchDateMode.set('today');
     this.watchDate.set(this.localDate(new Date()));
     this.dialog.set('bulk');
-    queueMicrotask(() => this.seriesDialog?.nativeElement.focus());
   }
 
   protected openWatchedOptions(event: Event): void {
@@ -496,7 +523,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.selectedVideoKey.set(this.page()?.details.videos[0]?.key ?? null);
     this.videoPlaying.set(false);
     this.dialog.set('videos');
-    queueMicrotask(() => this.seriesDialog?.nativeElement.focus());
   }
 
   protected selectVideo(video: MovieVideo): void {
@@ -532,7 +558,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.watchDateMode.set('today');
     this.watchDate.set(this.localDate(new Date()));
     this.dialog.set('bulk');
-    queueMicrotask(() => this.seriesDialog?.nativeElement.focus());
   }
 
   protected episodeMenuKey(episode: SeriesEpisodeSummary): string {
@@ -735,7 +760,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
       const passNumber = this.seasonReviewPassNumber(card);
       if (card?.contentId && userId && passNumber !== null) {
         this.ratingReviewLoading.set(true);
-        this.requests.add(this.findSeasonReview(card.contentId, (review) =>
+        this.requests.add(this.findSeriesReview(card.contentId, (review) =>
           review.source === 'CONTENT_REVIEW'
           && review.reviewer.id === userId
           && review.watchNumber === passNumber,
@@ -758,7 +783,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
       }
     }
     this.dialog.set('rating');
-    queueMicrotask(() => this.seriesDialog?.nativeElement.focus());
   }
 
   protected completionTitle(): string {
@@ -941,7 +965,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     };
 
     const request = passNumber !== null && userId
-      ? this.findSeasonReview(season.contentId, (review) =>
+      ? this.findSeriesReview(season.contentId, (review) =>
           review.source === 'CONTENT_REVIEW'
           && review.reviewer.id === userId
           && review.watchNumber === passNumber,
@@ -978,7 +1002,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.captureDialogOpener(event, !keepMenuOpen);
     this.dialog.set('lists');
     this.loadUserLists(1);
-    queueMicrotask(() => this.seriesDialog?.nativeElement.focus());
   }
 
   protected goToListCreate(): void {
@@ -986,6 +1009,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
   }
 
   protected loadUserLists(pageNumber: number): void {
+    this.listsRequest?.unsubscribe();
     const userId = this.session.user()?.id;
     const contentId = this.contentId();
     if (!userId || !contentId) {
@@ -995,17 +1019,18 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.requests.add(this.api.getListPickerOptions(contentId, pageNumber).subscribe({
+    this.listsRequest = this.api.getListPickerOptions(contentId, pageNumber).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
         this.userListsStatus.set('ready');
       },
       error: (error: unknown) => {
-        if (!this.handleSessionError(error)) this.userListsError.set(this.errorMessage(error));
+        if (this.handleSessionError(error)) return;
+        this.userListsError.set(this.errorMessage(error));
         this.userListsStatus.set('error');
       },
-    }));
+    });
   }
 
   protected toggleSeriesInList(list: UserListPickerOption): void {
@@ -1049,26 +1074,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
     });
   }
 
-  private refreshSeriesViewerState(): void {
-    const contentId = this.contentId();
-    if (!contentId) return;
-    this.requests.add(this.api.getSeriesPage(contentId).subscribe({
-      next: (page) => this.page.update((current) => current
-        ? { ...current, viewerState: page.viewerState }
-        : current),
-      error: (error: unknown) => {
-        if (!this.handleSessionError(error)) this.showToast(this.errorMessage(error), 'error');
-      },
-    }));
-  }
-
   protected canAddContentToList(list: UserListPickerOption): boolean {
     return list.itemScope === null || list.itemScope === 'MOVIE_OR_SERIES';
   }
 
   protected loadMoreLists(): void {
     const current = this.userListsPage();
-    if (current?.hasNext) this.loadUserLists(current.page + 1);
+    if (this.userListsStatus() !== 'loading' && current?.hasNext) this.loadUserLists(current.page + 1);
   }
 
   protected toggleWatchlist(): void {
@@ -1115,7 +1127,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }
     this.captureDialogOpener(event);
     this.dialog.set('confirm-mark-dropped');
-    queueMicrotask(() => this.seriesDialog?.nativeElement.focus());
   }
 
   protected confirmMarkDropped(): void {
@@ -1142,7 +1153,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
         this.commentDraft.set('');
         this.commentHasSpoiler.set(false);
         this.replyTo.set(null);
-        this.loadComments(1);
         this.reload();
       },
       error: (error: unknown) => {
@@ -1193,16 +1203,12 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   protected loadMoreReviews(): void {
     const current = this.reviewPage();
-    if (current?.hasNext) this.loadReviews(current.page + 1);
+    if (this.reviewStatus() !== 'loading' && current?.hasNext) this.loadReviews(current.page + 1);
   }
 
   protected loadMoreComments(): void {
     const current = this.commentPage();
-    if (current?.hasNext) this.loadComments(current.page + 1);
-  }
-
-  protected commentsFor(parentId: string | null): ContentComment[] {
-    return this.comments().filter((comment) => comment.parentCommentId === parentId);
+    if (this.commentStatus() !== 'loading' && current?.hasNext) this.loadComments(current.page + 1);
   }
 
   protected setCastTab(tab: 'cast' | 'crew'): void {
@@ -1237,7 +1243,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.ratingTarget.set(null);
     this.ratingReviewId.set(null);
     this.ratingReviewLoading.set(false);
-    this.modalOpener?.focus();
     this.modalOpener = null;
     if (returnUrl) void this.router.navigateByUrl(returnUrl, { replaceUrl: true });
   }
@@ -1271,7 +1276,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     const returnUrl = this.profileActionReturnUrl;
     this.profileActionReturnUrl = null;
     this.shareReviewOpen.set(false);
-    this.modalOpener?.focus();
     this.modalOpener = null;
     if (returnUrl) void this.router.navigateByUrl(returnUrl, { replaceUrl: true });
   }
@@ -1282,7 +1286,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     if (!series || !tmdbId || this.actionPending()) return;
     this.captureDialogOpener(event);
     this.dialog.set('confirm-remove-history');
-    queueMicrotask(() => this.seriesDialog?.nativeElement.focus());
   }
 
   protected confirmClearSeriesHistory(): void {
@@ -1624,19 +1627,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }));
   }
 
-  private findSeasonReview(
-    contentId: string,
-    predicate: (review: ContentReview) => boolean,
-    pageNumber = 1,
-  ): Observable<ContentReview | null> {
-    return this.api.getReviews(contentId, pageNumber, 'RECENT').pipe(switchMap((response) => {
-      const review = response.content.find(predicate);
-      return review || !response.hasNext
-        ? of(review ?? null)
-        : this.findSeasonReview(contentId, predicate, pageNumber + 1);
-    }));
-  }
-
   private findEpisodeDiaryEntryId(episode: SeriesEpisodeSummary): string | null {
     const sections = this.page()?.sections;
     if (!sections) return null;
@@ -1661,42 +1651,22 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onDocumentKeydown(event: KeyboardEvent): void {
-    if (this.dialog() && event.key === 'Escape') {
+    if (event.key !== 'Escape' || event.defaultPrevented || this.dialog() || this.shareReviewOpen() || this.episodeWatchTarget()) return;
+    const openImageMenu = this.activeSeriesImageMenu();
+    if (openImageMenu) {
+      const trigger = this.document.querySelector<HTMLElement>(`app-content-image-actions[data-menu-key="${openImageMenu}"] .content-menu-trigger`);
+      this.activeSeriesImageMenu.set(null);
+      trigger?.focus();
       event.preventDefault();
-      this.closeDialog();
       return;
     }
-    if (event.key === 'Escape') {
-      const openImageMenu = this.activeSeriesImageMenu();
-      if (openImageMenu) {
-        const trigger = this.document.querySelector<HTMLElement>(`app-content-image-actions[data-menu-key="${openImageMenu}"] .content-menu-trigger`);
-        this.activeSeriesImageMenu.set(null);
-        trigger?.focus();
-        event.preventDefault();
-        return;
-      }
-      const menu = this.document.querySelector<HTMLDetailsElement>(
-        '.movie-mobile-more-actions[open], .series-card-more-actions[open]',
-      );
-      if (menu) {
-        menu.open = false;
-        menu.querySelector<HTMLElement>('summary')?.focus();
-        event.preventDefault();
-        return;
-      }
-    }
-    if (!this.dialog()) return;
-    if (event.key !== 'Tab') return;
-    const root = this.seriesDialog?.nativeElement;
-    if (!root) return;
-    const focusable = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled])'));
-    if (!focusable.length) return;
-    if (event.shiftKey && this.document.activeElement === focusable[0]) {
+    const menu = this.document.querySelector<HTMLDetailsElement>(
+      '.movie-mobile-more-actions[open], .series-card-more-actions[open]',
+    );
+    if (menu) {
+      menu.open = false;
+      menu.querySelector<HTMLElement>('summary')?.focus();
       event.preventDefault();
-      focusable.at(-1)?.focus();
-    } else if (!event.shiftKey && this.document.activeElement === focusable.at(-1)) {
-      event.preventDefault();
-      focusable[0].focus();
     }
   }
 
@@ -1754,8 +1724,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   private handleSessionError(error: unknown): boolean {
     if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
-    this.session.clear();
-    void this.router.navigateByUrl('/login');
+    this.lifecycle.clearAll({ navigateToLogin: true });
     return true;
   }
 

@@ -1,7 +1,17 @@
 import '@angular/compiler';
-import { signal } from '@angular/core';
-import { NEVER, Subscription } from 'rxjs';
+import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injector, Renderer2, runInInjectionContext, signal } from '@angular/core';
+import { DomSanitizer, Title } from '@angular/platform-browser';
+import type { ActivatedRoute, Router } from '@angular/router';
+import { NEVER, Observable, Subject, Subscription, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
+import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
+import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
+import type { DiaryApiService } from '../../../diary/data-access/diary-api.service';
+import type { ContentApiService, ContentComment, ContentPageResult, ContentReview, SeriesPage, UserListPickerOption } from '../../data-access/content-api.service';
 import { SeriesComponent } from './series.component';
 
 // Exercise the real rating branch/runAction without unrelated constructor effects or network loading.
@@ -31,5 +41,168 @@ describe('Series season rating', () => {
     component.saveRating();
     expect(api.setContentRating).not.toHaveBeenCalled();
     expect(api.createSeriesDiaryEntry).not.toHaveBeenCalled();
+  });
+});
+
+const cachedId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const canonicalId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+const showPage = (contentId: string, tmdbId = '1396', type = 'SERIES') => ({
+  details: { type, tmdbId, contentId, title: 'Breaking Bad' }, viewerState: {},
+}) as unknown as SeriesPage;
+const response = <T>(content: T[] = [], page = 1, hasNext = false): ContentPageResult<T> => ({
+  content, page, hasNext, size: 20, totalPages: hasNext ? page + 1 : page, totalElements: content.length,
+});
+
+function openSeries() {
+  const api = {
+    createSeriesReference: vi.fn(() => of({ id: canonicalId })),
+    getSeriesPage: vi.fn((id: string): Observable<SeriesPage> => of(showPage(id))),
+    getReviews: vi.fn((): Observable<ContentPageResult<ContentReview>> => of(response())),
+    getComments: vi.fn((): Observable<ContentPageResult<ContentComment>> => of(response())),
+    getListPickerOptions: vi.fn((): Observable<ContentPageResult<UserListPickerOption>> => of(response())),
+    createComment: vi.fn(() => of({ id: 'new' })),
+  };
+  const lifecycle = { clearAll: vi.fn() };
+  const router = { navigateByUrl: vi.fn() };
+  const session = { user: () => ({ id: 'viewer' }), clear: vi.fn() };
+  const diaryApi = { getMySeriesProgress: vi.fn(() => of(null)) };
+  const injector = Injector.create({ providers: [
+    { provide: DOCUMENT, useValue: {} },
+    { provide: DomSanitizer, useValue: {} },
+    { provide: Renderer2, useValue: {} },
+    { provide: Title, useValue: { setTitle: vi.fn() } },
+    { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
+    { provide: ConfirmationDialogService, useValue: {} },
+    { provide: SessionLifecycleService, useValue: lifecycle },
+  ] });
+  const component = runInInjectionContext(injector, () => new SeriesComponent(
+    {} as ActivatedRoute, router as unknown as Router, api as unknown as ContentApiService,
+    diaryApi as unknown as DiaryApiService, session as unknown as AuthSessionService,
+  ));
+  return { api, component, lifecycle, router, session, destroy: () => { component.ngOnDestroy(); injector.destroy(); } };
+}
+
+describe('Series page references and requests', () => {
+  it('does not use an invalid navigation content ID for the aggregate read', () => {
+    const work = openSeries();
+    work.component['loadSeries']('1396', 'invalid');
+    expect(work.api.createSeriesReference).toHaveBeenCalledExactlyOnceWith('1396');
+    expect(work.api.getSeriesPage).toHaveBeenCalledExactlyOnceWith(canonicalId);
+    expect(work.component['contentId']()).toBe(canonicalId);
+    work.destroy();
+  });
+
+  it('uses a valid navigation content ID only for an exact match', () => {
+    const work = openSeries();
+    work.component['loadSeries']('1396', cachedId);
+    expect(work.api.createSeriesReference).not.toHaveBeenCalled();
+    expect(work.api.getSeriesPage).toHaveBeenCalledExactlyOnceWith(cachedId);
+    expect(work.component['contentId']()).toBe(cachedId);
+    work.destroy();
+  });
+
+  it.each([400, 404])('falls back to the series reference after HTTP %s', status => {
+    const work = openSeries();
+    work.api.getSeriesPage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+    work.component['loadSeries']('1396', cachedId);
+    expect(work.api.createSeriesReference).toHaveBeenCalledExactlyOnceWith('1396');
+    expect(work.api.getSeriesPage.mock.calls).toEqual([[cachedId], [canonicalId]]);
+    expect(work.component['contentId']()).toBe(canonicalId);
+    work.destroy();
+  });
+
+  it.each([
+    ['type', showPage(cachedId, '1396', 'MOVIE')],
+    ['TMDB ID', showPage(cachedId, '999')],
+    ['content ID', showPage(canonicalId)],
+  ] as const)('recovers from a mismatched %s without opening the wrong page', (_field, stale) => {
+    const work = openSeries();
+    work.api.getSeriesPage.mockReturnValueOnce(of(stale));
+    work.component['loadSeries']('1396', cachedId);
+    expect(work.api.createSeriesReference).toHaveBeenCalledExactlyOnceWith('1396');
+    expect(work.api.getSeriesPage.mock.calls).toEqual([[cachedId], [canonicalId]]);
+    expect(work.component['page']()?.details.tmdbId).toBe('1396');
+    expect(work.component['contentId']()).toBe(canonicalId);
+    work.destroy();
+  });
+
+  it('does not show a different TMDB series returned by the canonical reference', () => {
+    const work = openSeries();
+    work.api.getSeriesPage.mockReturnValueOnce(of(showPage(canonicalId, '999')));
+    work.component['loadSeries']('1396');
+    expect(work.component['page']()).toBeNull();
+    expect(work.component['pageStatus']()).toBe('error');
+    expect(work.api.getReviews).not.toHaveBeenCalled();
+    work.destroy();
+  });
+
+  it('cancels a prior review sort without disrupting in-flight comments or lists', () => {
+    const work = openSeries();
+    const popular = new Subject<ContentPageResult<ContentReview>>();
+    const recent = new Subject<ContentPageResult<ContentReview>>();
+    const comments = new Subject<ContentPageResult<ContentComment>>();
+    const lists = new Subject<ContentPageResult<UserListPickerOption>>();
+    work.api.getReviews.mockReturnValueOnce(popular).mockReturnValueOnce(recent);
+    work.api.getComments.mockReturnValueOnce(comments);
+    work.api.getListPickerOptions.mockReturnValueOnce(lists);
+    work.component['loadSeries']('1396', cachedId);
+    work.component['loadUserLists'](1);
+    work.component['changeReviewSort']('RECENT');
+    expect(popular.observed).toBe(false);
+    expect([recent, comments, lists].every(request => request.observed)).toBe(true);
+    work.destroy();
+    expect([recent, comments, lists].every(request => !request.observed)).toBe(true);
+  });
+
+  it('prevents duplicate next-page loads for reviews, comments and lists', () => {
+    const work = openSeries();
+    work.api.getReviews.mockReturnValueOnce(of(response([], 1, true))).mockReturnValue(new Subject());
+    work.api.getComments.mockReturnValueOnce(of(response([], 1, true))).mockReturnValue(new Subject());
+    work.api.getListPickerOptions.mockReturnValueOnce(of(response([], 1, true))).mockReturnValue(new Subject());
+    work.component['loadSeries']('1396', cachedId);
+    work.component['loadUserLists'](1);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      work.component['loadMoreReviews']();
+      work.component['loadMoreComments']();
+      work.component['loadMoreLists']();
+    }
+    expect(work.api.getReviews).toHaveBeenCalledTimes(2);
+    expect(work.api.getComments).toHaveBeenCalledTimes(2);
+    expect(work.api.getListPickerOptions).toHaveBeenCalledTimes(2);
+    work.destroy();
+  });
+
+  it('reloads the comments only once after submitting a comment', () => {
+    const work = openSeries();
+    work.component['loadSeries']('1396', cachedId);
+    work.api.getComments.mockClear();
+    work.component['commentDraft'].set('Comentário');
+    work.component['submitComment']();
+    expect(work.api.getComments).toHaveBeenCalledExactlyOnceWith(cachedId, 1);
+    work.destroy();
+  });
+
+  it('delegates 401 on the initial page to session lifecycle without a reference fallback', () => {
+    const work = openSeries();
+    work.api.getSeriesPage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+    work.component['loadSeries']('1396', cachedId);
+    expect(work.lifecycle.clearAll).toHaveBeenCalledExactlyOnceWith({ navigateToLogin: true });
+    expect(work.api.createSeriesReference).not.toHaveBeenCalled();
+    work.destroy();
+  });
+
+  it('does not assign error states to secondary lists after a 401', () => {
+    const work = openSeries();
+    const unauthorized = throwError(() => new HttpErrorResponse({ status: 401 }));
+    work.api.getReviews.mockReturnValueOnce(unauthorized);
+    work.api.getComments.mockReturnValueOnce(unauthorized);
+    work.api.getListPickerOptions.mockReturnValueOnce(unauthorized);
+    work.component['loadSeries']('1396', cachedId);
+    work.component['loadUserLists'](1);
+    expect(work.lifecycle.clearAll).toHaveBeenCalledWith({ navigateToLogin: true });
+    expect(work.component['reviewStatus']()).toBe('loading');
+    expect(work.component['commentStatus']()).toBe('loading');
+    expect(work.component['userListsStatus']()).toBe('loading');
+    work.destroy();
   });
 });

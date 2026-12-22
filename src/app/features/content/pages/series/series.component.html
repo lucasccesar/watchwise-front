@@ -369,19 +369,19 @@
     @if (dialog(); as currentDialog) {
       <div class="movie-modal-backdrop series-modal-backdrop" appModalScrollLock (click)="closeDialog()">
         @if (currentDialog === 'confirm-mark-dropped') {
-          <section #seriesDialog class="movie-dialog series-action-confirm-dialog" role="alertdialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-dropped-confirm-title" tabindex="-1" (click)="$event.stopPropagation()">
+          <section class="movie-dialog series-action-confirm-dialog" role="alertdialog" appModalFocus [modalReturnFocus]="modalOpener" (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-dropped-confirm-title" tabindex="-1" (click)="$event.stopPropagation()">
             <header><h2 id="series-dropped-confirm-title">{{ copy.markDropped }}</h2></header>
             <p>{{ confirmMarkDroppedText() }}</p>
             <footer><button type="button" class="movie-button movie-button--secondary" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button><button type="button" class="movie-button movie-button--secondary" [disabled]="actionPending()" (click)="confirmMarkDropped()" data-ww-button="danger">{{ copy.markDropped }}</button></footer>
           </section>
         } @else if (currentDialog === 'confirm-remove-history') {
-          <section #seriesDialog class="movie-dialog series-action-confirm-dialog series-history-confirm-dialog" role="alertdialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-history-confirm-title" tabindex="-1" (click)="$event.stopPropagation()">
+          <section class="movie-dialog series-action-confirm-dialog series-history-confirm-dialog" role="alertdialog" appModalFocus [modalReturnFocus]="modalOpener" (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-history-confirm-title" tabindex="-1" (click)="$event.stopPropagation()">
             <header><h2 id="series-history-confirm-title">{{ copy.removeSeriesHistory }}</h2></header>
             <p>{{ copy.removeSeriesHistoryConfirm.replace('{title}', seriesPage.details.title || copy.untitled) }}</p>
             <footer><button type="button" class="movie-button movie-button--secondary" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button><button type="button" class="movie-button movie-button--secondary" [disabled]="actionPending()" (click)="confirmClearSeriesHistory()" data-ww-button="danger">{{ copy.removeSeriesHistory }}</button></footer>
           </section>
         } @else if (currentDialog === 'bulk') {
-          <section #seriesDialog class="series-bulk-dialog" role="dialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-bulk-title" tabindex="-1" (click)="$event.stopPropagation()">
+          <section class="series-bulk-dialog" role="dialog" appModalFocus [modalReturnFocus]="modalOpener" (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-bulk-title" tabindex="-1" (click)="$event.stopPropagation()">
             <header class="movie-dialog-header">
               <div class="movie-dialog-heading">
                 <h2 id="series-bulk-title">{{ bulkDialogTitle() }}</h2>
@@ -406,6 +406,7 @@
         } @else if (currentDialog === 'completed') {
           <app-post-watch-rating-prompt
             [embedded]="true"
+            [returnFocusTarget]="modalOpener"
             [title]="completionTitle()"
             [message]="ratingTarget()?.type === 'SEASON' ? 'Todos os episódios da temporada foram adicionados ao seu Diário. Quer avaliar esta temporada?' : 'Todos os episódios foram adicionados ao seu Diário. Quer avaliar a série ou escrever uma resenha?'"
             [ratingLabel]="completionRatingLabel()"
@@ -414,7 +415,7 @@
             (dismiss)="closeDialog()"
           />
         } @else if (currentDialog === 'rating') {
-          <section #seriesDialog class="movie-dialog rating-dialog ww-dialog-panel series-rating-dialog" role="dialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-rating-title" tabindex="-1" (click)="$event.stopPropagation()">
+          <section class="movie-dialog rating-dialog ww-dialog-panel series-rating-dialog" role="dialog" appModalFocus [modalReturnFocus]="modalOpener" (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-rating-title" tabindex="-1" (click)="$event.stopPropagation()">
             <header class="watch-log-header">
               <div><h2 id="series-rating-title">{{ ratingDialogHeading() }}</h2><span>{{ ratingDialogSubtitle() }}</span></div>
             </header>
@@ -437,7 +438,7 @@
             <footer class="watch-log-actions"><button type="button" class="movie-button movie-button--secondary" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button><button type="button" class="movie-button movie-button--primary" [disabled]="!canSaveRating() || ratingReviewLoading() || actionPending()" (click)="saveRating()" data-ww-button="primary">{{ copy.saveRating }}</button></footer>
           </section>
         } @else if (currentDialog === 'videos') {
-          <section #seriesDialog class="movie-dialog" role="dialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-videos-title" tabindex="-1" (click)="$event.stopPropagation()">
+          <section class="movie-dialog" role="dialog" appModalFocus [modalReturnFocus]="modalOpener" (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-videos-title" tabindex="-1" (click)="$event.stopPropagation()">
             <header class="movie-dialog-header"><div class="movie-dialog-heading"><h2 id="series-videos-title">{{ copy.videos }}</h2><p class="movie-videos-subtitle">{{ seriesPage.details.title || copy.untitled }} · {{ copy.videoCount.replace('{count}', formatNumber(seriesPage.details.videos.length, 0)) }}</p></div></header>
             @if (selectedVideo(); as video) {
               <div class="movie-video-feature">
@@ -476,7 +477,7 @@
             }
           </section>
         } @else {
-          <section #seriesDialog class="movie-dialog series-lists-dialog" role="dialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-lists-title" tabindex="-1" (click)="$event.stopPropagation()">
+          <section class="movie-dialog series-lists-dialog" role="dialog" appModalFocus [modalReturnFocus]="modalOpener" (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-lists-title" tabindex="-1" (click)="$event.stopPropagation()">
             <header class="movie-dialog-header"><button class="movie-icon-button" type="button" aria-label="Voltar" (click)="closeDialog()">‹</button><h2 id="series-lists-title">{{ copy.yourLists }}</h2></header>
             @if (userListsStatus() === 'loading') { <app-content-list-skeleton [label]="copy.loadingLists" /> }
             @else if (userListsStatus() === 'error') { <div class="movie-section-state" role="alert"><p>{{ userListsError() }}</p><button class="movie-text-button" type="button" (click)="loadUserLists(1)">{{ copy.retry }}</button></div> }

@@ -3,8 +3,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, Renderer2, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl, Title } from '@angular/platform-browser';
-import { finalize, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, finalize, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
+import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { messageCatalog } from '../../../../shared/i18n/messages';
@@ -174,40 +176,53 @@ export class EpisodeComponent implements OnDestroy {
   private readonly api = inject(ContentApiService);
   protected readonly session = inject(AuthSessionService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly lifecycle = inject(SessionLifecycleService);
+  private readonly confirmation = inject(ConfirmationDialogService);
   private openShareReviewAfterLoad = false;
   private profileContentActionAfterLoad: 'rate' | 'rewatch' | null = null;
   private shareReturnUrl: string | null = null;
   private profileActionReturnUrl: string | null = null;
   private request?: Subscription;
   private communityRequests = new Subscription();
+  private mutationRequests = new Subscription();
   private reviewPageRequest?: Subscription;
   private readonly pendingReviewReactions = new Set<string>();
   private routeRequest?: Subscription;
 
   constructor() {
-    const navigationState = this.router.getCurrentNavigation()?.extras.state;
-    this.openShareReviewAfterLoad = navigationState?.['openShareReview'] === true;
-    const profileAction = navigationState?.['profileContentAction'];
-    this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;
-    this.profileActionReturnUrl = typeof navigationState?.['profileActionReturnUrl'] === 'string'
-      ? navigationState['profileActionReturnUrl']
-      : null;
-    this.shareReturnUrl = typeof navigationState?.['shareReturnUrl'] === 'string'
-      ? navigationState['shareReturnUrl']
-      : null;
     this.loadStylesheet();
     this.routeRequest = this.route.paramMap.subscribe((params) => {
+      const navigation = this.router.getCurrentNavigation();
+      const navigationState = navigation
+        ? navigation.extras.state
+        : this.document.defaultView?.history.state as Record<string, unknown> | null;
+      this.readNavigationState(navigationState);
+      const contentId = navigationState?.['contentId'];
       const seriesTmdbId = params.get('tmdbId') ?? '';
       const season = Number(params.get('seasonNumber'));
       const episode = Number(params.get('episodeNumber'));
-      this.load(seriesTmdbId, season, episode, this.routeContentId());
+      this.load(seriesTmdbId, season, episode, typeof contentId === 'string' ? contentId.trim() || null : null);
     });
+  }
+
+  private readNavigationState(navigationState: Record<string, unknown> | null | undefined): void {
+    this.openShareReviewAfterLoad = navigationState?.['openShareReview'] === true;
+    const profileAction = navigationState?.['profileContentAction'];
+    this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;
+    this.profileActionReturnUrl = this.localReturnUrl(navigationState?.['profileActionReturnUrl']);
+    this.shareReturnUrl = this.localReturnUrl(navigationState?.['shareReturnUrl']);
+  }
+
+  private localReturnUrl(value: unknown): string | null {
+    return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : null;
   }
 
   ngOnDestroy(): void {
     this.routeRequest?.unsubscribe();
     this.request?.unsubscribe();
     this.communityRequests.unsubscribe();
+    this.mutationRequests.unsubscribe();
+    this.reviewPageRequest?.unsubscribe();
     if (this.stylesheet) this.renderer.removeChild(this.document.head, this.stylesheet);
   }
 
@@ -341,7 +356,7 @@ export class EpisodeComponent implements OnDestroy {
     const page = this.page();
     if (!page || this.busy()) return;
     this.busy.set(true);
-    this.api.createSeriesDiaryEntry({
+    const request = this.api.createSeriesDiaryEntry({
       content: {
         type: 'EPISODE',
         seriesTmdbId: this.tmdbId(),
@@ -349,15 +364,13 @@ export class EpisodeComponent implements OnDestroy {
         episodeNumber: this.episodeNumber(),
       },
       ...submission,
-    }).subscribe({
-      next: () => {
-        this.watchLogOpen.set(false);
-        this.busy.set(false);
-        this.showToast(submission.isRewatch ? 'Episódio registrado novamente.' : 'Episódio marcado como assistido.');
-        this.reload();
-        this.returnToProfileAction();
-      },
-      error: (error: unknown) => { this.toasts.error(this.errorText(error)); this.busy.set(false); },
+    });
+    this.runMutation(page.details.contentId, request, () => {
+      this.watchLogOpen.set(false);
+      this.busy.set(false);
+      this.showToast(submission.isRewatch ? 'Episódio registrado novamente.' : 'Episódio marcado como assistido.');
+      this.reload();
+      this.returnToProfileAction();
     });
   }
 
@@ -411,9 +424,11 @@ export class EpisodeComponent implements OnDestroy {
           ...changes,
           content: { type: 'EPISODE', seriesTmdbId: this.tmdbId(), seasonNumber: this.seasonNumber(), episodeNumber: this.episodeNumber() },
         });
-    request.subscribe({
-      next: () => { this.closeDialog(); this.busy.set(false); this.showToast(this.selectedRating() ? 'Registro salvo no diário.' : 'Episódio registrado no diário.'); this.reload(); },
-      error: (error: unknown) => { this.toasts.error(this.errorText(error)); this.busy.set(false); },
+    this.runMutation(page.details.contentId, request, () => {
+      this.busy.set(false);
+      this.closeDialog();
+      this.showToast(this.selectedRating() ? 'Registro salvo no diário.' : 'Episódio registrado no diário.');
+      this.reload();
     });
   }
 
@@ -448,13 +463,26 @@ export class EpisodeComponent implements OnDestroy {
     void this.router.navigateByUrl('/lists/create');
   }
 
-  protected removeFromDiary(): void {
-    const entryId = this.page()?.viewerState.latestDiaryEntryId;
-    if (!entryId || this.busy()) return;
+  protected async removeFromDiary(): Promise<void> {
+    const page = this.page();
+    const entryId = page?.viewerState.latestDiaryEntryId;
+    if (!page || !entryId || this.busy()) return;
+    const mutations = this.mutationRequests;
     this.busy.set(true);
-    this.api.deleteDiaryEntry(entryId).subscribe({
-      next: () => { this.busy.set(false); this.closeDialog(); this.showToast('Episódio removido do diário.'); this.reload(); },
-      error: (error: unknown) => { this.toasts.error(this.errorText(error)); this.busy.set(false); },
+    const confirmed = await this.confirmation.requestConfirmation({
+      message: this.watchCopy.removeWatchConfirm,
+      confirmLabel: this.watchCopy.removeWatch,
+    });
+    if (mutations.closed || this.page()?.details.contentId !== page.details.contentId) return;
+    if (!confirmed || this.page()?.viewerState.latestDiaryEntryId !== entryId) {
+      this.busy.set(false);
+      return;
+    }
+    this.runMutation(page.details.contentId, this.api.deleteDiaryEntry(entryId), () => {
+      this.busy.set(false);
+      this.closeDialog();
+      this.showToast('Episódio removido do diário.');
+      this.reload();
     });
   }
 
@@ -493,7 +521,11 @@ export class EpisodeComponent implements OnDestroy {
         this.userLists.update(current => pageNumber === 1 ? response.content : [...current, ...response.content]);
         this.userListsStatus.set('ready');
       },
-      error: error => { this.userListsStatus.set('error'); this.userListsError.set(this.errorText(error)); },
+      error: (error: unknown) => {
+        if (this.handleSessionError(error)) return;
+        this.userListsStatus.set('error');
+        this.userListsError.set(this.errorText(error));
+      },
     }));
   }
 
@@ -518,8 +550,7 @@ export class EpisodeComponent implements OnDestroy {
             : throwError(() => new Error('Não foi possível encontrar o episódio na lista.'))),
         )
       : this.api.addEpisodeToList(list.id, this.tmdbId(), this.seasonNumber(), this.episodeNumber());
-    request.subscribe({
-      next: () => {
+    this.runMutation(page.details.contentId, request, () => {
         const containsContent = list.containsContent !== true;
         const update = (item: UserListPickerOption): UserListPickerOption => item.id === list.id
           ? { ...item, containsContent, ...(item.itemsCount === undefined ? {} : { itemsCount: Math.max(0, item.itemsCount + (containsContent ? 1 : -1)) }) }
@@ -534,8 +565,6 @@ export class EpisodeComponent implements OnDestroy {
         });
         this.busy.set(false);
         this.showToast(containsContent ? 'Episódio adicionado à lista.' : 'Episódio removido da lista.');
-      },
-      error: (error: unknown) => { this.toasts.error(this.errorText(error)); this.busy.set(false); },
     });
   }
 
@@ -585,17 +614,27 @@ export class EpisodeComponent implements OnDestroy {
     const text = this.commentText().trim();
     if (!page || !this.canSubmitComment()) return;
     this.busy.set(true);
-    this.api.createComment(page.details.contentId, { text, parentCommentId: this.replyTo()?.id ?? null }).subscribe({
-      next: (comment) => { this.mergeComments([comment]); this.commentText.set(''); this.replyTo.set(null); this.busy.set(false); },
-      error: (error: unknown) => { this.toasts.error(this.errorText(error)); this.busy.set(false); },
+    const contentId = page.details.contentId;
+    const request = this.api.createComment(contentId, { text, parentCommentId: this.replyTo()?.id ?? null });
+    this.runMutation(contentId, request, (comment) => {
+      this.mergeComments([comment]);
+      this.commentText.set('');
+      this.replyTo.set(null);
+      this.busy.set(false);
     });
   }
 
   protected toggleCommentLike(comment: ContentComment): void {
+    const contentId = this.page()?.details.contentId;
+    if (!contentId) return;
     const liked = !comment.likedByMe;
     this.comments.update((items) => items.map((item) => item.id === comment.id ? { ...item, likedByMe: liked, likesCount: Math.max(0, item.likesCount + (liked ? 1 : -1)) } : item));
-    this.api.setCommentLike(comment.id, liked).subscribe({
-      error: () => this.comments.update((items) => items.map((item) => item.id === comment.id ? { ...item, likedByMe: !liked, likesCount: Math.max(0, item.likesCount + (liked ? -1 : 1)) } : item)),
+    this.runMutation(contentId, this.api.setCommentLike(comment.id, liked), () => undefined, () => {
+      this.comments.update((items) => items.map((item) => item.id === comment.id ? {
+        ...item,
+        likedByMe: !liked,
+        likesCount: Math.max(0, item.likesCount + (liked ? -1 : 1)),
+      } : item));
     });
   }
 
@@ -607,16 +646,13 @@ export class EpisodeComponent implements OnDestroy {
     const liked = !review.likedByMe;
     this.pendingReviewReactions.add(key);
     this.applyReviewReaction(review, liked);
-    this.communityRequests.add(this.api.setReviewLike(review.id, review.source, liked).pipe(
+    const request = this.api.setReviewLike(review.id, review.source, liked).pipe(
       finalize(() => this.pendingReviewReactions.delete(key)),
-    ).subscribe({
-      next: () => {
-        if (this.page()?.details.contentId !== contentId) return;
-        this.applyReviewReaction(review, liked);
-        if (this.reviewSort() === 'POPULAR') this.loadReviewPage(1);
-      },
-      error: () => this.applyReviewReaction(review, !liked),
-    }));
+    );
+    this.runMutation(contentId, request, () => {
+      this.applyReviewReaction(review, liked);
+      if (this.reviewSort() === 'POPULAR') this.loadReviewPage(1);
+    }, () => this.applyReviewReaction(review, !liked));
   }
 
   private applyReviewReaction(review: ContentReview, liked: boolean): void {
@@ -661,24 +697,35 @@ export class EpisodeComponent implements OnDestroy {
         this.reviews.update(items => pageNumber === 1 ? response.content : [...items, ...response.content]);
         this.reviewsLoading.set(false);
       },
-      error: error => { this.reviewsLoading.set(false); this.reviewsError.set(this.errorText(error)); },
+      error: (error: unknown) => {
+        this.reviewsLoading.set(false);
+        if (!this.handleSessionError(error)) this.reviewsError.set(this.errorText(error));
+      },
     });
     this.communityRequests.add(this.reviewPageRequest);
   }
 
   protected loadMoreComments(): void {
     const current = this.commentPage();
+    if (current?.hasNext && !this.commentsLoading()) this.loadCommentPage(current.page + 1);
+  }
+
+  private loadCommentPage(pageNumber: number): void {
     const contentId = this.page()?.details.contentId;
-    if (!contentId || !current?.hasNext || this.commentsLoading()) return;
+    if (!contentId) return;
     this.commentsLoading.set(true);
     this.commentsError.set('');
-    this.communityRequests.add(this.api.getComments(contentId, current.page + 1).subscribe({
+    this.communityRequests.add(this.api.getComments(contentId, pageNumber).subscribe({
       next: response => {
         this.commentPage.set(response);
-        this.mergeComments(response.content);
+        if (pageNumber === 1) this.comments.set(response.content);
+        else this.mergeComments(response.content);
         this.commentsLoading.set(false);
       },
-      error: error => { this.commentsLoading.set(false); this.commentsError.set(this.errorText(error)); },
+      error: (error: unknown) => {
+        this.commentsLoading.set(false);
+        if (!this.handleSessionError(error)) this.commentsError.set(this.errorText(error));
+      },
     }));
   }
 
@@ -722,13 +769,22 @@ export class EpisodeComponent implements OnDestroy {
     this.request?.unsubscribe();
     this.communityRequests.unsubscribe();
     this.communityRequests = new Subscription();
+    this.reviewPageRequest?.unsubscribe();
     this.reviewPageRequest = undefined;
+    this.actionError.set('');
     this.reviewsLoading.set(true);
     this.commentsLoading.set(true);
     this.reviewsError.set('');
     this.commentsError.set('');
     const keepCurrentPage = preserveExisting && this.page() !== null;
     if (!keepCurrentPage) {
+      this.mutationRequests.unsubscribe();
+      this.mutationRequests = new Subscription();
+      this.busy.set(false);
+      this.watchLogOpen.set(false);
+      this.shareReviewOpen.set(false);
+      this.commentText.set('');
+      this.replyTo.set(null);
       this.reviewPage.set(null);
       this.commentPage.set(null);
       this.status.set('loading');
@@ -750,90 +806,84 @@ export class EpisodeComponent implements OnDestroy {
       this.videoPlaying.set(false);
     }
     if (!tmdbId || !Number.isInteger(seasonNumber) || !Number.isInteger(episodeNumber) || seasonNumber < 0 || episodeNumber < 1) {
-      this.status.set('error');
-      this.actionError.set('Este episódio não foi encontrado.');
+      this.failEpisodeLoad(new HttpErrorResponse({ status: 404 }), keepCurrentPage);
       return;
     }
-    const reference = contentId
-      ? of({ id: contentId })
-      : this.api.createEpisodeReference(tmdbId, seasonNumber, episodeNumber);
-    const requestedReviewSort = this.reviewSort();
-    this.request = new Subscription();
-    this.request.add(reference.subscribe({
-      next: (episodeRef) => {
-        this.request?.add(this.api.getEpisodePage(episodeRef.id).subscribe({
-          next: (episode) => {
-        if (episode.details.type !== 'EPISODE') {
-          if (keepCurrentPage) {
-            this.showToast('Este episódio não foi encontrado.');
-            return;
-          }
-          this.status.set('error');
-          this.actionError.set('Este episódio não foi encontrado.');
+    const matchesRoute = (episode: EpisodeContentPage): boolean => {
+      const { details } = episode;
+      return details.type === 'EPISODE' && details.seriesTmdbId === tmdbId
+        && details.seasonNumber === seasonNumber && details.episodeNumber === episodeNumber;
+    };
+    const fromReference = () => this.api.createEpisodeReference(tmdbId, seasonNumber, episodeNumber).pipe(
+      switchMap(reference => this.api.getEpisodePage(reference.id)),
+    );
+    const episodeRequest = contentId
+      ? this.api.getEpisodePage(contentId).pipe(
+          catchError((error: unknown) => {
+            if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 404)) return of(null);
+            return throwError(() => error);
+          }),
+          switchMap(episode => episode && matchesRoute(episode) ? of(episode) : fromReference()),
+        )
+      : fromReference();
+    this.request = episodeRequest.subscribe({
+      next: (episode) => {
+        if (!matchesRoute(episode)) {
+          this.failEpisodeLoad(new HttpErrorResponse({ status: 404 }), keepCurrentPage);
           return;
         }
         this.page.set(episode);
         const seriesName = episode.details.parentTitle?.trim() || 'Série';
-        this.title.setTitle(`${seriesName} • S${seasonNumber} E${episodeNumber} | Watchwise`);
+        this.title.setTitle(seriesName + " • S" + seasonNumber + " E" + episodeNumber + " | Watchwise");
         this.status.set('ready');
-        if (this.openShareReviewAfterLoad) {
-          this.openProfileActionAfterLoad();
-        } else if (this.profileContentActionAfterLoad) {
-          this.openProfileActionAfterLoad();
-        }
-          },
-          error: (error: unknown) => {
-        if (keepCurrentPage) {
-          this.showToast(this.errorText(error));
-          return;
-        }
-        this.status.set('error');
-        this.actionError.set(this.errorText(error));
-          },
-        }));
-        this.request?.add(this.api.getReviews(episodeRef.id, 1, requestedReviewSort).subscribe({
-          next: (reviews) => {
-            if (this.reviewSort() !== requestedReviewSort || this.reviewPageRequest) return;
-            this.reviews.set(reviews.content);
-            this.reviewPage.set(reviews);
-            this.reviewsLoading.set(false);
-          },
-          error: (error: unknown) => {
-            if (this.reviewSort() !== requestedReviewSort || this.reviewPageRequest) return;
-            this.reviewsLoading.set(false);
-            this.reviewsError.set(this.errorText(error));
-          },
-        }));
-        this.request?.add(this.api.getComments(episodeRef.id, 1).subscribe({
-          next: (comments) => {
-            this.comments.set(comments.content);
-            this.commentPage.set(comments);
-            this.commentsLoading.set(false);
-          },
-          error: (error: unknown) => {
-            this.commentsLoading.set(false);
-            this.commentsError.set(this.errorText(error));
-          },
-        }));
+        if (this.openShareReviewAfterLoad || this.profileContentActionAfterLoad) this.openProfileActionAfterLoad();
+        this.loadReviewPage(1);
+        this.loadCommentPage(1);
       },
+      error: (error: unknown) => this.failEpisodeLoad(error, keepCurrentPage),
+    });
+  }
+
+  private failEpisodeLoad(error: unknown, keepCurrentPage: boolean): void {
+    this.reviewsLoading.set(false);
+    this.commentsLoading.set(false);
+    if (this.handleSessionError(error)) return;
+    if (keepCurrentPage) {
+      this.showToast(this.errorText(error));
+      return;
+    }
+    this.status.set('error');
+    this.actionError.set(this.errorText(error));
+  }
+
+  private runMutation<T>(
+    contentId: string,
+    request: Observable<T>,
+    next: (value: T) => void,
+    onError: (error: unknown) => void = (error) => {
+      this.busy.set(false);
+      this.toasts.error(this.errorText(error));
+    },
+  ): void {
+    const mutations = this.mutationRequests;
+    const isCurrent = () => !mutations.closed && this.page()?.details.contentId === contentId;
+    mutations.add(request.subscribe({
+      next: value => { if (isCurrent()) next(value); },
       error: (error: unknown) => {
-        this.reviewsLoading.set(false);
-        this.commentsLoading.set(false);
-        if (keepCurrentPage) {
-          this.showToast(this.errorText(error));
+        if (!isCurrent()) return;
+        if (this.handleSessionError(error)) {
+          this.busy.set(false);
           return;
         }
-        this.status.set('error');
-        this.actionError.set(this.errorText(error));
+        onError(error);
       },
     }));
   }
 
-  private routeContentId(): string | null {
-    const navigationState = this.router.getCurrentNavigation()?.extras.state;
-    const historyState = this.document.defaultView?.history.state as Record<string, unknown> | null;
-    const value = navigationState?.['contentId'] ?? historyState?.['contentId'];
-    return typeof value === 'string' && value.trim() ? value : null;
+  private handleSessionError(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
+    this.lifecycle.clearAll({ navigateToLogin: true });
+    return true;
   }
 
   private errorText(error: unknown): string {
