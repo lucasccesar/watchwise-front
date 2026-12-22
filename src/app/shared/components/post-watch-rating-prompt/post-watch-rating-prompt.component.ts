@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { NgTemplateOutlet } from '@angular/common';
 import { CheckIconComponent } from '../check-icon/check-icon.component';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
-import { ModalScrollLockDirective } from '../../directives/modal-scroll-lock.directive';
 
 @Component({
   selector: 'app-post-watch-rating-prompt',

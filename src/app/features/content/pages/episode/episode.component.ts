@@ -169,6 +169,7 @@ export class EpisodeComponent implements OnDestroy {
   private communityRequests = new Subscription();
   private mutationRequests = new Subscription();
   private reviewPageRequest?: Subscription;
+  private listsRequest?: Subscription;
   private readonly pendingReviewReactions = new Set<string>();
   private routeRequest?: Subscription;
 
@@ -201,6 +202,7 @@ export class EpisodeComponent implements OnDestroy {
     this.communityRequests.unsubscribe();
     this.mutationRequests.unsubscribe();
     this.reviewPageRequest?.unsubscribe();
+    this.listsRequest?.unsubscribe();
   }
 
   protected reload(): void {
@@ -466,12 +468,13 @@ export class EpisodeComponent implements OnDestroy {
   }
 
   protected loadUserLists(pageNumber = 1): void {
+    this.listsRequest?.unsubscribe();
     const userId = this.session.user()?.id;
     const contentId = this.page()?.details.contentId;
     if (!userId || !contentId) return;
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.communityRequests.add(this.api.getListPickerOptions(contentId, pageNumber).subscribe({
+    this.listsRequest = this.api.getListPickerOptions(contentId, pageNumber).subscribe({
       next: response => {
         this.userListsPage.set(response);
         this.userLists.update(current => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -482,7 +485,7 @@ export class EpisodeComponent implements OnDestroy {
         this.userListsStatus.set('error');
         this.userListsError.set(this.errorText(error));
       },
-    }));
+    });
   }
 
   protected toggleListsPanel(): void {
@@ -714,6 +717,8 @@ export class EpisodeComponent implements OnDestroy {
     preserveExisting = false,
   ): void {
     this.request?.unsubscribe();
+    const listsPending = this.listsRequest?.closed === false;
+    this.listsRequest?.unsubscribe();
     this.communityRequests.unsubscribe();
     this.communityRequests = new Subscription();
     this.reviewPageRequest?.unsubscribe();
@@ -724,6 +729,10 @@ export class EpisodeComponent implements OnDestroy {
     this.reviewsError.set('');
     this.commentsError.set('');
     const keepCurrentPage = preserveExisting && this.page() !== null;
+    if (keepCurrentPage && listsPending) {
+      if (this.userListsPage()) this.userListsStatus.set('ready');
+      else this.listsExpanded.set(false);
+    }
     if (!keepCurrentPage) {
       this.mutationRequests.unsubscribe();
       this.mutationRequests = new Subscription();

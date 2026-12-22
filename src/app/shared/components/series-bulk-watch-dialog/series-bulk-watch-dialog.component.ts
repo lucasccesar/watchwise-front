@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { CheckIconComponent } from '../check-icon/check-icon.component';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
-import { ModalScrollLockDirective } from '../../directives/modal-scroll-lock.directive';
 
 export type SeriesBulkWatchDateMode = 'today' | 'specific' | 'release';
 

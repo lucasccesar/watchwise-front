@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
-import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
 import { formatPtBrNumber } from '../../../../shared/utils/formatters';
 import type { MovieVideo } from '../../data-access/content-api.service';
 import { movieMessages } from '../../i18n/movie.messages';

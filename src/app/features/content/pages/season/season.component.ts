@@ -35,7 +35,6 @@ import { ResponsiveBannerComponent } from '../../../../shared/components/respons
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
 import { ToastNotificationType, ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
-import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { movieMessages } from '../../i18n/movie.messages';

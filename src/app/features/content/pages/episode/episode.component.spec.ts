@@ -71,6 +71,44 @@ describe('Episode review fixes', () => {
     page.loadMoreLists();
     expect(api.getListPickerOptions.mock.calls).toEqual([['episode-id', 1], ['episode-id', 2]]);
   });
+
+  it('cancels pending list options on a replacement request, route load, and destruction', () => {
+    const { page, api, params } = episodePage();
+    const first = new Subject();
+    const replacement = new Subject();
+    const nextEpisode = new Subject();
+    api.getListPickerOptions.mockReturnValueOnce(first).mockReturnValueOnce(replacement).mockReturnValueOnce(nextEpisode);
+
+    page.loadUserLists(1);
+    page.loadUserLists(1);
+    expect(first.observed).toBe(false);
+    expect(replacement.observed).toBe(true);
+
+    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'next' }));
+    api.getEpisodePage.mockReturnValueOnce(of(episode(2, 'next')));
+    params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '2' }));
+    expect(replacement.observed).toBe(false);
+
+    page.loadUserLists(1);
+    expect(nextEpisode.observed).toBe(true);
+    page.ngOnDestroy();
+    expect(nextEpisode.observed).toBe(false);
+  });
+
+  it('lets the user retry canceled pagination after reloading the same episode', () => {
+    const { page, api } = episodePage();
+    const pending = new Subject();
+    api.getListPickerOptions.mockReturnValueOnce(of(result([{ id: 'existing' }]))).mockReturnValueOnce(pending);
+    page.loadUserLists(1);
+    page.loadMoreLists();
+    page.reload();
+    expect(pending.observed).toBe(false);
+
+    api.getListPickerOptions.mockReturnValueOnce(of(result([{ id: 'next' }], 2, false)));
+    page.loadMoreLists();
+    expect(api.getListPickerOptions).toHaveBeenCalledTimes(3);
+    expect(page.userLists()).toEqual([{ id: 'existing' }, { id: 'next' }]);
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

@@ -5,7 +5,7 @@ import { Injector, Renderer2, runInInjectionContext, signal } from '@angular/cor
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { convertToParamMap, type ActivatedRoute, type Router } from '@angular/router';
 import { NEVER, Observable, Subject, Subscription, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
@@ -55,7 +55,7 @@ const response = <T>(content: T[] = [], page = 1, hasNext = false): ContentPageR
   content, page, hasNext, size: 20, totalPages: hasNext ? page + 1 : page, totalElements: content.length,
 });
 
-function openSeries() {
+function openSeries(historyState?: Record<string, unknown>) {
   const params = new Subject<ReturnType<typeof convertToParamMap>>();
   const api = {
     createSeriesReference: vi.fn(() => of({ id: canonicalId })),
@@ -66,11 +66,11 @@ function openSeries() {
     createComment: vi.fn(() => of({ id: 'new' })),
   };
   const lifecycle = { clearAll: vi.fn() };
-  const router = { navigateByUrl: vi.fn(), getCurrentNavigation: vi.fn() };
+  const router = { navigateByUrl: vi.fn(), getCurrentNavigation: vi.fn().mockReturnValue(null) };
   const session = { user: () => ({ id: 'viewer' }), clear: vi.fn() };
   const diaryApi = { getMySeriesProgress: vi.fn(() => of(null)) };
   const injector = Injector.create({ providers: [
-    { provide: DOCUMENT, useValue: {} },
+    { provide: DOCUMENT, useValue: { defaultView: { history: { state: historyState } } } },
     { provide: DomSanitizer, useValue: {} },
     { provide: Renderer2, useValue: {} },
     { provide: Title, useValue: { setTitle: vi.fn() } },
@@ -86,17 +86,37 @@ function openSeries() {
 }
 
 describe('Series page references and requests', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('restores the initial share action from history when there is no current navigation', () => {
+    vi.stubGlobal('HTMLElement', class {});
+    const shareReturnUrl = '/users/viewer/reviews?mode=SERIES';
+    const { component, api, params, router, destroy } = openSeries({ openShareReview: true, shareReturnUrl });
+    const page = showPage(canonicalId);
+    api.getSeriesPage.mockReturnValueOnce(of({ ...page, viewerState: { ...page.viewerState, watchStatus: 'WATCHED' } }));
+    component.ngOnInit();
+    params.next(convertToParamMap({ tmdbId: '1396' }));
+
+    expect(router.getCurrentNavigation()).toBeNull();
+    expect(component['shareReviewOpen']()).toBe(true);
+    component['closeShareReview']();
+    expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith(shareReturnUrl, { replaceUrl: true });
+    destroy();
+  });
+
   it('reads and validates return destinations on each series navigation', () => {
     const { component, api, params, router, destroy } = openSeries();
     component.ngOnInit();
-    router.getCurrentNavigation.mockReturnValue({ extras: { state: { profileActionReturnUrl: '/users/viewer' } } });
     params.next(convertToParamMap({ tmdbId: '1396' }));
+    router.getCurrentNavigation.mockReturnValue({ extras: { state: { profileActionReturnUrl: '/users/viewer' } } });
+    api.getSeriesPage.mockReturnValueOnce(of(showPage(canonicalId, '7')));
+    params.next(convertToParamMap({ tmdbId: '7' }));
     component['closeShareReview']();
     expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/users/viewer', { replaceUrl: true });
     router.navigateByUrl.mockClear();
     router.getCurrentNavigation.mockReturnValue({ extras: { state: { profileActionReturnUrl: '//external.test' } } });
-    api.getSeriesPage.mockReturnValueOnce(of(showPage(canonicalId, '7')));
-    params.next(convertToParamMap({ tmdbId: '7' }));
+    api.getSeriesPage.mockReturnValueOnce(of(showPage(canonicalId, '8')));
+    params.next(convertToParamMap({ tmdbId: '8' }));
     component['closeShareReview']();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     destroy();

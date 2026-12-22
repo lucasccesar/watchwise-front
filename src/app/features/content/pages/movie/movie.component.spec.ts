@@ -23,10 +23,13 @@ const movie = {
 };
 const emptyPanel = { content: [] };
 
-function openMovie(hint?: string, result = of(movie), state?: Record<string, unknown>) {
+function openMovie(hint?: string, result = of(movie), initial?: {
+  routerState?: Record<string, unknown>;
+  historyState?: Record<string, unknown>;
+}) {
   const lifecycle = { clearAll: vi.fn() };
   const params = new BehaviorSubject(convertToParamMap({ tmdbId: '680' }));
-  let navigationState = state;
+  let navigationState = initial?.routerState;
   const router = {
     getCurrentNavigation: () => navigationState ? { extras: { state: navigationState } } : null,
     navigateByUrl: vi.fn(),
@@ -52,11 +55,14 @@ function openMovie(hint?: string, result = of(movie), state?: Record<string, unk
     { provide: ConfirmationDialogService, useValue: {} },
     { provide: ToastNotificationsService, useValue: {} },
     { provide: DomSanitizer, useValue: {} },
-    { provide: DOCUMENT, useValue: { baseURI: 'http://localhost/', head: {} } },
+    { provide: DOCUMENT, useValue: {
+      baseURI: 'http://localhost/', head: {}, defaultView: { history: { state: initial?.historyState } },
+    } },
     { provide: Renderer2, useValue: { createElement: vi.fn(() => ({})), setAttribute: vi.fn(), appendChild: vi.fn(), removeChild: vi.fn() } },
     { provide: Title, useValue: { setTitle: vi.fn() } },
   ] });
   const component = runInInjectionContext(injector, () => new MovieComponent(injector.get(ActivatedRoute), injector.get(Router), injector.get(ContentApiService), injector.get(AuthSessionService), new FormBuilder()));
+  navigationState = undefined;
   component.ngOnInit();
   return {
     api, component, router, lifecycle,
@@ -141,6 +147,18 @@ describe('Movie watch edit and navigation state', () => {
     expect(rewatch.value).toBe(true);
   });
 
+  it('restores the initial share action from history when there is no current navigation', () => {
+    const shareReturnUrl = '/users/viewer/reviews?mode=MOVIE';
+    const { component, router } = openMovie(undefined, of(movie), {
+      historyState: { openShareReview: true, shareReturnUrl },
+    });
+
+    expect(router.getCurrentNavigation()).toBeNull();
+    expect(component['dialog']()).toBe('share');
+    component['closeDialog']();
+    expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith(shareReturnUrl, { replaceUrl: true });
+  });
+
   it('opens and closes a share dialog with the current movie navigation state', () => {
     const { component, navigate, router } = openMovie();
     navigate('90', { openShareReview: true, shareReturnUrl: '/users/viewer/reviews?mode=MOVIE' });
@@ -151,7 +169,9 @@ describe('Movie watch edit and navigation state', () => {
   });
 
   it.each(['https://example.invalid/', '//example.invalid/', 'profile'])('rejects a return URL outside the expected application path (%s)', returnUrl => {
-    const { component, router } = openMovie(undefined, of(movie), { openShareReview: true, shareReturnUrl: returnUrl });
+    const { component, router } = openMovie(undefined, of(movie), {
+      routerState: { openShareReview: true, shareReturnUrl: returnUrl },
+    });
     expect(component['dialog']()).toBe('share');
     component['closeDialog']();
     expect(router.navigateByUrl).not.toHaveBeenCalled();

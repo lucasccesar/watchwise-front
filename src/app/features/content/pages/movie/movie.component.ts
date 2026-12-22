@@ -1,4 +1,4 @@
-import { hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
+import { contentNavigationState, hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
@@ -187,6 +187,7 @@ export class MovieComponent implements OnInit, OnDestroy {
     protected readonly session: AuthSessionService,
     formBuilder: FormBuilder,
   ) {
+    this.readNavigationState();
     this.maxWatchedDate = this.localDate(new Date());
     this.watchForm = formBuilder.nonNullable.group({
       watchedDate: [this.maxWatchedDate, Validators.required],
@@ -199,10 +200,12 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    let firstEmission = true;
     this.subscriptions.add(
       combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(
         ([params, queryParams]) => {
-          this.readNavigationState();
+          if (!firstEmission) this.readNavigationState();
+          firstEmission = false;
           const tmdbId = params.get('tmdbId')?.trim() ?? '';
           const contentId = queryParams.get('contentId')?.trim() ?? '';
           this.loadMovie(tmdbId, contentId);
@@ -222,7 +225,7 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   private readNavigationState(): void {
-    const state = this.router.getCurrentNavigation()?.extras.state;
+    const state = contentNavigationState(this.router, this.document);
     this.openShareReviewAfterLoad = state?.['openShareReview'] === true;
     const profileAction = state?.['profileContentAction'];
     this.profileContentActionAfterLoad = profileAction === 'rate' || profileAction === 'rewatch' ? profileAction : null;

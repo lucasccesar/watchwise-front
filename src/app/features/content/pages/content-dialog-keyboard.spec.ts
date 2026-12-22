@@ -6,6 +6,23 @@ import { MovieComponent } from './movie/movie.component';
 import { SeriesComponent } from './series/series.component';
 
 describe('content details Escape handling', () => {
+  it.each([MovieComponent, SeriesComponent])('closes the menu in $name when the popover selector is unsupported', (Component) => {
+    const focus = vi.fn();
+    const menu = { open: true, querySelector: () => ({ focus }) };
+    const page = Object.assign(Object.create(Component.prototype) as MovieComponent | SeriesComponent, {
+      document: { querySelector: (selector: string) => {
+        if (selector === ':popover-open') throw new DOMException('Unsupported selector', 'SyntaxError');
+        return menu;
+      } },
+      dialog: signal(null), shareReviewOpen: signal(false), episodeWatchTarget: signal(null),
+      activeSeriesImageMenu: signal(null),
+    });
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' });
+    page['onDocumentKeydown'](event as KeyboardEvent);
+    expect(menu.open).toBe(false);
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
   it.each([MovieComponent, SeriesComponent])('lets the open popover handle Escape in $name', (Component) => {
     const focus = vi.fn();
     const menu = { open: true, querySelector: () => ({ focus }) };

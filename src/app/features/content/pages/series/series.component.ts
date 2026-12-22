@@ -1,4 +1,4 @@
-import { hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
+import { contentNavigationState, hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -46,7 +46,6 @@ import { ContentCommentsSectionComponent } from '../../components/content-commen
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService, ToastNotificationType } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
-import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
@@ -189,22 +188,26 @@ export class SeriesComponent implements OnInit, OnDestroy {
     private readonly api: ContentApiService,
     private readonly diaryApi: DiaryApiService,
     protected readonly session: AuthSessionService,
-  ) {}
+  ) {
+    this.readNavigationState();
+  }
 
   ngOnInit(): void {
     let previousTmdbId: string | undefined;
     this.subscriptions.add(combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(([params, query]) => {
       const tmdbId = params.get('tmdbId')?.trim() ?? '';
-      if (tmdbId !== previousTmdbId) {
-        previousTmdbId = tmdbId;
-        const state = this.router.getCurrentNavigation()?.extras.state;
-        const action = state?.['profileContentAction'];
-        this.profileContentActionAfterLoad = action === 'rate' || action === 'rewatch' ? action : null;
-        this.profileActionReturnUrl = localContentReturnUrl(state?.['profileActionReturnUrl'] ?? state?.['shareReturnUrl']);
-        this.openShareReviewAfterLoad = state?.['openShareReview'] === true;
-      }
+      if (previousTmdbId !== undefined && tmdbId !== previousTmdbId) this.readNavigationState();
+      previousTmdbId = tmdbId;
       this.loadSeries(tmdbId, query.get('contentId') ?? '');
     }));
+  }
+
+  private readNavigationState(): void {
+    const state = contentNavigationState(this.router, this.document);
+    const action = state?.['profileContentAction'];
+    this.profileContentActionAfterLoad = action === 'rate' || action === 'rewatch' ? action : null;
+    this.profileActionReturnUrl = localContentReturnUrl(state?.['profileActionReturnUrl'] ?? state?.['shareReturnUrl']);
+    this.openShareReviewAfterLoad = state?.['openShareReview'] === true;
   }
 
   ngOnDestroy(): void {
