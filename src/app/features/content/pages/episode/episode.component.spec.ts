@@ -17,6 +17,7 @@ function episodePage() {
   const api = {
     createEpisodeReference: vi.fn().mockReturnValue(of({ id: 'episode-id' })), createSeriesReference: vi.fn().mockReturnValue(of({ id: 'series-id' })),
     getEpisodePage: vi.fn().mockImplementation(() => of(episode())), getSeriesPage: vi.fn().mockReturnValue(of({ details: { episodes: [] } })),
+    setReviewLike: vi.fn().mockReturnValue(of(undefined)),
     getReviews: vi.fn().mockReturnValue(of(result([{ id: 'review-1' }]))), getComments: vi.fn().mockReturnValue(of(result([{ id: 'comment-1' }]))),
     updateDiaryEntry: vi.fn().mockReturnValue(NEVER), createSeriesDiaryEntry: vi.fn().mockReturnValue(NEVER), createComment: vi.fn().mockReturnValue(NEVER),
   };
@@ -129,6 +130,84 @@ describe('Episode review fixes', () => {
     page[`loadMore${section}`]();
     expect(page[kind]()).toHaveLength(2);
   });
+  it('replaces the first popular page with the server order after the reaction succeeds', () => {
+    const { page, api } = episodePage();
+    const before = { id: 'other', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 0 };
+    const target = { id: 'target', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 0 };
+    const pending = new Subject<void>();
+    page.reviews.set([before, target]);
+    api.setReviewLike.mockReturnValue(pending);
+    api.getReviews.mockReturnValue(of(result([{ ...target, likedByMe: true, likesCount: 1 }, before])));
+
+    page.toggleReviewLike(target);
+    expect(api.setReviewLike).toHaveBeenCalledWith('target', 'DIARY_ENTRY', true);
+    expect(api.getReviews).toHaveBeenCalledTimes(1);
+    pending.next();
+    pending.complete();
+
+    expect(api.getReviews).toHaveBeenLastCalledWith('episode-id', 1, 'POPULAR');
+    expect(page.reviews().map((review: any) => review.id)).toEqual(['target', 'other']);
+    expect(page.reviews()[0].likedByMe).toBe(true);
+
+    api.setReviewLike.mockReturnValue(of(undefined));
+    api.getReviews.mockReturnValue(of(result([before, target])));
+    page.toggleReviewLike(page.reviews()[0]);
+
+    expect(api.setReviewLike).toHaveBeenLastCalledWith('target', 'DIARY_ENTRY', false);
+    expect(api.getReviews).toHaveBeenLastCalledWith('episode-id', 1, 'POPULAR');
+    expect(page.reviews()).toEqual([before, target]);
+  });
+
+  it('keeps the server sort currently selected if the older reaction refresh responds late', () => {
+    const { page, api } = episodePage();
+    const target = { id: 'target', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 0 };
+    const late = new Subject<any>();
+    page.reviews.set([target]);
+    api.getReviews.mockReturnValueOnce(late).mockReturnValueOnce(of(result([{ id: 'recent' }])));
+    page.toggleReviewLike(target);
+    page.changeReviewSort('RECENT');
+    late.next(result([{ id: 'stale' }]));
+    late.complete();
+
+    expect(page.reviews().map((review: any) => review.id)).toEqual(['recent']);
+    expect(api.getReviews).toHaveBeenLastCalledWith('episode-id', 1, 'RECENT');
+  });
+
+  it('keeps the current page and reverses the local reaction if the write fails', () => {
+    const { page, api } = episodePage();
+    const target = { id: 'target', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 3 };
+    page.reviews.set([target]);
+    api.setReviewLike.mockReturnValue(throwError(() => new Error('offline')));
+    page.toggleReviewLike(target);
+    expect(page.reviews()).toEqual([target]);
+    expect(api.getReviews).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['RECENT', 'FOLLOWING'])('updates the reaction in %s without requesting another page', sort => {
+    const { page, api } = episodePage();
+    page.changeReviewSort(sort);
+    const target = { id: 'target', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 3 };
+    page.reviews.set([target]);
+    page.toggleReviewLike(target);
+    expect(page.reviews()).toEqual([{ ...target, likedByMe: true, likesCount: 4 }]);
+    expect(api.getReviews).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels the pending popular refresh when navigating to another episode', () => {
+    const { page, api, params } = episodePage();
+    const delayed = new Subject<ReturnType<typeof result>>();
+    api.getReviews.mockReturnValueOnce(delayed).mockReturnValueOnce(of(result([{ id: 'next-review' }])));
+    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'next-episode' }));
+    api.getEpisodePage.mockReturnValueOnce(of({ ...episode(), details: { ...episode().details, contentId: 'next-episode' } }));
+
+    page.toggleReviewLike({ id: 'target', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 0 });
+    params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '2' }));
+    expect(delayed.observed).toBe(false);
+    delayed.next(result([{ id: 'old-review' }]));
+
+    expect(page.reviews().map((review: any) => review.id)).toEqual(['next-review']);
+  });
+
   it('deduplicates a locally submitted comment when it reappears on later chronological pages', () => {
     const { page, api } = episodePage();
     const first = { id: 'first', createdAt: '2026-10-01T10:00:00Z' };

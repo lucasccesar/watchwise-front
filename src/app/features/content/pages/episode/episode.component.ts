@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, Renderer2, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl, Title } from '@angular/platform-browser';
-import { forkJoin, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
+import { finalize, forkJoin, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
@@ -180,6 +180,8 @@ export class EpisodeComponent implements OnDestroy {
   private profileActionReturnUrl: string | null = null;
   private request?: Subscription;
   private communityRequests = new Subscription();
+  private reviewPageRequest?: Subscription;
+  private readonly pendingReviewReactions = new Set<string>();
   private routeRequest?: Subscription;
 
   constructor() {
@@ -547,13 +549,7 @@ export class EpisodeComponent implements OnDestroy {
     this.reviewSort.set(sort);
     this.reviews.set([]);
     this.reviewPage.set(null);
-    const contentId = this.page()?.details.contentId;
-    if (!contentId) return;
-    this.reviewsLoading.set(true);
-    this.communityRequests.add(this.api.getReviews(contentId, 1, sort).subscribe({
-      next: response => { this.reviewPage.set(response); this.reviews.set(response.content); this.reviewsLoading.set(false); },
-      error: error => { this.reviewsLoading.set(false); this.reviewsError.set(this.errorText(error)); },
-    }));
+    this.loadReviewPage(1);
   }
 
   protected setPeopleTab(tab: 'cast' | 'guests' | 'crew'): void {
@@ -604,11 +600,30 @@ export class EpisodeComponent implements OnDestroy {
   }
 
   protected toggleReviewLike(review: ContentReview): void {
+    const contentId = this.page()?.details.contentId;
+    const key = review.source + ':' + review.id;
+    if (!contentId || this.pendingReviewReactions.has(key)) return;
+
     const liked = !review.likedByMe;
-    this.reviews.update((items) => items.map((item) => item.id === review.id ? { ...item, likedByMe: liked, likesCount: Math.max(0, item.likesCount + (liked ? 1 : -1)) } : item));
-    this.api.setReviewLike(review.id, review.source, liked).subscribe({
-      error: () => this.reviews.update((items) => items.map((item) => item.id === review.id ? { ...item, likedByMe: !liked, likesCount: Math.max(0, item.likesCount + (liked ? -1 : 1)) } : item)),
-    });
+    this.pendingReviewReactions.add(key);
+    this.applyReviewReaction(review, liked);
+    this.communityRequests.add(this.api.setReviewLike(review.id, review.source, liked).pipe(
+      finalize(() => this.pendingReviewReactions.delete(key)),
+    ).subscribe({
+      next: () => {
+        if (this.page()?.details.contentId !== contentId) return;
+        this.applyReviewReaction(review, liked);
+        if (this.reviewSort() === 'POPULAR') this.loadReviewPage(1);
+      },
+      error: () => this.applyReviewReaction(review, !liked),
+    }));
+  }
+
+  private applyReviewReaction(review: ContentReview, liked: boolean): void {
+    this.reviews.update(items => items.map(item =>
+      item.id === review.id && item.source === review.source && item.likedByMe !== liked
+        ? { ...item, likedByMe: liked, likesCount: Math.max(0, item.likesCount + (liked ? 1 : -1)) }
+        : item));
   }
 
   protected episodeRoute(episode: SeriesChildCard): string[] | null {
@@ -630,18 +645,25 @@ export class EpisodeComponent implements OnDestroy {
 
   protected loadMoreReviews(): void {
     const current = this.reviewPage();
+    if (!current?.hasNext || this.reviewsLoading()) return;
+    this.loadReviewPage(current.page + 1);
+  }
+
+  private loadReviewPage(pageNumber: number): void {
     const contentId = this.page()?.details.contentId;
-    if (!contentId || !current?.hasNext || this.reviewsLoading()) return;
+    if (!contentId) return;
+    this.reviewPageRequest?.unsubscribe();
     this.reviewsLoading.set(true);
     this.reviewsError.set('');
-    this.communityRequests.add(this.api.getReviews(contentId, current.page + 1, this.reviewSort()).subscribe({
+    this.reviewPageRequest = this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
       next: response => {
         this.reviewPage.set(response);
-        this.reviews.update(items => [...items, ...response.content]);
+        this.reviews.update(items => pageNumber === 1 ? response.content : [...items, ...response.content]);
         this.reviewsLoading.set(false);
       },
       error: error => { this.reviewsLoading.set(false); this.reviewsError.set(this.errorText(error)); },
-    }));
+    });
+    this.communityRequests.add(this.reviewPageRequest);
   }
 
   protected loadMoreComments(): void {
@@ -700,11 +722,12 @@ export class EpisodeComponent implements OnDestroy {
     this.request?.unsubscribe();
     this.communityRequests.unsubscribe();
     this.communityRequests = new Subscription();
+    this.reviewPageRequest = undefined;
+    this.reviewsLoading.set(false);
     const keepCurrentPage = preserveExisting && this.page() !== null;
     if (!keepCurrentPage) {
       this.reviewPage.set(null);
       this.commentPage.set(null);
-      this.reviewsLoading.set(false);
       this.commentsLoading.set(false);
       this.reviewsError.set('');
       this.commentsError.set('');
@@ -734,10 +757,11 @@ export class EpisodeComponent implements OnDestroy {
     const reference = contentId
       ? of({ id: contentId })
       : this.api.createEpisodeReference(tmdbId, seasonNumber, episodeNumber);
+    const requestedReviewSort = this.reviewSort();
     this.request = reference.pipe(
       switchMap((episodeRef) => forkJoin({
         episode: this.api.getEpisodePage(episodeRef.id),
-        reviews: this.api.getReviews(episodeRef.id, 1, 'POPULAR'),
+        reviews: this.api.getReviews(episodeRef.id, 1, requestedReviewSort),
         comments: this.api.getComments(episodeRef.id, 1),
       })),
     ).subscribe({
@@ -754,9 +778,11 @@ export class EpisodeComponent implements OnDestroy {
         this.page.set(episode);
         const seriesName = episode.details.parentTitle?.trim() || 'Série';
         this.title.setTitle(`${seriesName} • S${seasonNumber} E${episodeNumber} | Watchwise`);
-        this.reviews.set(reviews.content);
+        if (this.reviewSort() === requestedReviewSort && !this.reviewPageRequest) {
+          this.reviews.set(reviews.content);
+          this.reviewPage.set(reviews);
+        }
         this.comments.set(comments.content);
-        this.reviewPage.set(reviews);
         this.commentPage.set(comments);
         this.status.set('ready');
         if (this.openShareReviewAfterLoad) {
