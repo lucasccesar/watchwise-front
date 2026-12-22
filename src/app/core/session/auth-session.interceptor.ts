@@ -1,8 +1,12 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn, HttpXsrfTokenExtractor } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from './session.service';
 import { SessionLifecycleService } from './session-lifecycle.service';
+
+export const PRESERVE_SESSION_ON_RETRY_UNAUTHORIZED = new HttpContextToken(() => false);
+const xsrfMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const xsrfHeader = 'X-XSRF-TOKEN';
 
 const authenticationPaths = new Set([
   '/api/v1/auth/login',
@@ -30,6 +34,7 @@ export const authSessionInterceptor: HttpInterceptorFn = (request, next) => {
 
   const session = inject(AuthSessionService);
   const lifecycle = inject(SessionLifecycleService);
+  const xsrf = inject(HttpXsrfTokenExtractor);
   const revision = session.revision;
 
   return next(request).pipe(catchError((error: unknown) => {
@@ -43,8 +48,14 @@ export const authSessionInterceptor: HttpInterceptorFn = (request, next) => {
         lifecycle.clearAll({ navigateToLogin: true });
         return throwError(() => error);
       }
-      return next(request).pipe(catchError((retryError: unknown) => {
-        if (isUnauthorized(retryError) && session.canRenew(revision)) {
+      const needsXsrf = xsrfMethods.has(request.method);
+      const token = needsXsrf ? xsrf.getToken() : null;
+      const retry = needsXsrf
+        ? request.clone({ headers: token === null ? request.headers.delete(xsrfHeader) : request.headers.set(xsrfHeader, token) })
+        : request;
+      return next(retry).pipe(catchError((retryError: unknown) => {
+        if (isUnauthorized(retryError) && session.canRenew(revision)
+            && !request.context.get(PRESERVE_SESSION_ON_RETRY_UNAUTHORIZED)) {
           lifecycle.clearAll({ navigateToLogin: true });
         }
         return throwError(() => retryError);

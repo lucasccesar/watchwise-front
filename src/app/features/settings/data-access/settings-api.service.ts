@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { PRESERVE_SESSION_ON_RETRY_UNAUTHORIZED } from '../../../core/session/auth-session.interceptor';
 
 export interface BlockedUserPreview {
   id: string;
@@ -101,7 +102,10 @@ export class SettingsApiService {
   }
 
   updateUser(settings: UpdateUserSettingsRequest): Observable<UserSettingsUpdate> {
-    return this.http.patch<UserSettingsUpdate>('/api/v1/users/me', settings);
+    const context = typeof settings.currentPassword === 'string'
+      ? new HttpContext().set(PRESERVE_SESSION_ON_RETRY_UNAUTHORIZED, true)
+      : undefined;
+    return this.http.patch<UserSettingsUpdate>('/api/v1/users/me', settings, { context });
   }
 
   removeBanner(): Observable<void> {
@@ -109,7 +113,10 @@ export class SettingsApiService {
   }
 
   deleteAccount(password: string): Observable<void> {
-    return this.http.delete<void>('/api/v1/users/me', { body: { password } });
+    return this.http.delete<void>('/api/v1/users/me', {
+      body: { password },
+      context: new HttpContext().set(PRESERVE_SESSION_ON_RETRY_UNAUTHORIZED, true),
+    });
   }
 
   getBlockedUsers(page = 1, size = 20): Observable<SettingsPage<BlockedUserRecord>> {
