@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -8,6 +8,7 @@ import { ImportProgressMonitorService, isImportSettingsRoute } from '../../data-
 import { importsMessages } from '../../i18n/imports.messages';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-import-progress-popup',
   standalone: true,
   templateUrl: './import-progress-popup.component.html',

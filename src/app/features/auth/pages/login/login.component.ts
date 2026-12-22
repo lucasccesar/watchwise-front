@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   OnDestroy,
@@ -22,6 +23,7 @@ import { GOOGLE_OAUTH_CLIENT_ID } from '../../auth.config';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   selector: 'app-login',
   standalone: true,

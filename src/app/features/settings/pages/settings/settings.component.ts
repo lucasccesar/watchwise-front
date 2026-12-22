@@ -3,7 +3,7 @@ import { DialogBackdropComponent } from '../../../../shared/components/dialog-ba
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -42,6 +42,7 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: s
 ];
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-settings',
   standalone: true,
   imports: [DialogBackdropComponent, ModalFocusDirective, RouterLink, PageSkeletonComponent, SettingsImportComponent],

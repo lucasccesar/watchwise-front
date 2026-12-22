@@ -64,10 +64,10 @@
           <section class="mobile-menu-group" aria-labelledby="mobile-menu-you">
             <h2 id="mobile-menu-you">{{ copy.mobileYou }}</h2>
             <div class="mobile-menu-list">
-              <span class="mobile-menu-link">
+              <a class="mobile-menu-link" routerLink="/notifications" (click)="closeMenu()">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5H7.5C6.104 15.5 5.407 15.5 4.839 15.672C3.56 16.06 2.56 17.061 2.172 18.339C2 18.907 2 19.604 2 21M19 21V15M16 18H22M14.5 7.5C14.5 9.985 12.485 12 10 12C7.515 12 5.5 9.985 5.5 7.5C5.5 5.015 7.515 3 10 3C12.485 3 14.5 5.015 14.5 7.5Z" /></svg>
-                <span>{{ copy.followerRequests }}</span><span class="mobile-menu-badge">3</span>
-              </span>
+                <span>{{ copy.followerRequests }}</span>
+              </a>
               <a class="mobile-menu-link" [routerLink]="viewerRoute('progress')" routerLinkActive="mobile-menu-link--active" (click)="closeMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M12 20V4M20 20V14" /></svg><span>{{ copy.progress }}</span></a>
               <a class="mobile-menu-link" [routerLink]="viewerRoute('episode-ratings-map')" routerLinkActive="mobile-menu-link--active" (click)="closeMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V21H3ZM3 9H21M3 15H21M9 3V21M15 3V21" /></svg><span>{{ copy.episodeRatingsMap }}</span></a>
             </div>
@@ -153,10 +153,10 @@
                 </span>
             </a>
               <div class="account-menu-divider" role="separator"></div>
-              <button class="account-menu-item" type="button" role="menuitem" data-ww-menu-item (click)="closeAccountMenu()">
+              <a class="account-menu-item" routerLink="/notifications" role="menuitem" data-ww-menu-item (click)="closeAccountMenu()">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5H7.5C6.104 15.5 5.407 15.5 4.839 15.672C3.56 16.06 2.56 17.061 2.172 18.339C2 18.907 2 19.604 2 21M19 21V15M16 18H22M14.5 7.5C14.5 9.985 12.485 12 10 12C7.515 12 5.5 9.985 5.5 7.5C5.5 5.015 7.515 3 10 3C12.485 3 14.5 5.015 14.5 7.5Z" /></svg>
                 {{ copy.followerRequests }}
-              </button>
+              </a>
       <a class="account-menu-item account-menu-item--progress" [routerLink]="viewerRoute('progress')" role="menuitem" data-ww-menu-item (click)="closeAccountMenu()">
                 <svg class="ww-progress-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M12 20V4M20 20V14" /></svg>
                 {{ copy.progress }}

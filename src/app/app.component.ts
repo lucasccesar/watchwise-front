@@ -1,4 +1,4 @@
-import { Component, HostListener, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { NavigationStart, Router, RouterOutlet, RoutesRecognized, TitleStrategy } from '@angular/router';
@@ -7,6 +7,7 @@ import { ToastNotificationsComponent } from './shared/components/toast-notificat
 import { ImportProgressPopupComponent } from './features/imports/components/import-progress-popup/import-progress-popup.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, ToastNotificationsComponent, ConfirmationDialogComponent, ImportProgressPopupComponent],
   selector: 'app-root',
   standalone: true,
@@ -35,7 +36,9 @@ export class AppComponent {
     const portaledMenu = targetElement?.closest<HTMLElement>('[data-ww-menu-owner]') ?? null;
     const portaledMenuOwnerId = portaledMenu?.getAttribute('data-ww-menu-owner') ?? null;
 
-    const openTriggers = document.querySelectorAll<HTMLButtonElement>('button[aria-expanded="true"]');
+    const openTriggers = document.querySelectorAll<HTMLButtonElement>(
+      'button[aria-expanded="true"]:is([data-ww-select-trigger], [data-ww-ellipsis-trigger], [data-ww-dropdown-trigger])',
+    );
     for (const trigger of openTriggers) {
       const parent = trigger.parentElement;
       const controlledId = trigger.getAttribute('aria-controls');

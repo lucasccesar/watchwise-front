@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
 import { routes } from './app.routes';
+import { authenticatedGuard } from './core/session/authenticated.guard';
 
 function findRoute(path: string, routeTree = routes) {
   for (const route of routeTree) {
@@ -51,5 +52,25 @@ describe('auth destinations', () => {
 
   it('leaves the future public presentation route unassigned', () => {
     expect(findRoute('explore')).toBeUndefined();
+  });
+});
+
+describe('authenticated routing', () => {
+  it('shares the same guarded shell across product routes', () => {
+    const authenticated = routes.filter((route) => route.canActivate?.includes(authenticatedGuard));
+    expect(authenticated).toHaveLength(1);
+    const [shell] = authenticated;
+    expect(shell.path).toBe('');
+    expect(shell.canActivateChild).toContain(authenticatedGuard);
+    expect(shell.children?.map((route) => route.path)).toEqual(expect.arrayContaining([
+      'home', 'diary', 'lists/:listId', 'users/:username', 'content/movie/:tmdbId',
+    ]));
+  });
+
+  it('keeps profile tab and list route parameters on their intended routes', () => {
+    expect(findRoute('users/:username')?.children?.map((route) => route.path)).toEqual(expect.arrayContaining([
+      'followers', 'following', 'episode-ratings-map/:seriesTmdbId',
+    ]));
+    expect(findRoute('lists/:listId')?.loadComponent).toBeTypeOf('function');
   });
 });

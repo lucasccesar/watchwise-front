@@ -1,12 +1,13 @@
-import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  NavigationEnd,
   Router,
   RouterLink,
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { finalize } from 'rxjs';
+import { filter, finalize } from 'rxjs';
 import { AuthSessionService } from '../core/session/session.service';
 import { SessionLifecycleService } from '../core/session/session-lifecycle.service';
 import { AppShellStateService } from '../core/ui/app-shell-state.service';
@@ -18,6 +19,7 @@ import { messageCatalog } from '../shared/i18n/messages';
 import { ToastNotificationsService } from '../shared/components/toast-notifications/toast-notifications.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HeaderSearchComponent, HomeFooterComponent, RouterLink, RouterLinkActive, RouterOutlet],
   selector: 'app-authenticated-layout',
   standalone: true,
@@ -53,7 +55,8 @@ export class AuthenticatedLayoutComponent {
   }
 
   protected isNotificationsRoute(): boolean {
-    return this.router.url.startsWith('/notifications');
+    return this.router.lastSuccessfulNavigation()?.finalUrl?.root.children['primary']?.segments[0]?.path
+      === 'notifications';
   }
 
   constructor(
@@ -62,6 +65,10 @@ export class AuthenticatedLayoutComponent {
     private readonly router: Router,
   ) {
     inject(ImportProgressMonitorService).start();
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.closeMenusForSearch());
   }
 
   protected toggleMenu(): void {

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, signal } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -28,6 +28,7 @@ function maxUtf8Bytes(maxBytes: number): ValidatorFn {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   selector: 'app-signup',
   standalone: true,
