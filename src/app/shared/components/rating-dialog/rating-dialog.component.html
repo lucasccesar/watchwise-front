@@ -1,5 +1,5 @@
 @if (type() === 'MOVIE') {
-  <div class="movie-modal-backdrop movie-rating-backdrop" [class.movie-modal-backdrop--watch-edit]="canRemove()" appModalScrollLock (click)="dismiss.emit()">
+  <div class="movie-modal-backdrop movie-rating-backdrop" [class.movie-modal-backdrop--watch-edit]="canRemove()" (click)="dismiss.emit()">
     <ng-container [ngTemplateOutlet]="ratingDialog" />
   </div>
 } @else if (type() === 'EPISODE') {
@@ -7,7 +7,7 @@
     <ng-container [ngTemplateOutlet]="ratingDialog" />
   </app-dialog-backdrop>
 } @else {
-  <div class="movie-modal-backdrop series-modal-backdrop" [class.season-modal-backdrop]="type() === 'SEASON'" appModalScrollLock (click)="dismiss.emit()">
+  <div class="movie-modal-backdrop series-modal-backdrop" [class.season-modal-backdrop]="type() === 'SEASON'" (click)="dismiss.emit()">
     <ng-container [ngTemplateOutlet]="ratingDialog" />
   </div>
 }

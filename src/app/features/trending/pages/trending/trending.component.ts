@@ -473,16 +473,15 @@ export class TrendingComponent implements OnInit, OnDestroy {
     this.listDialogOpener()?.focus();
   }
 
-  protected watchDialogInitialValue(): Partial<RatingDialogValue> {
-    return {
-      watchedDate: this.watchDialogDate(),
-      isRewatch: this.watchDialogRewatch(),
-      watchedInTheater: this.watchDialogWatchedInTheater(),
-      score: this.watchDialogScore(),
-      comment: this.watchDialogReview(),
-      watchedWith: [],
-    };
-  }
+  protected readonly watchDialogInitialValue = computed<Partial<RatingDialogValue>>(() => ({
+    watchedDate: this.watchDialogDate(),
+    isRewatch: this.watchDialogRewatch(),
+    watchedInTheater: this.watchDialogWatchedInTheater(),
+    score: this.watchDialogScore(),
+    comment: this.watchDialogReview(),
+    watchedWith: [],
+  }));
+  protected readonly watchDialogLabels = { save: this.footerCopy.save, saving: this.footerCopy.saving };
 
   protected toggleWatchDialogCalendar(): void {
     this.watchDialogCalendarOpen.update((open) => !open);

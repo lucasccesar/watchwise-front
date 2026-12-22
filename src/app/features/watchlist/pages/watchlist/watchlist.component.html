@@ -206,7 +206,7 @@
         [initialValue]="watchDialogInitialValue()"
         [saving]="watchDialogSaving()"
         [allowEmpty]="true"
-        [labels]="{ save: homeCopy.save, saving: homeCopy.saving }"
+        [labels]="watchDialogLabels"
         [returnFocusTarget]="posterMenuOpener()"
         (save)="saveWatchedCard($event)"
         (dismiss)="closeWatchedDialog()"

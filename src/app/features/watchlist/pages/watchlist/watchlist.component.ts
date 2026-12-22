@@ -455,16 +455,15 @@ export class WatchlistComponent implements OnDestroy {
     this.posterMenuOpener()?.focus();
   }
 
-  protected watchDialogInitialValue(): Partial<RatingDialogValue> {
-    return {
-      watchedDate: this.watchDialogDate(),
-      isRewatch: this.watchDialogRewatch(),
-      watchedInTheater: this.watchDialogWatchedInTheater(),
-      score: this.watchDialogScore(),
-      comment: this.watchDialogReview(),
-      watchedWith: [],
-    };
-  }
+  protected readonly watchDialogInitialValue = computed<Partial<RatingDialogValue>>(() => ({
+    watchedDate: this.watchDialogDate(),
+    isRewatch: this.watchDialogRewatch(),
+    watchedInTheater: this.watchDialogWatchedInTheater(),
+    score: this.watchDialogScore(),
+    comment: this.watchDialogReview(),
+    watchedWith: [],
+  }));
+  protected readonly watchDialogLabels = { save: this.homeCopy.save, saving: this.homeCopy.saving };
 
   protected toggleWatchDialogCalendar(): void {
     this.watchDialogCalendarOpen.update((open) => !open);

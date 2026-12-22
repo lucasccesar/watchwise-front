@@ -636,7 +636,7 @@
         [initialValue]="watchLogInitialValue()"
         [saving]="isSaving()"
         [allowEmpty]="true"
-        [labels]="{ save: copy.save, saving: copy.saving }"
+        [labels]="watchLogLabels"
         [returnFocusTarget]="activeDialogOpener"
         (save)="saveWatchLog($event)"
         (dismiss)="closeDialog()"

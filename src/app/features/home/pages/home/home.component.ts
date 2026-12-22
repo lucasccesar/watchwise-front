@@ -605,16 +605,15 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.loadRatingDetails(loadingTarget);
   }
 
-  protected watchLogInitialValue(): Partial<RatingDialogValue> {
-    return {
-      watchedDate: this.watchLogDate(),
-      isRewatch: this.watchLogRewatch(),
-      score: null,
-      comment: '',
-      watchedInTheater: false,
-      watchedWith: [],
-    };
-  }
+  protected readonly watchLogInitialValue = computed<Partial<RatingDialogValue>>(() => ({
+    watchedDate: this.watchLogDate(),
+    isRewatch: this.watchLogRewatch(),
+    score: null,
+    comment: '',
+    watchedInTheater: false,
+    watchedWith: [],
+  }));
+  protected readonly watchLogLabels = { save: this.copy.save, saving: this.copy.saving };
 
   protected saveWatchLog(submission: RatingDialogSubmission): void {
     const target = this.watchLogTarget();

@@ -273,7 +273,7 @@
         [initialValue]="watchDialogInitialValue()"
         [saving]="watchDialogSaving()"
         [allowEmpty]="true"
-        [labels]="{ save: footerCopy.save, saving: footerCopy.saving }"
+        [labels]="watchDialogLabels"
         [returnFocusTarget]="listDialogOpener()"
         (save)="saveWatchedCard($event)"
         (dismiss)="closeWatchedDialog()"
