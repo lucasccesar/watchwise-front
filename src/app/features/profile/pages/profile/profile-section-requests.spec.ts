@@ -1,7 +1,8 @@
 import '@angular/compiler';
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, NavigationEnd, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -15,11 +16,29 @@ import { PicksApiService } from '../../../picks/data-access/picks-api.service';
 import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
 import { ProfileApiService } from '../../data-access/profile-api.service';
-import { ProfileComponent } from './profile.component';
+import { ProfileShellState } from '../../state/profile-shell.state';
+import { ProfileShellComponent } from '../profile-shell/profile-shell.component';
+import { ProfileCollectionsComponent } from '../profile-collections/profile-collections.component';
+import { ProfileEpisodeMapComponent } from '../profile-episode-map/profile-episode-map.component';
+import { ProfileEpisodeMapShowComponent } from '../profile-episode-map-show/profile-episode-map-show.component';
+import { ProfileHistoryComponent } from '../profile-history/profile-history.component';
+import { ProfileProgressComponent } from '../profile-progress/profile-progress.component';
 
-function createPage(section: string, seriesTmdbId: string | undefined = undefined) {
+const sectionComponents = {
+  lists: ProfileCollectionsComponent,
+  picks: ProfileCollectionsComponent,
+  watchlist: ProfileCollectionsComponent,
+  'episode-ratings-map': ProfileEpisodeMapComponent,
+  'episode-ratings-map-show': ProfileEpisodeMapShowComponent,
+  history: ProfileHistoryComponent,
+  progress: ProfileProgressComponent,
+};
+
+function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: string) {
   const params = new BehaviorSubject(convertToParamMap({ username: 'alice', seriesTmdbId }));
+  const queryParamMap = new BehaviorSubject(convertToParamMap({}));
   const routeData = new BehaviorSubject({ profileSection: section });
+  const routeEvents = new Subject<NavigationEnd>();
   const pending: Subject<unknown>[] = [];
   const read = () => vi.fn((..._args: unknown[]) => {
     const response = new Subject<unknown>();
@@ -42,10 +61,11 @@ function createPage(section: string, seriesTmdbId: string | undefined = undefine
   })) };
   const injector = Injector.create({providers: [
     { provide: ActivatedRoute, useValue: {
-      paramMap: params, data: routeData,
-      get snapshot() { return { paramMap: params.value }; },
+      paramMap: params, data: routeData, queryParamMap,
+      get snapshot() { return { paramMap: params.value, data: routeData.value }; },
     }},
-    { provide: Router, useValue: {} },
+    { provide: Router, useValue: { events: routeEvents } },
+    { provide: DOCUMENT, useValue: {} },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: ProfileApiService, useValue: profileApi },
@@ -57,13 +77,30 @@ function createPage(section: string, seriesTmdbId: string | undefined = undefine
     { provide: ContentApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: ConfirmationDialogService, useValue: {} },
+    ProfileShellState,
   ]});
-  const page = runInInjectionContext(injector, () => new ProfileComponent()) as any;
-  const open = (username: string, seriesTmdbId?: string) => params.next(convertToParamMap({ username, seriesTmdbId }));
-  return { page, routeData, profileApi, listsApi, searchApi, diaryApi, pending, denied, open, injector };
+  runInInjectionContext(injector, () => new ProfileShellComponent());
+  const page = runInInjectionContext(injector, () => new sectionComponents[section]()) as any;
+  const open = (username: string, seriesTmdbId?: string) => {
+    params.next(convertToParamMap({ username, seriesTmdbId }));
+    const url = `/users/${username}/${section}` + (seriesTmdbId ? `/${seriesTmdbId}` : '');
+    routeEvents.next(new NavigationEnd(1, url, url));
+  };
+  return { page, routeData, profileApi, listsApi, searchApi, diaryApi, pending, denied, open, injector, params, queryParamMap };
 }
 
 describe('Profile section requests', () => {
+  it('waits for the new profile identity when the child URL emits before navigation completes', () => {
+    const { diaryApi, params, queryParamMap, open } = createPage('progress');
+    params.next(convertToParamMap({ username: 'bob' }));
+    queryParamMap.next(convertToParamMap({ page: 2 }));
+    expect(diaryApi.getSeriesInProgress).toHaveBeenCalledTimes(1);
+
+    open('bob');
+    expect(diaryApi.getSeriesInProgress.mock.calls.map(([id]) => id)).toEqual(['alice', 'bob']);
+    expect(diaryApi.getSeriesInProgress).toHaveBeenLastCalledWith('bob', expect.objectContaining({ page: 2 }));
+  });
+
   it('cancels the previous progress page and omits retrospective query parameters', () => {
     const { page, pending } = createPage('progress');
     page.currentPage.set(2);
@@ -159,12 +196,12 @@ describe('Profile section requests', () => {
   });
 
   it('cancels identity resolution on exit before it can request a dependent profile', () => {
-    const { page, profileApi, searchApi, pending, open } = createPage('picks');
+    const { profileApi, searchApi, pending, open, injector } = createPage('picks');
     const delayed = new Subject<{ users: { id: string; username: string; profileDetailsVisible: boolean }[] }>();
     searchApi.search.mockReturnValueOnce(delayed);
     open('bob');
     expect(delayed.observed).toBe(true);
-    page.ngOnDestroy();
+    injector.destroy();
     expect(delayed.observed).toBe(false);
     delayed.next({ users: [{ id: 'bob', username: 'bob', profileDetailsVisible: true }] });
     expect(profileApi.getUser).toHaveBeenCalledExactlyOnceWith('alice');

@@ -1,0 +1,165 @@
+@if (status() === 'error' || status() === 'private') {
+  <section class="profile-state profile-state--error">
+    <h2>{{ status() === 'private' ? copy.privateProfile : copy.loadError }}</h2>
+    <button type="button" (click)="retry()">{{ copy.retry }}</button>
+  </section>
+} @else if (status() === 'ready') {
+  @switch (section()) {
+    @case ('lists') {
+      <section class="profile-content profile-section-page">
+        <header class="profile-subpage-hero profile-subpage-hero--compact"><app-responsive-banner [path]="profile()?.banner" fallbackPath="" />
+          <div class="profile-subpage-hero-copy">
+            <a class="profile-subpage-owner" [routerLink]="selectedSectionUrl('')">@if (profile()?.profilePicture; as picture) { <img [src]="picture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }{{ userName() }}</a>
+            <h1 class="ww-detail-hero-title">{{ copy.tabs.lists }}</h1>
+            <p class="profile-subpage-accent">{{ copy.listCount.replace('{count}', asText(lists()?.totalElements ?? 0)) }}</p>
+            <p>Listas criadas por {{ userName() }}.</p>
+          </div>
+        </header>
+        <div class="profile-list-toolbar profile-data-toolbar ww-filter-surface">
+          <strong class="profile-data-toolbar-count">{{ listsCopy.listCount.replace('{count}', asText(lists()?.totalElements ?? 0)) }}</strong>
+          <div class="profile-toolbar-controls profile-toolbar-controls--desktop">
+            <select class="profile-toolbar-select" [attr.aria-label]="listsCopy.allTypes" [value]="listItemType() ?? 'ALL'" (change)="setProfileListType($any($event.target).value)" data-ww-select-trigger>
+              <option value="ALL">{{ listsCopy.allTypes }}</option>
+              <option value="MOVIE">{{ listsCopy.movies }}</option>
+              <option value="SERIES">{{ listsCopy.series }}</option>
+              <option value="SEASON">{{ listsCopy.seasons }}</option>
+              <option value="EPISODE">{{ listsCopy.episodes }}</option>
+              <option value="LIST">{{ listsCopy.nestedLists }}</option>
+            </select>
+            <select class="profile-toolbar-select" aria-label="Ordenar listas" [value]="listSort()" (change)="setProfileListSort($any($event.target).value)" data-ww-select-trigger>
+              <option value="">{{ listsCopy.sortDefault }}</option>
+              <option value="name">{{ listsCopy.sortName }}</option>
+              <option value="likesCount">{{ listsCopy.sortLikes }}</option>
+              <option value="itemsCount">{{ listsCopy.sortItems }}</option>
+              <option value="commentsCount">{{ listsCopy.sortComments }}</option>
+            </select>
+            @if (listSort()) {
+              <button class="profile-toolbar-direction" type="button" [attr.aria-label]="listSortDirection() === 'desc' ? listsCopy.ascending : listsCopy.descending" (click)="toggleProfileListDirection()">{{ listSortDirection() === 'desc' ? '↓' : '↑' }}</button>
+            }
+          </div>
+          <button class="profile-toolbar-filter-trigger" type="button" [attr.aria-label]="listsCopy.filters" [attr.aria-expanded]="profileFiltersOpen()" aria-haspopup="dialog" (click)="toggleProfileFilters()" data-ww-select-trigger>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7L4 5Z" /></svg>
+          </button>
+        </div>
+        @if (profileFiltersOpen()) {
+          <app-dialog-backdrop placement="bottom" (dismiss)="closeProfileFilters()">
+            <section class="profile-toolbar-dialog ww-dialog-panel" role="dialog" appModalFocus (modalDismiss)="closeProfileFilters()" aria-modal="true" aria-labelledby="profile-list-filter-title" (click)="$event.stopPropagation()">
+              <header><h2 id="profile-list-filter-title">{{ listsCopy.filters }}</h2></header>
+              <label>{{ listsCopy.allTypes }}<select [value]="listItemType() ?? 'ALL'" (change)="setProfileListType($any($event.target).value)" data-ww-select-trigger><option value="ALL">{{ listsCopy.allTypes }}</option><option value="MOVIE">{{ listsCopy.movies }}</option><option value="SERIES">{{ listsCopy.series }}</option><option value="SEASON">{{ listsCopy.seasons }}</option><option value="EPISODE">{{ listsCopy.episodes }}</option><option value="LIST">{{ listsCopy.nestedLists }}</option></select></label>
+              <label>Ordenar por<select [value]="listSort()" (change)="setProfileListSort($any($event.target).value)" data-ww-select-trigger><option value="">{{ listsCopy.sortDefault }}</option><option value="name">{{ listsCopy.sortName }}</option><option value="likesCount">{{ listsCopy.sortLikes }}</option><option value="itemsCount">{{ listsCopy.sortItems }}</option><option value="commentsCount">{{ listsCopy.sortComments }}</option></select></label>
+              <button class="profile-toolbar-dialog-done" type="button" (click)="closeProfileFilters()">Concluir</button>
+            </section>
+          </app-dialog-backdrop>
+        }
+        <div class="profile-list-grid">
+          @for (list of profileListEntries(); track list.id) {
+            <a class="profile-list-card" [routerLink]="['/lists', list.id]">
+              <div class="profile-list-preview">@for (card of list.previewCards.slice(0, 4); track card.contentId || card.title) { @if (imageUrl(card.customPosterUrl || card.posterPath, 'w185'); as poster) { <img [src]="poster" [alt]="card.title || ''" /> } }</div>
+              <div class="profile-list-copy"><h2>{{ list.name }}</h2>@if (list.description) { <p>{{ list.description }}</p> }<small>{{ list.itemsCount }} itens · {{ list.likesCount }} curtidas</small><span>{{ list.visibility === 'PRIVATE' ? copy.privacyPrivate : list.visibility === 'FOLLOWERS' ? copy.privacyFollowers : copy.privacyPublic }}</span></div>
+            </a>
+          } @empty { <p class="profile-empty">{{ copy.noLists }}</p> }
+        </div>
+        @if (pageTotalPages() > 1) {
+          <nav class="profile-pagination" [attr.aria-label]="copy.listPagination">
+            <button type="button" [disabled]="currentPage() === 1" [attr.aria-label]="copy.previousPage" (click)="previousPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
+            @for (page of pageNumbers(pageTotalPages()); track page) { <button type="button" [class.profile-page-number--active]="page === currentPage()" [attr.aria-current]="page === currentPage() ? 'page' : null" (click)="goToPage(page)">{{ page }}</button> }
+            <button type="button" [disabled]="!pageHasNext()" [attr.aria-label]="copy.nextPage" (click)="nextPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
+          </nav>
+        }
+      </section>
+    }
+    @case ('watchlist') {
+      <section class="profile-content profile-section-page">
+        <header class="profile-subpage-hero profile-subpage-hero--compact"><app-responsive-banner [path]="profile()?.banner" fallbackPath="" />
+          <div class="profile-subpage-hero-copy">
+            <a class="profile-subpage-owner" [routerLink]="selectedSectionUrl('')">@if (profile()?.profilePicture; as picture) { <img [src]="picture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }{{ userName() }}</a>
+            <h1 class="ww-detail-hero-title">{{ copy.tabs.watchlist }}</h1>
+            <p class="profile-subpage-accent">{{ watchlist()?.aggregate?.totalCount ?? 0 }} títulos · {{ formatDuration(watchlist()?.aggregate?.totalRuntimeMinutes) }}</p>
+            <p>Filmes e séries que {{ userName() }} salvou para assistir depois, incluindo os títulos já lançados.</p>
+          </div>
+        </header>
+        <div class="profile-watchlist-toolbar profile-data-toolbar ww-filter-surface">
+          <div class="profile-watchlist-stats" aria-label="Resumo da watchlist do perfil">
+            <span [attr.aria-label]="watchlistCopy.totalRuntime + ': ' + formatDuration(watchlist()?.aggregate?.totalRuntimeMinutes)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ formatDuration(watchlist()?.aggregate?.totalRuntimeMinutes) }}</span>
+            <span [attr.aria-label]="(watchlist()?.aggregate?.totalCount ?? 0) + ' ' + watchlistCopy.items"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>{{ watchlist()?.aggregate?.totalCount ?? 0 }}</span>
+            <span [attr.aria-label]="(watchlist()?.aggregate?.upcomingCount ?? 0) + ' ' + watchlistCopy.upcomingReleases"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>{{ watchlist()?.aggregate?.upcomingCount ?? 0 }}</span>
+          </div>
+          <div class="profile-toolbar-controls profile-toolbar-controls--desktop">
+            <div class="profile-watchlist-type ww-segmented-control" role="group" [attr.aria-label]="watchlistCopy.contentType">
+              <button type="button" [class.profile-toolbar-choice--active]="watchlistType() === null" [attr.aria-pressed]="watchlistType() === null" (click)="setWatchlistType('')">{{ watchlistCopy.all }}</button>
+              <button type="button" [class.profile-toolbar-choice--active]="watchlistType() === 'MOVIE'" [attr.aria-pressed]="watchlistType() === 'MOVIE'" (click)="setWatchlistType('MOVIE')">{{ watchlistCopy.movies }}</button>
+              <button type="button" [class.profile-toolbar-choice--active]="watchlistType() === 'SERIES'" [attr.aria-pressed]="watchlistType() === 'SERIES'" (click)="setWatchlistType('SERIES')">{{ watchlistCopy.series }}</button>
+            </div>
+            <select class="profile-toolbar-select" [attr.aria-label]="watchlistCopy.genre" [value]="watchlistGenre() ?? ''" (change)="setWatchlistGenre($any($event.target).value)" data-ww-select-trigger><option value="">{{ watchlistCopy.allGenres }}</option>@for (genre of watchlistGenreOptions(); track genre) { <option [value]="genre">{{ genre }}</option> }</select>
+            <select class="profile-toolbar-select" [attr.aria-label]="watchlistCopy.sortBy" [value]="watchlistSort()" (change)="setWatchlistSort($any($event.target).value)" data-ww-select-trigger><option value="DATE_ADDED">{{ watchlistCopy.sortDateAdded }}</option><option value="RELEASE_DATE">{{ watchlistCopy.sortReleaseDate }}</option><option value="RUNTIME">{{ watchlistCopy.sortRuntime }}</option><option value="RATING">{{ watchlistCopy.sortRating }}</option><option value="TITLE">{{ watchlistCopy.sortTitle }}</option></select>
+            <button class="profile-toolbar-direction" type="button" [attr.aria-label]="watchlistDirection() === 'DESC' ? watchlistCopy.ascending : watchlistCopy.descending" (click)="toggleWatchlistDirection()">{{ watchlistDirection() === 'DESC' ? '↓' : '↑' }}</button>
+            <select class="profile-toolbar-select" aria-label="Status da watchlist" [value]="watchlistStatus()" (change)="setWatchlistStatus($any($event.target).value)" data-ww-select-trigger><option value="ALL">{{ watchlistCopy.all }}</option><option value="NEW">{{ watchlistCopy.new }}</option><option value="IN_PROGRESS">{{ watchlistCopy.inProgress }}</option><option value="UPCOMING">{{ watchlistCopy.upcoming }}</option></select>
+          </div>
+          <button class="profile-toolbar-filter-trigger" type="button" [attr.aria-label]="watchlistCopy.mobileFilters" [attr.aria-expanded]="profileFiltersOpen()" aria-haspopup="dialog" (click)="toggleProfileFilters()" data-ww-select-trigger>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7L4 5Z" /></svg>
+          </button>
+        </div>
+        @if (profileFiltersOpen()) {
+          <app-dialog-backdrop placement="bottom" (dismiss)="closeProfileFilters()">
+            <section class="profile-toolbar-dialog ww-dialog-panel" role="dialog" appModalFocus (modalDismiss)="closeProfileFilters()" aria-modal="true" aria-labelledby="profile-watchlist-filter-title" (click)="$event.stopPropagation()">
+              <header><h2 id="profile-watchlist-filter-title">{{ watchlistCopy.filters }}</h2></header>
+              <label>{{ watchlistCopy.contentType }}<select [value]="watchlistType() ?? ''" (change)="setWatchlistType($any($event.target).value)" data-ww-select-trigger><option value="">{{ watchlistCopy.all }}</option><option value="MOVIE">{{ watchlistCopy.movies }}</option><option value="SERIES">{{ watchlistCopy.series }}</option></select></label>
+              <label>{{ watchlistCopy.genre }}<select [value]="watchlistGenre() ?? ''" (change)="setWatchlistGenre($any($event.target).value)" data-ww-select-trigger><option value="">{{ watchlistCopy.allGenres }}</option>@for (genre of watchlistGenreOptions(); track genre) { <option [value]="genre">{{ genre }}</option> }</select></label>
+              <label>{{ watchlistCopy.sortBy }}<select [value]="watchlistSort()" (change)="setWatchlistSort($any($event.target).value)" data-ww-select-trigger><option value="DATE_ADDED">{{ watchlistCopy.sortDateAdded }}</option><option value="RELEASE_DATE">{{ watchlistCopy.sortReleaseDate }}</option><option value="RUNTIME">{{ watchlistCopy.sortRuntime }}</option><option value="RATING">{{ watchlistCopy.sortRating }}</option><option value="TITLE">{{ watchlistCopy.sortTitle }}</option></select></label>
+              <label>Status<select [value]="watchlistStatus()" (change)="setWatchlistStatus($any($event.target).value)" data-ww-select-trigger><option value="ALL">{{ watchlistCopy.all }}</option><option value="NEW">{{ watchlistCopy.new }}</option><option value="IN_PROGRESS">{{ watchlistCopy.inProgress }}</option><option value="UPCOMING">{{ watchlistCopy.upcoming }}</option></select></label>
+              <button class="profile-toolbar-dialog-done" type="button" (click)="closeProfileFilters()">{{ watchlistCopy.done }}</button>
+            </section>
+          </app-dialog-backdrop>
+        }
+        <div class="profile-poster-grid">
+          @for (item of watchlist()?.content ?? []; track item.id) {
+            <a class="profile-poster-card content-image-card" [routerLink]="contentRoute(item.card.type, item.card.tmdbId, item.card.seriesTmdbId)">
+              <div class="profile-poster content-image-card">@if (imageUrl(item.card.customPosterUrl || item.card.posterPath); as poster) { <img [src]="poster" [alt]="item.card.title || ''" /> } @else { <span>{{ item.card.title || copy.unavailable }}</span> }<app-content-image-actions [ratingValue]="profileCardRating(item.card)" [ratingLabel]="profileCardRatingLabel(item.card)" [optionsLabel]="'Opções para ' + (item.card.title || '')" [listTarget]="listTargetForProfileCard(item.card.type, item.card.tmdbId, item.card.seriesTmdbId)" [actions]="profileImageActions" (actionSelected)="handleProfileImageAction(item.card.type === 'MOVIE' ? 'MOVIE' : 'SERIES', item.card.type === 'MOVIE' ? item.card.tmdbId : item.card.seriesTmdbId || item.card.tmdbId, $event.action.id)" /></div>
+              <strong>{{ item.card.title || copy.unavailable }}</strong><small>{{ item.card.releaseYear ?? '—' }}</small>
+            </a>
+          } @empty { <p class="profile-empty">{{ copy.noItems }}</p> }
+        </div>
+        @if (pageTotalPages() > 1) {
+          <nav class="profile-pagination" [attr.aria-label]="copy.watchlistPagination">
+            <button type="button" [disabled]="currentPage() === 1" [attr.aria-label]="copy.previousPage" (click)="previousPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
+            @for (page of pageNumbers(pageTotalPages()); track page) { <button type="button" [class.profile-page-number--active]="page === currentPage()" [attr.aria-current]="page === currentPage() ? 'page' : null" (click)="goToPage(page)">{{ page }}</button> }
+            <button type="button" [disabled]="!pageHasNext()" [attr.aria-label]="copy.nextPage" (click)="nextPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
+          </nav>
+        }
+      </section>
+    }
+    @case ('picks') {
+      <section class="profile-content profile-section-page">
+        <header class="profile-subpage-hero profile-subpage-hero--compact"><app-responsive-banner [path]="profile()?.banner" fallbackPath="" />
+          <div class="profile-subpage-hero-copy">
+            <a class="profile-subpage-owner" [routerLink]="selectedSectionUrl('')">@if (profile()?.profilePicture; as picture) { <img [src]="picture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }{{ userName() }}</a>
+            <h1 class="ww-detail-hero-title">{{ copy.tabs.picks }}</h1>
+            <p class="profile-subpage-accent">{{ copy.pickCount.replace('{count}', asText(picks()?.totalElements ?? 0)) }}</p>
+            <p>As escolhas respondidas por {{ userName() }} e os modelos de indicação que criou para a comunidade.</p>
+          </div>
+        </header>
+        <div class="profile-picks-toolbar profile-data-toolbar">
+          <strong class="profile-data-toolbar-count">{{ copy.pickCount.replace('{count}', asText(picks()?.totalElements ?? 0)) }}</strong>
+          <a class="profile-picks-create" routerLink="/picks/create" [attr.aria-label]="picksCopy.createTemplate" [title]="picksCopy.createTemplate"><span aria-hidden="true">+</span><span class="profile-toolbar-visually-hidden">{{ picksCopy.createTemplate }}</span></a>
+        </div>
+        <div class="profile-picks-grid">
+          @for (pick of picks()?.content ?? []; track pick.id) {
+            <a class="profile-pick-card" [routerLink]="['/picks', pick.id]">
+              <div class="profile-pick-card-head"><span>{{ dateLabel(pick.createdAt) }}</span><span>{{ pick.visibility === 'PRIVATE' ? copy.privacyPrivate : pick.visibility === 'FOLLOWERS' ? copy.privacyFollowers : copy.privacyPublic }}</span></div>
+              <h2>{{ pickPreview(pick) }}</h2>
+              <div class="profile-pick-answers">@for (answer of pick.answeredCategories.slice(0, 3); track answer.categoryId || answer.name) { <div><strong>{{ answer.name }}</strong><span>{{ answer.target?.contentCard?.title || answer.target?.person?.name || '—' }}</span></div> }</div>
+              <small>{{ pick.answeredCategories.length }} respostas · {{ pick.likesCount ?? 0 }} curtidas · {{ pick.commentsCount }} comentários</small>
+            </a>
+          } @empty { <p class="profile-empty">{{ copy.noPicks }}</p> }
+        </div>
+        @if (pageTotalPages() > 1) {
+          <nav class="profile-pagination" [attr.aria-label]="copy.picksPagination">
+            <button type="button" [disabled]="currentPage() === 1" [attr.aria-label]="copy.previousPage" (click)="previousPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
+            @for (page of pageNumbers(pageTotalPages()); track page) { <button type="button" [class.profile-page-number--active]="page === currentPage()" [attr.aria-current]="page === currentPage() ? 'page' : null" (click)="goToPage(page)">{{ page }}</button> }
+            <button type="button" [disabled]="!pageHasNext()" [attr.aria-label]="copy.nextPage" (click)="nextPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
+          </nav>
+        }
+      </section>
+    }
+  }
+}

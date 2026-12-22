@@ -1,5 +1,4 @@
-/* User Progress matches the desktop, notebook, tablet, and mobile prototypes. */
-.profile-page .profile-content.profile-progress-page {
+:where(app-profile-shell) .profile-page .profile-content.profile-progress-page {
   position: relative;
   left: 50%;
   width: 100vw;
@@ -9,7 +8,7 @@
   transform: translateX(-50%);
 }
 
-.profile-page .profile-content.profile-progress-page .profile-progress-hero {
+:where(app-profile-shell) .profile-page .profile-content.profile-progress-page .profile-progress-hero {
   position: relative;
   isolation: isolate;
   display: flex;
@@ -27,7 +26,7 @@
   box-sizing: border-box;
 }
 
-.profile-progress-hero-copy {
+:where(app-profile-shell) .profile-progress-hero-copy {
   position: relative;
   z-index: 1;
   display: flex;
@@ -39,7 +38,7 @@
   text-shadow: 0 2px 16px rgb(0 0 0 / 56%);
 }
 
-.profile-progress-owner > img {
+:where(app-profile-shell) .profile-progress-owner > img {
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
@@ -47,8 +46,8 @@
   object-fit: cover;
 }
 
-.profile-page .profile-content.profile-progress-page .profile-progress-owner,
-.profile-page .profile-content.profile-map-detail .profile-progress-owner {
+:where(app-profile-shell) .profile-page .profile-content.profile-progress-page .profile-progress-owner,
+:where(app-profile-shell) .profile-page .profile-content.profile-map-detail .profile-progress-owner {
   display: inline-flex;
   min-height: 32px;
   align-items: center;
@@ -60,11 +59,11 @@
   line-height: 20px;
 }
 
-.profile-progress-owner-copy > small {
+:where(app-profile-shell) .profile-progress-owner-copy > small {
   display: none;
 }
 
-.profile-progress-hero h1.ww-detail-hero-title {
+:where(app-profile-shell) .profile-progress-hero h1.ww-detail-hero-title {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -77,7 +76,7 @@
   line-height: 1.25 !important;
 }
 
-.profile-progress-hero-subtitle {
+:where(app-profile-shell) .profile-progress-hero-subtitle {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -88,14 +87,14 @@
   line-height: 24px;
 }
 
-.profile-progress-hero-subtitle > span {
+:where(app-profile-shell) .profile-progress-hero-subtitle > span {
   width: 32px;
   height: 2px;
   flex: 0 0 32px;
   background: var(--color-accent);
 }
 
-.profile-progress-hero-copy > p {
+:where(app-profile-shell) .profile-progress-hero-copy > p {
   display: block;
   max-width: 480px;
   margin: 16px auto 0;
@@ -105,7 +104,7 @@
   line-height: 24px;
 }
 
-.profile-progress-summary {
+:where(app-profile-shell) .profile-progress-summary {
   width: 100%;
   margin: 0;
   padding: 0;
@@ -115,7 +114,7 @@
   box-sizing: border-box;
 }
 
-.profile-progress-summary-inner {
+:where(app-profile-shell) .profile-progress-summary-inner {
   display: flex;
   width: 70%;
   align-items: center;
@@ -126,7 +125,7 @@
   box-sizing: border-box;
 }
 
-.profile-progress-metrics {
+:where(app-profile-shell) .profile-progress-metrics {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -137,14 +136,14 @@
   line-height: 20px;
 }
 
-.profile-progress-metrics > div {
+:where(app-profile-shell) .profile-progress-metrics > div {
   display: flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
 }
 
-.profile-progress-metrics svg {
+:where(app-profile-shell) .profile-progress-metrics svg {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
@@ -155,28 +154,28 @@
   stroke-width: 2px;
 }
 
-.profile-progress-metrics dt {
+:where(app-profile-shell) .profile-progress-metrics dt {
   font-weight: 600;
 }
 
-.profile-progress-metrics dd {
+:where(app-profile-shell) .profile-progress-metrics dd {
   margin: 0;
   color: #757575;
 }
 
-.profile-progress-controls {
+:where(app-profile-shell) .profile-progress-controls {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
 }
 
-.profile-progress-sort-control {
+:where(app-profile-shell) .profile-progress-sort-control {
   position: relative;
 }
 
-.profile-progress-sort-trigger,
-.profile-progress-sort-direction {
+:where(app-profile-shell) .profile-progress-sort-trigger,
+:where(app-profile-shell) .profile-progress-sort-direction {
   display: flex;
   height: 40px;
   align-items: center;
@@ -194,23 +193,23 @@
   cursor: pointer;
 }
 
-.profile-progress-sort-trigger:hover,
-.profile-progress-sort-direction:hover {
+:where(app-profile-shell) .profile-progress-sort-trigger:hover,
+:where(app-profile-shell) .profile-progress-sort-direction:hover {
   background: #30343b;
 }
 
-.profile-progress-sort-label {
+:where(app-profile-shell) .profile-progress-sort-label {
   white-space: nowrap;
 }
 
-.profile-progress-sort-label > span {
+:where(app-profile-shell) .profile-progress-sort-label > span {
   font-weight: 400;
 }
 
-.profile-progress-sort-icon,
-.profile-progress-sort-chevron,
-.profile-progress-sort-direction svg,
-.profile-progress-sort-menu svg {
+:where(app-profile-shell) .profile-progress-sort-icon,
+:where(app-profile-shell) .profile-progress-sort-chevron,
+:where(app-profile-shell) .profile-progress-sort-direction svg,
+:where(app-profile-shell) .profile-progress-sort-menu svg {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
@@ -221,13 +220,13 @@
   stroke-width: 2px;
 }
 
-.profile-progress-sort-direction {
+:where(app-profile-shell) .profile-progress-sort-direction {
   width: 40px;
   flex: 0 0 40px;
   padding: 0;
 }
 
-.profile-progress-sort-menu {
+:where(app-profile-shell) .profile-progress-sort-menu {
   position: absolute;
   z-index: 20;
   top: 44px;
@@ -241,13 +240,13 @@
   box-sizing: border-box;
 }
 
-.profile-progress-sort-menu [role='listbox'] {
+:where(app-profile-shell) .profile-progress-sort-menu [role='listbox'] {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.profile-progress-sort-menu button {
+:where(app-profile-shell) .profile-progress-sort-menu button {
   display: flex;
   width: 100%;
   height: 40px;
@@ -267,20 +266,20 @@
   cursor: pointer;
 }
 
-.profile-progress-sort-menu button:hover,
-.profile-progress-sort-menu button:focus-visible {
+:where(app-profile-shell) .profile-progress-sort-menu button:hover,
+:where(app-profile-shell) .profile-progress-sort-menu button:focus-visible {
   background: #30343b;
 }
 
-.profile-progress-sort-menu button[aria-selected='true'] svg {
+:where(app-profile-shell) .profile-progress-sort-menu button[aria-selected='true'] svg {
   color: #2563eb;
 }
 
-.profile-progress-mobile-direction {
+:where(app-profile-shell) .profile-progress-mobile-direction {
   display: none !important;
 }
 
-.profile-progress-pagebar {
+:where(app-profile-shell) .profile-progress-pagebar {
   display: grid;
   width: 70%;
   min-height: 0;
@@ -293,15 +292,15 @@
   box-sizing: border-box;
 }
 
-.profile-progress-pagebar .profile-pagination {
+:where(app-profile-shell) .profile-progress-pagebar .profile-pagination {
   display: flex;
   grid-column: 2;
   align-items: center;
   gap: 4px;
 }
 
-.profile-progress-pagebar .profile-pagination button,
-.profile-progress-bottom-pagination .profile-pagination button {
+:where(app-profile-shell) .profile-progress-pagebar .profile-pagination button,
+:where(app-profile-shell) .profile-progress-bottom-pagination .profile-pagination button {
   display: flex;
   min-width: 36px;
   height: 36px;
@@ -319,25 +318,25 @@
   cursor: pointer;
 }
 
-.profile-progress-pagebar .profile-pagination button:hover:not(:disabled),
-.profile-progress-bottom-pagination .profile-pagination button:hover:not(:disabled) {
+:where(app-profile-shell) .profile-progress-pagebar .profile-pagination button:hover:not(:disabled),
+:where(app-profile-shell) .profile-progress-bottom-pagination .profile-pagination button:hover:not(:disabled) {
   background: #30343b;
 }
 
-.profile-progress-pagebar .profile-pagination button:disabled,
-.profile-progress-bottom-pagination .profile-pagination button:disabled {
+:where(app-profile-shell) .profile-progress-pagebar .profile-pagination button:disabled,
+:where(app-profile-shell) .profile-progress-bottom-pagination .profile-pagination button:disabled {
   color: #757575;
   cursor: default;
 }
 
-.profile-progress-pagebar .profile-pagination button.profile-page-number--active,
-.profile-progress-bottom-pagination .profile-pagination button.profile-page-number--active {
+:where(app-profile-shell) .profile-progress-pagebar .profile-pagination button.profile-page-number--active,
+:where(app-profile-shell) .profile-progress-bottom-pagination .profile-pagination button.profile-page-number--active {
   background: #2563eb;
   color: #f2f7fa;
 }
 
-.profile-progress-pagebar .profile-pagination svg,
-.profile-progress-bottom-pagination .profile-pagination svg {
+:where(app-profile-shell) .profile-progress-pagebar .profile-pagination svg,
+:where(app-profile-shell) .profile-progress-bottom-pagination .profile-pagination svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -347,7 +346,7 @@
   stroke-width: 2px;
 }
 
-.profile-progress-ellipsis {
+:where(app-profile-shell) .profile-progress-ellipsis {
   display: inline-flex;
   min-width: 24px;
   align-items: center;
@@ -357,7 +356,7 @@
   line-height: 20px;
 }
 
-.profile-progress-pagebar .profile-pagination-summary {
+:where(app-profile-shell) .profile-progress-pagebar .profile-pagination-summary {
   grid-column: 3;
   justify-self: end;
   margin: 0;
@@ -368,7 +367,7 @@
   text-align: right;
 }
 
-.profile-progress-grid {
+:where(app-profile-shell) .profile-progress-grid {
   display: flex;
   width: 70%;
   flex-direction: column;
@@ -377,7 +376,7 @@
   padding-top: 16px;
 }
 
-.profile-progress-card {
+:where(app-profile-shell) .profile-progress-card {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) 240px;
   grid-template-rows: auto auto;
@@ -391,7 +390,7 @@
   color: #f2f7fa;
 }
 
-.profile-progress-poster {
+:where(app-profile-shell) .profile-progress-poster {
   width: 150px;
   height: auto;
   aspect-ratio: 2 / 3;
@@ -402,20 +401,20 @@
   background: #1c1c1c;
 }
 
-.profile-progress-poster > a {
+:where(app-profile-shell) .profile-progress-poster > a {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.profile-progress-poster img {
+:where(app-profile-shell) .profile-progress-poster img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.profile-progress-poster > span {
+:where(app-profile-shell) .profile-progress-poster > span {
   display: grid;
   width: 100%;
   height: 100%;
@@ -427,7 +426,7 @@
   box-sizing: border-box;
 }
 
-.profile-progress-main {
+:where(app-profile-shell) .profile-progress-main {
   display: flex;
   min-width: 0;
   grid-column: 2;
@@ -436,7 +435,7 @@
   gap: 8px;
 }
 
-.profile-progress-title-row {
+:where(app-profile-shell) .profile-progress-title-row {
   display: flex;
   min-width: 0;
   align-items: baseline;
@@ -444,17 +443,17 @@
   gap: 16px;
 }
 
-.profile-progress-title-row > a {
+:where(app-profile-shell) .profile-progress-title-row > a {
   min-width: 0;
   color: #f2f7fa;
   text-decoration: none;
 }
 
-.profile-progress-title-row > a:hover {
+:where(app-profile-shell) .profile-progress-title-row > a:hover {
   color: var(--color-primary);
 }
 
-.profile-progress-card h2 {
+:where(app-profile-shell) .profile-progress-card h2 {
   overflow: hidden;
   margin: 0;
   font-size: 18px;
@@ -464,7 +463,7 @@
   white-space: nowrap;
 }
 
-.profile-progress-title-row > strong {
+:where(app-profile-shell) .profile-progress-title-row > strong {
   flex: 0 0 auto;
   color: #f2f7fa;
   font-size: 18px;
@@ -473,7 +472,7 @@
   line-height: 28px;
 }
 
-.profile-progress-main > .profile-progress-bar {
+:where(app-profile-shell) .profile-progress-main > .profile-progress-bar {
   height: 8px;
   overflow: hidden;
   margin: 0;
@@ -481,26 +480,26 @@
   background: var(--color-secondary);
 }
 
-.profile-progress-main > .profile-progress-bar i,
-.profile-progress-season-bar i {
+:where(app-profile-shell) .profile-progress-main > .profile-progress-bar i,
+:where(app-profile-shell) .profile-progress-season-bar i {
   display: block;
   height: 100%;
   border-radius: 9999px;
   background: var(--color-primary);
 }
 
-.profile-progress-main > .profile-progress-bar--complete i,
-.profile-progress-season--complete .profile-progress-season-bar i { background: rgb(34, 197, 94); }
+:where(app-profile-shell) .profile-progress-main > .profile-progress-bar--complete i,
+:where(app-profile-shell) .profile-progress-season--complete .profile-progress-season-bar i { background: rgb(34, 197, 94); }
 
-.profile-progress-details {
+:where(app-profile-shell) .profile-progress-details {
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding-top: 4px;
 }
 
-.profile-progress-count,
-.profile-progress-last-watched {
+:where(app-profile-shell) .profile-progress-count,
+:where(app-profile-shell) .profile-progress-last-watched {
   margin: 0;
   color: #757575;
   font-size: 14px;
@@ -508,27 +507,27 @@
   line-height: 20px;
 }
 
-.profile-progress-count strong {
+:where(app-profile-shell) .profile-progress-count strong {
   color: #f2f7fa;
   font-weight: 600;
 }
 
-.profile-progress-last-watched {
+:where(app-profile-shell) .profile-progress-last-watched {
   font-size: 12px;
   line-height: 18px;
 }
 
-.profile-progress-last-watched a {
+:where(app-profile-shell) .profile-progress-last-watched a {
   color: #f59e0b;
   font-weight: 600;
   text-decoration: none;
 }
 
-.profile-progress-last-watched a:hover {
+:where(app-profile-shell) .profile-progress-last-watched a:hover {
   text-decoration: underline;
 }
 
-.profile-progress-seasons-toggle {
+:where(app-profile-shell) .profile-progress-seasons-toggle {
   display: flex;
   min-height: 28px;
   align-items: center;
@@ -546,7 +545,7 @@
   cursor: pointer;
 }
 
-.profile-progress-seasons-toggle svg {
+:where(app-profile-shell) .profile-progress-seasons-toggle svg {
   width: 14px;
   height: 14px;
   fill: none;
@@ -556,7 +555,7 @@
   stroke-width: 2px;
 }
 
-.profile-progress-seasons {
+:where(app-profile-shell) .profile-progress-seasons {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -566,14 +565,14 @@
   background: #1c1c1c;
 }
 
-.profile-progress-season {
+:where(app-profile-shell) .profile-progress-season {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   align-items: center;
   gap: 4px 12px;
 }
 
-.profile-progress-season-heading {
+:where(app-profile-shell) .profile-progress-season-heading {
   display: flex;
   min-width: 0;
   align-items: baseline;
@@ -582,15 +581,15 @@
   grid-column: 1;
 }
 
-.profile-progress-season-heading > strong,
-.profile-progress-season-percent {
+:where(app-profile-shell) .profile-progress-season-heading > strong,
+:where(app-profile-shell) .profile-progress-season-percent {
   color: #f2f7fa;
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
 }
 
-.profile-progress-season-heading > small {
+:where(app-profile-shell) .profile-progress-season-heading > small {
   overflow: hidden;
   color: #757575;
   font-size: 12px;
@@ -600,7 +599,7 @@
   white-space: nowrap;
 }
 
-.profile-progress-season-bar {
+:where(app-profile-shell) .profile-progress-season-bar {
   height: 4px;
   overflow: hidden;
   grid-column: 1;
@@ -608,13 +607,13 @@
   background: var(--color-secondary);
 }
 
-.profile-progress-season-percent {
+:where(app-profile-shell) .profile-progress-season-percent {
   grid-column: 2;
   grid-row: 1 / span 2;
   text-align: right;
 }
 
-.profile-progress-season .profile-empty {
+:where(app-profile-shell) .profile-progress-season .profile-empty {
   grid-column: 1 / -1;
   margin: 0;
   color: #757575;
@@ -622,18 +621,18 @@
   line-height: 18px;
 }
 
-.profile-progress-next-episode {
+:where(app-profile-shell) .profile-progress-next-episode {
   position: relative;
   min-width: 0;
   grid-column: 3;
   grid-row: 1;
 }
 
-.profile-progress-next-heading {
+:where(app-profile-shell) .profile-progress-next-heading {
   display: none;
 }
 
-.profile-progress-next-link {
+:where(app-profile-shell) .profile-progress-next-link {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -642,11 +641,11 @@
   text-decoration: none;
 }
 
-.profile-progress-next-link:hover .profile-progress-next-title {
+:where(app-profile-shell) .profile-progress-next-link:hover .profile-progress-next-title {
   color: var(--color-primary);
 }
 
-.profile-progress-still {
+:where(app-profile-shell) .profile-progress-still {
   position: relative;
   display: block;
   width: 100%;
@@ -657,21 +656,21 @@
   background: #1c1c1c;
 }
 
-.profile-progress-still img {
+:where(app-profile-shell) .profile-progress-still img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.profile-progress-next-copy {
+:where(app-profile-shell) .profile-progress-next-copy {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 8px;
 }
 
-.profile-progress-next-coordinates {
+:where(app-profile-shell) .profile-progress-next-coordinates {
   overflow: hidden;
   grid-column: 2;
   grid-row: 1;
@@ -683,7 +682,7 @@
   white-space: nowrap;
 }
 
-.profile-progress-next-title {
+:where(app-profile-shell) .profile-progress-next-title {
   overflow: hidden;
   grid-column: 1;
   grid-row: 1;
@@ -695,7 +694,7 @@
   white-space: nowrap;
 }
 
-.profile-progress-next-meta {
+:where(app-profile-shell) .profile-progress-next-meta {
   display: flex;
   grid-column: 1 / -1;
   grid-row: 2;
@@ -708,13 +707,13 @@
   line-height: 18px;
 }
 
-.profile-progress-next-meta > span {
+:where(app-profile-shell) .profile-progress-next-meta > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.profile-progress-bottom-pagination {
+:where(app-profile-shell) .profile-progress-bottom-pagination {
   display: flex;
   width: 70%;
   justify-content: center;
@@ -723,34 +722,34 @@
   box-sizing: border-box;
 }
 
-.profile-progress-bottom-pagination .profile-pagination {
+:where(app-profile-shell) .profile-progress-bottom-pagination .profile-pagination {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
 @media (min-width: 801px) and (max-width: 1599px) {
-  .profile-progress-summary-inner,
-.profile-progress-pagebar,
-.profile-progress-grid,
-.profile-progress-bottom-pagination {
+  :where(app-profile-shell) .profile-progress-summary-inner,
+:where(app-profile-shell) .profile-progress-pagebar,
+:where(app-profile-shell) .profile-progress-grid,
+:where(app-profile-shell) .profile-progress-bottom-pagination {
     width: auto;
     margin-right: 80px;
     margin-left: 80px;
   }
 
-  .profile-page .profile-content.profile-progress-page .profile-progress-hero {
+  :where(app-profile-shell) .profile-page .profile-content.profile-progress-page .profile-progress-hero {
     padding-right: var(--content-margin);
     padding-left: var(--content-margin);
   }
 }
 
 @media (min-width: 801px) and (max-width: 1279px) {
-  .profile-progress-card {
+  :where(app-profile-shell) .profile-progress-card {
     grid-template-columns: 150px minmax(0, 1fr);
   }
 
-  .profile-progress-next-episode {
+  :where(app-profile-shell) .profile-progress-next-episode {
     width: 100%;
     max-width: 320px;
     grid-column: 2;
@@ -759,24 +758,24 @@
 }
 
 @media (max-width: 800px) {
-  .profile-page .profile-content.profile-progress-page {
+  :where(app-profile-shell) .profile-page .profile-content.profile-progress-page {
     left: 50%;
     width: 100vw;
     margin: 0;
     transform: translateX(-50%);
   }
 
-  .profile-page .profile-content.profile-progress-page .profile-progress-hero {
+  :where(app-profile-shell) .profile-page .profile-content.profile-progress-page .profile-progress-hero {
     height: auto;
     min-height: 0;
     padding: 32px;
   }
 
-  .profile-progress-hero-copy {
+  :where(app-profile-shell) .profile-progress-hero-copy {
     gap: 12px;
   }
 
-  .profile-progress-owner {
+  :where(app-profile-shell) .profile-progress-owner {
     gap: 12px;
     padding: 0;
     border: 0;
@@ -784,7 +783,7 @@
     text-align: left;
   }
 
-  .profile-progress-owner > img {
+  :where(app-profile-shell) .profile-progress-owner > img {
     width: 48px;
     height: 48px;
     flex-basis: 48px;
@@ -792,18 +791,18 @@
     box-shadow: 0 0 0 2px #2563eb;
   }
 
-  .profile-progress-owner-copy {
+  :where(app-profile-shell) .profile-progress-owner-copy {
     display: flex;
     flex-direction: column;
   }
 
-  .profile-progress-owner-copy > span {
+  :where(app-profile-shell) .profile-progress-owner-copy > span {
     font-size: 16px;
     font-weight: 600;
     line-height: 20px;
   }
 
-  .profile-progress-owner-copy > small {
+  :where(app-profile-shell) .profile-progress-owner-copy > small {
     display: block;
     color: #757575;
     font-size: 14px;
@@ -811,12 +810,12 @@
     line-height: 20px;
   }
 
-  .profile-progress-hero h1,
-.profile-progress-hero-copy > p {
+  :where(app-profile-shell) .profile-progress-hero h1,
+:where(app-profile-shell) .profile-progress-hero-copy > p {
     display: none;
   }
 
-  .profile-progress-summary-inner {
+  :where(app-profile-shell) .profile-progress-summary-inner {
     width: auto;
     justify-content: space-between;
     gap: 12px;
@@ -824,39 +823,39 @@
     padding: 12px 0;
   }
 
-  .profile-progress-metrics {
+  :where(app-profile-shell) .profile-progress-metrics {
     gap: 16px;
     font-size: 12px;
     line-height: 18px;
   }
 
-  .profile-progress-metrics > div {
+  :where(app-profile-shell) .profile-progress-metrics > div {
     gap: 4px;
   }
 
-  .profile-progress-metrics svg {
+  :where(app-profile-shell) .profile-progress-metrics svg {
     width: 14px;
     height: 14px;
     flex-basis: 14px;
   }
 
-  .profile-progress-controls {
+  :where(app-profile-shell) .profile-progress-controls {
     flex: 0 0 auto;
   }
 
-  .profile-progress-sort-trigger {
+  :where(app-profile-shell) .profile-progress-sort-trigger {
     width: 32px;
     height: 32px;
     padding: 0;
   }
 
-  .profile-progress-sort-label,
-.profile-progress-sort-chevron,
-.profile-progress-sort-direction {
+  :where(app-profile-shell) .profile-progress-sort-label,
+:where(app-profile-shell) .profile-progress-sort-chevron,
+:where(app-profile-shell) .profile-progress-sort-direction {
     display: none;
   }
 
-  .profile-progress-mobile-direction {
+  :where(app-profile-shell) .profile-progress-mobile-direction {
     display: flex !important;
     margin-top: 2px;
     border-top: 1px solid #30343b !important;
@@ -864,58 +863,58 @@
     font-weight: 500 !important;
   }
 
-  .profile-progress-pagebar {
+  :where(app-profile-shell) .profile-progress-pagebar {
     display: none;
   }
 
-  .profile-progress-grid,
-.profile-progress-bottom-pagination {
+  :where(app-profile-shell) .profile-progress-grid,
+:where(app-profile-shell) .profile-progress-bottom-pagination {
     width: auto;
     margin-right: 32px;
     margin-left: 32px;
   }
 
-  .profile-progress-card {
+  :where(app-profile-shell) .profile-progress-card {
     grid-template-columns: 64px minmax(0, 1fr);
     grid-template-rows: auto auto;
     gap: 12px;
     padding: 16px 0;
   }
 
-  .profile-progress-poster {
+  :where(app-profile-shell) .profile-progress-poster {
     width: 64px;
     grid-column: 1;
     grid-row: 1;
   }
 
-  .profile-progress-main {
+  :where(app-profile-shell) .profile-progress-main {
     grid-column: 2;
     grid-row: 1;
     gap: 8px;
   }
 
-  .profile-progress-card h2,
-.profile-progress-title-row > strong {
+  :where(app-profile-shell) .profile-progress-card h2,
+:where(app-profile-shell) .profile-progress-title-row > strong {
     font-size: 16px;
     line-height: 24px;
   }
 
-  .profile-progress-main > .profile-progress-bar {
+  :where(app-profile-shell) .profile-progress-main > .profile-progress-bar {
     height: 6px;
   }
 
-  .profile-progress-count,
-.profile-progress-last-watched {
+  :where(app-profile-shell) .profile-progress-count,
+:where(app-profile-shell) .profile-progress-last-watched {
     font-size: 12px;
     line-height: 18px;
   }
 
-  .profile-progress-seasons {
+  :where(app-profile-shell) .profile-progress-seasons {
     padding: 0;
     background: transparent;
   }
 
-  .profile-progress-next-episode {
+  :where(app-profile-shell) .profile-progress-next-episode {
     grid-column: 1 / -1;
     grid-row: 2;
     padding: 12px;
@@ -925,7 +924,7 @@
     box-sizing: border-box;
   }
 
-  .profile-progress-next-heading {
+  :where(app-profile-shell) .profile-progress-next-heading {
     display: block;
     margin-bottom: 8px;
     color: #f2f7fa;
@@ -934,59 +933,59 @@
     line-height: 18px;
   }
 
-  .profile-progress-next-link {
+  :where(app-profile-shell) .profile-progress-next-link {
     align-items: center;
     flex-direction: row;
     gap: 12px;
   }
 
-  .profile-progress-next-link > .profile-progress-still {
+  :where(app-profile-shell) .profile-progress-next-link > .profile-progress-still {
     width: 136px;
     flex: 0 0 136px;
   }
 
-  .profile-progress-next-copy {
+  :where(app-profile-shell) .profile-progress-next-copy {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .profile-progress-next-coordinates {
+  :where(app-profile-shell) .profile-progress-next-coordinates {
     order: 0;
   }
 
-  .profile-progress-next-title {
+  :where(app-profile-shell) .profile-progress-next-title {
     order: 1;
   }
 
-  .profile-progress-next-meta {
+  :where(app-profile-shell) .profile-progress-next-meta {
     width: 100%;
     order: 2;
   }
 }
 
 @media (max-width: 719px) {
-  .profile-page .profile-content.profile-progress-page .profile-progress-hero {
+  :where(app-profile-shell) .profile-page .profile-content.profile-progress-page .profile-progress-hero {
     padding: 32px 16px;
   }
 
-  .profile-progress-summary-inner {
+  :where(app-profile-shell) .profile-progress-summary-inner {
     margin-right: 16px;
     margin-left: 16px;
   }
 
-  .profile-progress-metrics {
+  :where(app-profile-shell) .profile-progress-metrics {
     gap: 8px;
   }
 
-  .profile-progress-grid,
-.profile-progress-bottom-pagination {
+  :where(app-profile-shell) .profile-progress-grid,
+:where(app-profile-shell) .profile-progress-bottom-pagination {
     margin-right: 16px;
     margin-left: 16px;
   }
 
-  .profile-progress-card {
+  :where(app-profile-shell) .profile-progress-card {
     column-gap: 16px;
   }
 }

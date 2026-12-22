@@ -1,0 +1,898 @@
+:where(app-profile-shell) .profile-type-switch-bar {
+  position: sticky;
+  z-index: 29;
+  top: 64px;
+}
+
+:where(app-profile-shell) .profile-type-switch {
+  display: grid;
+  width: var(--content-width);
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-profile-shell) .profile-type-switch button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0 !important;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-type-switch button:hover {
+  background: var(--color-secondary);
+}
+
+:where(app-profile-shell) .profile-type-switch .profile-type-active {
+  background: var(--color-primary);
+}
+
+:where(app-profile-shell) .profile-type-switch .profile-type-active:hover {
+  background: var(--color-primary-hover);
+}
+
+:where(app-profile-shell) .profile-type-switch svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+:where(app-profile-shell) .profile-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}
+
+:where(app-profile-shell) .profile-summary-card {
+  position: relative;
+  display: flex;
+  min-height: 126px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-summary-copy {
+  display: flex;
+  min-width: 100px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+:where(app-profile-shell) .profile-summary-copy > span,
+:where(app-profile-shell) .profile-summary-copy small {
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+:where(app-profile-shell) .profile-summary-copy strong {
+  color: var(--color-text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+:where(app-profile-shell) .profile-highlight {
+  position: relative;
+  display: flex;
+  width: 48%;
+  min-height: 92px;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #292929;
+}
+
+:where(app-profile-shell) .profile-highlight img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .66;
+}
+
+:where(app-profile-shell) .profile-highlight::after {
+  position: absolute;
+  inset: 20% 0 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 88%));
+  content: '';
+}
+
+:where(app-profile-shell) .profile-highlight > div {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  color: white;
+}
+
+:where(app-profile-shell) .profile-highlight-title-row {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+:where(app-profile-shell) .profile-highlight-title-row > strong {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+:where(app-profile-shell) .profile-highlight-title-row > span {
+  flex: 0 0 auto;
+}
+
+:where(app-profile-shell) .profile-highlight small {
+  color: #e5e5e5;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+:where(app-profile-shell) .profile-highlight strong,
+:where(app-profile-shell) .profile-highlight span {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-top-five-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+:where(app-profile-shell) .profile-top-five-empty-slot {
+  display: grid;
+  grid-column: auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  aspect-ratio: 2 / 3;
+  box-sizing: border-box;
+  place-items: center;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text-tertiary);
+  font-size: 56px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+:where(app-profile-shell) .profile-top-five-edit-button {
+  flex: 0 0 auto;
+}
+
+:where(app-profile-shell) .profile-top-five-dialog {
+  display: flex;
+  width: min(1400px, 100%);
+  max-height: min(90vh, 850px);
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+:where(app-profile-shell) .profile-top-five-dialog > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+:where(app-profile-shell) .profile-top-five-dialog h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+:where(app-profile-shell) .profile-top-five-dialog > header p {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+:where(app-profile-shell) .profile-top-five-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  touch-action: pan-y;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-card.cdk-drag-preview {
+  z-index: 1300;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  cursor: grabbing;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-card.cdk-drag-placeholder {
+  opacity: .28;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-grid.cdk-drop-list-dragging .profile-top-five-editor-card:not(.cdk-drag-placeholder),
+:where(app-profile-shell) .profile-top-five-editor-card.cdk-drag-animating {
+  transition: transform 250ms cubic-bezier(0, 0, .2, 1);
+}
+
+:where(app-profile-shell) .profile-top-five-editor-rank {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+:where(app-profile-shell) .profile-top-five-editor-poster {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  flex: 0 0 auto;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  text-align: center;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-media {
+  position: relative;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-remove {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-like);
+  border-radius: var(--radius-sm);
+  background: var(--color-like);
+  color: #fff;
+  cursor: pointer;
+  transition: filter 150ms ease;
+}
+
+:where(app-profile-shell) .profile-top-five-dialog .profile-top-five-editor-remove {
+  border: 1px solid var(--color-like) !important;
+  background: var(--color-like) !important;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-remove:hover {
+  filter: brightness(1.08);
+}
+
+:where(app-profile-shell) .profile-top-five-editor-remove svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-copy strong {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-copy span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-top-five-editor-empty-slot {
+  display: grid;
+  grid-column: auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  aspect-ratio: 2 / 3;
+  box-sizing: border-box;
+  place-items: center;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text-tertiary);
+  font-size: 56px;
+  font-weight: 300;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+:where(app-profile-shell) .profile-top-five-editor-empty-slot:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+:where(app-profile-shell) .profile-top-five-search-backdrop {
+  position: fixed;
+  z-index: 1300;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: max(16px, 30vh) 16px 24px;
+  background: rgb(5 21 30 / 54%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: profile-top-five-search-in 180ms ease-out both;
+}
+
+:where(app-profile-shell) .profile-top-five-search {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+}
+
+:where(app-profile-shell) .profile-top-five-search-form {
+  position: relative;
+  z-index: 1;
+  top: auto;
+  left: auto;
+  display: flex;
+  width: 100%;
+  height: 52px;
+  gap: 10px;
+  padding: 0 6px 0 16px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 35%);
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+:where(app-profile-shell) .profile-top-five-search-form input {
+  width: 100%;
+  min-width: 0;
+  height: 50px;
+  flex: 1 1 auto;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  caret-color: var(--color-primary);
+  font: inherit;
+  font-size: 16px;
+}
+
+:where(app-profile-shell) .profile-top-five-search-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-top-five-search-close:hover {
+  background: var(--color-secondary);
+  color: var(--color-text);
+}
+
+:where(app-profile-shell) .profile-top-five-search-close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+:where(app-profile-shell) .profile-top-five-search-results {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  width: 100%;
+  max-height: min(360px, calc(70dvh - 56px));
+  overflow-y: auto;
+  margin-top: 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  box-shadow: var(--shadow-lg);
+  opacity: 1;
+  transform: none;
+  transition: none;
+  pointer-events: auto;
+}
+
+:where(app-profile-shell) .profile-top-five-search-result {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-top-five-search-result:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+:where(app-profile-shell) .profile-top-five-search-results .search-feedback {
+  margin: 0;
+  padding: var(--space-3) var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+@keyframes profile-top-five-search-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+:where(app-profile-shell) .profile-top-five-dialog > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+@media (max-width: 800px) {
+  :where(app-profile-shell) .profile-top-five-dialog {
+    max-height: calc(100dvh - 32px);
+    padding: 16px;
+  }
+
+  :where(app-profile-shell) .profile-top-five-editor-grid {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(5, minmax(150px, 1fr));
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  :where(app-profile-shell) .profile-top-five-search-backdrop {
+    padding-top: max(16px, 20vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(app-profile-shell) .profile-top-five-editor-grid.cdk-drop-list-dragging .profile-top-five-editor-card:not(.cdk-drag-placeholder),
+:where(app-profile-shell) .profile-top-five-editor-card.cdk-drag-animating {
+    transition: none;
+  }
+
+  :where(app-profile-shell) .profile-top-five-search-backdrop,
+:where(app-profile-shell) .profile-top-five-editor-empty-slot {
+    animation: none;
+    transition: none;
+  }
+}
+
+:where(app-profile-shell) .profile-top-five-card,
+:where(app-profile-shell) .profile-top-five-meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+:where(app-profile-shell) .profile-top-five-content-link {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+}
+
+:where(app-profile-shell) .profile-top-five-content-link:focus-visible,
+:where(app-profile-shell) .profile-overview-review-poster-link:focus-visible,
+:where(app-profile-shell) .profile-highlight-content-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+:where(app-profile-shell) .profile-highlight-content-link {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-poster-fallback {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 12px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-rank {
+  position: absolute;
+  z-index: 6;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  width: 24px;
+  height: 28px;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--color-primary);
+  color: white;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+}
+
+:where(app-profile-shell) .profile-top-five-meta {
+  gap: 3px;
+  padding: 8px 2px 0;
+}
+
+:where(app-profile-shell) .profile-top-five-meta strong {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-top-five-meta span {
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-top-five-rating {
+  pointer-events: none;
+  gap: var(--space-1);
+}
+
+:where(app-profile-shell) .profile-top-five-rating svg {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 1em;
+}
+
+:where(app-profile-shell) .profile-recent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px 20px;
+}
+
+:where(app-profile-shell) .profile-recent-card {
+  display: flex;
+  min-width: 0;
+  min-height: 88px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-profile-shell) .profile-recent-poster {
+  position: relative;
+  display: block;
+  width: 54px;
+  height: 76px;
+  flex: 0 0 54px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-secondary);
+}
+
+:where(app-profile-shell) .profile-recent-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-recent-poster > span {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: 4px;
+  color: var(--color-text-tertiary);
+  font-size: 9px;
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-recent-info {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+}
+
+:where(app-profile-shell) .profile-recent-info strong {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-recent-info span,
+:where(app-profile-shell) .profile-recent-info small {
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+  line-height: 17px;
+}
+
+:where(app-profile-shell) .profile-rating-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: -4px 0 var(--space-4);
+  color: #c5c5c5;
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-rating-summary span {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+@media (max-width: 800px) {
+
+  :where(app-profile-shell) .profile-type-switch {
+    width: auto;
+    gap: 8px;
+    margin-inline: 16px;
+    padding: 8px 0;
+  }
+
+  :where(app-profile-shell) .profile-type-switch button {
+    min-height: 42px;
+    font-size: 12px;
+  }
+
+  :where(app-profile-shell) .profile-summary-grid {
+    display: flex;
+    overflow-x: auto;
+    gap: 10px;
+    margin-inline: -16px;
+    padding: 16px;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+
+  :where(app-profile-shell) .profile-summary-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  :where(app-profile-shell) .profile-summary-card {
+    min-width: 276px;
+    min-height: 106px;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    scroll-snap-align: start;
+  }
+
+  :where(app-profile-shell) .profile-summary-copy {
+    min-width: 88px;
+  }
+
+  :where(app-profile-shell) .profile-summary-copy > span,
+:where(app-profile-shell) .profile-summary-copy small {
+    font-size: 9px;
+    line-height: 14px;
+  }
+
+  :where(app-profile-shell) .profile-summary-copy strong {
+    font-size: 18px;
+    line-height: 22px;
+  }
+
+  :where(app-profile-shell) .profile-highlight {
+    width: 51%;
+    min-height: 82px;
+  }
+
+  :where(app-profile-shell) .profile-highlight > div {
+    padding: 6px;
+  }
+
+  :where(app-profile-shell) .profile-top-five-grid {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 0 16px 8px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  :where(app-profile-shell) .profile-top-five-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  :where(app-profile-shell) .profile-top-five-card {
+    min-width: 98px;
+    flex: 0 0 98px;
+    scroll-snap-align: start;
+  }
+
+  :where(app-profile-shell) .profile-top-five-empty-slot {
+    min-width: 98px;
+    flex: 0 0 98px;
+  }
+
+  :where(app-profile-shell) .profile-rank {
+    top: 6px;
+    left: 6px;
+    width: 21px;
+    height: 25px;
+    font-size: 13px;
+  }
+
+  :where(app-profile-shell) .profile-top-five-meta {
+    padding-top: 5px;
+  }
+
+  :where(app-profile-shell) .profile-top-five-meta strong {
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  :where(app-profile-shell) .profile-top-five-meta span {
+    font-size: 9px;
+  }
+
+  :where(app-profile-shell) .profile-recent-grid {
+    grid-template-columns: 1fr;
+  }
+
+  :where(app-profile-shell) .profile-recent-card {
+    min-height: 76px;
+    gap: 10px;
+    padding: 8px 0;
+  }
+
+  :where(app-profile-shell) .profile-recent-poster {
+    width: 46px;
+    height: 65px;
+    flex-basis: 46px;
+  }
+
+  :where(app-profile-shell) .profile-recent-info strong {
+    font-size: 12px;
+    line-height: 17px;
+  }
+
+  :where(app-profile-shell) .profile-recent-info span,
+:where(app-profile-shell) .profile-recent-info small {
+    font-size: 10px;
+    line-height: 14px;
+  }
+}
+
+@media (max-width: 390px) {
+
+  :where(app-profile-shell) .profile-type-switch {
+    gap: 4px;
+    padding-block: 13px;
+  }
+
+  :where(app-profile-shell) .profile-summary-grid {
+    padding-bottom: 0;
+    scroll-padding-inline: 16px;
+  }
+
+  :where(app-profile-shell) .profile-summary-card {
+    min-height: 114px;
+  }
+
+  :where(app-profile-shell) .profile-summary-card {
+    min-width: calc(100vw - 32px);
+    flex-basis: calc(100vw - 32px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  :where(app-profile-shell) .profile-home-genre-label,
+:where(app-profile-shell) .profile-home-genre-bar,
+:where(app-profile-shell) .profile-home-genre-percent,
+:where(app-profile-shell) .profile-rating-chart-column,
+:where(app-profile-shell) .profile-rating-chart-bar,
+:where(app-profile-shell) .profile-rating-chart-tooltip,
+:where(app-profile-shell) .profile-rating-chart-labels > span {
+    transition: none;
+  }
+}

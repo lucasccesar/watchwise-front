@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { NEVER, of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
@@ -12,19 +12,34 @@ import { SearchApiService } from '../../../search-content/data-access/search-api
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
 import { type EpisodeRatingsGrid, ProfileApiService } from '../../data-access/profile-api.service';
-import { ProfileComponent } from './profile.component';
+import { type ProfileSection, ProfileShellState } from '../../state/profile-shell.state';
+import { ProfileEpisodeMapShowComponent } from '../profile-episode-map-show/profile-episode-map-show.component';
+import { ProfileHistoryComponent } from '../profile-history/profile-history.component';
+import { ProfileOverviewComponent } from '../profile-overview/profile-overview.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 
-function createProfilePage(summary: Record<string, unknown>) {
+const sectionComponents = {
+  'episode-ratings-map-show': ProfileEpisodeMapShowComponent,
+  history: ProfileHistoryComponent,
+  profile: ProfileOverviewComponent,
+} satisfies Partial<Record<ProfileSection, unknown>>;
+
+function createProfilePage(summary: Record<string, unknown>, section: keyof typeof sectionComponents = 'profile') {
   const diaryApi = {
     getDiaryPage: vi.fn().mockReturnValue(of({ content: [], page: 1, size: 30, totalElements: 0, totalPages: 0, hasNext: false })),
     getUserReviewsPage: vi.fn().mockReturnValue(of({ content: [] })),
     getAllDiaryEntries: vi.fn().mockReturnValue(of([])),
   };
   const profileApi = { getSummary: vi.fn().mockReturnValue(of(summary)) };
+  const paramMap = convertToParamMap({});
+  const queryParamMap = convertToParamMap({ mode: 'EPISODE' });
+  const data = { profileSection: section };
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { paramMap: NEVER, data: NEVER, snapshot: { paramMap: { get: () => null } } } },
+    { provide: ActivatedRoute, useValue: {
+      paramMap: of(paramMap), queryParamMap: of(queryParamMap), data: of(data),
+      snapshot: { paramMap, queryParamMap, data },
+    } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: Router, useValue: {} },
@@ -37,12 +52,14 @@ function createProfilePage(summary: Record<string, unknown>) {
     { provide: ContentApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: ConfirmationDialogService, useValue: {} },
+    ProfileShellState,
   ] });
-  const page = runInInjectionContext(injector, () => new ProfileComponent()) as any;
-  page.profile.set({ id: 'viewer', username: 'viewer', name: 'Viewer' });
-  page.mode.set('EPISODE');
-  page.section.set('profile');
-  page.loadSection('viewer');
+  const state = injector.get(ProfileShellState);
+  state.selectRoute('viewer', 'viewer', section);
+  const page = runInInjectionContext(injector, () => new sectionComponents[section]()) as any;
+  if (section === 'profile') {
+    state.setResolved({ id: 'viewer', username: 'viewer', name: 'Viewer' }, 'SELF', 'ready');
+  }
   return { page, diaryApi, profileApi };
 }
 
@@ -59,7 +76,7 @@ describe('Profile episode summary', () => {
   };
 
   it('caches linked episode cells, sparse coordinates and per-season averages for the selected rating mode', () => {
-    const { page } = createProfilePage({});
+    const { page } = createProfilePage({}, 'episode-ratings-map-show');
     page.episodeGrid.set(episodeGrid);
 
     const personal = page.episodeMapView();
@@ -76,7 +93,7 @@ describe('Profile episode summary', () => {
   });
 
   it('uses coordinate lookups for the share matrix and preserves its weighted community average', () => {
-    const { page } = createProfilePage({});
+    const { page } = createProfilePage({}, 'episode-ratings-map-show');
     const episodes = [...episodeGrid.episodes];
     const find = vi.spyOn(episodes, 'find');
     page.episodeGrid.set({ ...episodeGrid, episodes });
@@ -101,7 +118,7 @@ describe('Profile episode summary', () => {
   });
 
   it('caches history day groups and series options while retaining a selected option from another page', () => {
-    const { page } = createProfilePage({});
+    const { page } = createProfilePage({}, 'history');
     page.diary.set({ content: [
       { id: 'one', watchedDate: '2026-11-18T12:00:00', content: { seriesTmdbId: '1399', runtimeMinutes: 40 }, card: { title: 'Show' } },
       { id: 'two', watchedDate: '2026-11-18', content: { seriesTmdbId: '1399', runtimeMinutes: 20 }, card: { title: 'Show' } },

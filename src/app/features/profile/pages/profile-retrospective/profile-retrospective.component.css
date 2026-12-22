@@ -1,0 +1,558 @@
+:where(app-profile-shell) .profile-panel h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+:where(app-profile-shell) .profile-two-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+:where(app-profile-shell) .profile-panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-panel h2 {
+  margin-bottom: var(--space-4);
+  font-size: 18px;
+}
+
+:where(app-profile-shell) .profile-genre-row {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) 2fr auto;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-genre-row > div {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: #30343b;
+}
+
+:where(app-profile-shell) .profile-genre-row i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+}
+
+:where(app-profile-shell) .profile-genre-row i[data-color='1'] { background: #10b981; }
+
+:where(app-profile-shell) .profile-genre-row i[data-color='2'] { background: #8b5cf6; }
+
+:where(app-profile-shell) .profile-genre-row i[data-color='3'] { background: #f59e0b; }
+
+:where(app-profile-shell) .profile-genre-row strong {
+  min-width: 24px;
+  font-size: var(--font-size-xs);
+  text-align: right;
+}
+
+:where(app-profile-shell) .profile-rating-bars {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: end;
+  gap: 7px;
+  min-height: 114px;
+}
+
+:where(app-profile-shell) .profile-rating-bars > div {
+  display: flex;
+  height: 110px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  color: #b8b8b8;
+  font-size: 10px;
+}
+
+:where(app-profile-shell) .profile-rating-bars i {
+  display: flex;
+  width: 100%;
+  height: 76px;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 5px 5px 0 0;
+  background: #30343b;
+}
+
+:where(app-profile-shell) .profile-rating-bars b {
+  display: block;
+  width: 100%;
+  min-height: 3px;
+  border-radius: 5px 5px 0 0;
+  background: var(--color-primary);
+}
+
+:where(app-profile-shell) .profile-rating-bars small {
+  font-size: 9px;
+}
+
+:where(app-profile-shell) .profile-period-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-period-nav button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-edition-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-edition-switch button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: #aaa;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-edition-switch .profile-edition-active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+:where(app-profile-shell) .profile-stats-page {
+  padding-top: 0;
+}
+
+:where(app-profile-shell) .profile-review-hero {
+  position: relative;
+  left: 50%;
+  display: grid;
+  width: calc(100vw - 15px);
+  min-height: 432px;
+  align-items: center;
+  justify-items: center;
+  overflow: hidden;
+  margin: 0 0 0 calc(-50vw + 7.5px);
+  padding: 48px 24px 52px;
+  border-bottom: 1px solid var(--color-border);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(74 34 29 / 72%) 0%, rgb(28 20 20 / 92%) 48%, #181818 100%),
+    var(--color-surface-secondary);
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-review-hero--month {
+  min-height: 398px;
+  padding: 32px 24px 64px;
+}
+
+:where(app-profile-shell) .profile-review-hero--year {
+  min-height: 430px;
+  padding: 32px 24px 64px;
+}
+
+:where(app-profile-shell) .profile-review-hero--all-time {
+  min-height: 432px;
+  padding: 52px 24px 48px;
+}
+
+:where(app-profile-shell) .profile-review-hero::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #181818 0%, rgb(24 24 24 / 38%) 30%, rgb(24 24 24 / 38%) 70%, #181818 100%), linear-gradient(0deg, #181818 0%, transparent 35%, rgb(24 24 24 / 22%) 100%);
+  content: '';
+  pointer-events: none;
+}
+
+:where(app-profile-shell) .profile-review-hero-posters {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  padding-inline: max(7vw, calc((100vw - 1160px) / 2));
+}
+
+:where(app-profile-shell) .profile-review-hero-posters img {
+  width: clamp(100px, 15vw, 220px);
+  height: clamp(150px, 24vw, 320px);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius-md);
+  box-shadow: 0 18px 58px rgb(0 0 0 / 52%);
+  object-fit: cover;
+  opacity: .72;
+}
+
+:where(app-profile-shell) .profile-review-hero-posters img:nth-child(1) { transform: rotate(-8deg) translateY(16px); }
+
+:where(app-profile-shell) .profile-review-hero-posters img:nth-child(2) { transform: rotate(5deg) translateY(-10px); }
+
+:where(app-profile-shell) .profile-review-hero-posters img:nth-child(3) { transform: rotate(8deg) translateY(16px); }
+
+:where(app-profile-shell) .profile-review-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 640px;
+  color: #fff;
+}
+
+:where(app-profile-shell) .profile-review-hero-copy > span {
+  display: inline-flex;
+  height: 32px;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius-full);
+  background: rgb(16 18 23 / 72%);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-profile-shell) .profile-review-hero-owner > img {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+}
+
+:where(app-profile-shell) .profile-review-hero-owner > img {
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-review-hero-copy h1 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+
+:where(app-profile-shell) .profile-review-title-primary {
+  font-size: 72px;
+  line-height: 90px;
+}
+
+:where(app-profile-shell) .profile-review-title-secondary {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 32px;
+}
+
+:where(app-profile-shell) .profile-review-hero-copy p {
+  max-width: 500px;
+  margin: 16px auto 0;
+  color: #e1e1e1;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+:where(app-profile-shell) .profile-review-controls {
+  display: flex;
+  min-height: 74px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-profile-shell) .profile-review-controls > span:empty {
+  min-width: 1px;
+}
+
+:where(app-profile-shell) .profile-review-controls--all-time {
+  position: relative;
+  left: 50%;
+  width: 100vw;
+  justify-content: center;
+  margin-left: -50vw;
+}
+
+:where(app-profile-shell) .profile-review-controls--all-time .profile-edition-switch {
+  display: grid;
+  width: min(720px, calc(100vw - var(--content-margin) - var(--content-margin)));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+:where(app-profile-shell) .profile-review-controls--all-time .profile-edition-switch button {
+  min-height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-review-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 26px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+:where(app-profile-shell) .profile-review-overview--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:where(app-profile-shell) .profile-review-overview article {
+  display: flex;
+  min-height: 122px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 22px;
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-review-overview.profile-review-overview--all-time {
+  position: relative;
+  left: 50%;
+  width: 100vw;
+  margin: 0 0 0 -50vw;
+  border: 0;
+  border-block: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-border);
+}
+
+:where(app-profile-shell) .profile-review-overview--all-time article {
+  min-height: 174px;
+  align-items: center;
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-review-overview article span {
+  color: #aeb3bc;
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-review-overview article strong {
+  font-size: clamp(25px, 3vw, 36px);
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+:where(app-profile-shell) .profile-review-overview--all-time article small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+:where(app-profile-shell) .profile-review-averages {
+  position: relative;
+  left: 50%;
+  width: 100vw;
+  min-height: 470px;
+  margin: 0 0 28px -50vw;
+  padding: 80px var(--content-margin);
+  border-block: 1px solid var(--color-border);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-review-averages > header {
+  margin: 0 auto 48px;
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-review-averages > header h2 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 30px);
+}
+
+:where(app-profile-shell) .profile-review-averages > header p {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-review-average-stack {
+  display: flex;
+  max-width: 720px;
+  align-items: stretch;
+  gap: 16px;
+  margin: 0 auto;
+}
+
+:where(app-profile-shell) .profile-review-average-stack article {
+  display: flex;
+  min-height: 182px;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-review-average-stack article span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-review-average-stack article strong {
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.15;
+}
+
+:where(app-profile-shell) .profile-review-average-stack article small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-review-average-stack > svg {
+  width: 48px;
+  height: 24px;
+  flex: 0 0 48px;
+  align-self: center;
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+:where(app-profile-shell) .profile-review-activity-list {
+  display: flex;
+  flex-direction: column;
+}
+
+:where(app-profile-shell) .profile-review-activity-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-profile-shell) .profile-review-activity-row > img,
+:where(app-profile-shell) .profile-review-poster-fallback {
+  width: 44px;
+  height: 62px;
+  border-radius: var(--radius-sm);
+  background: var(--color-secondary);
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-review-activity-row > div,
+:where(app-profile-shell) .profile-ranked-row > div,
+:where(app-profile-shell) .profile-companion-list article > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+:where(app-profile-shell) .profile-review-activity-row > div strong,
+:where(app-profile-shell) .profile-ranked-row > div strong,
+:where(app-profile-shell) .profile-companion-list article > div strong {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-review-activity-row > div span,
+:where(app-profile-shell) .profile-review-activity-row time,
+:where(app-profile-shell) .profile-ranked-row > div small,
+:where(app-profile-shell) .profile-ranked-row > div span,
+:where(app-profile-shell) .profile-companion-list article > div small {
+  color: #aeb3bc;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-review-activity-row time {
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-review-score,
+:where(app-profile-shell) .profile-ranked-row > b {
+  min-width: 32px;
+  color: #c5d8ff;
+  text-align: right;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-review-first-last {
+  margin: 24px 0;
+}
+
+:where(app-profile-shell) .profile-review-featured {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+:where(app-profile-shell) .profile-review-featured > img,
+:where(app-profile-shell) .profile-review-featured > .profile-review-poster-fallback {
+  width: 112px;
+  height: 166px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-review-featured > div > small {
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:where(app-profile-shell) .profile-review-featured h2 {
+  margin: 7px 0 4px;
+  font-size: 18px;
+}
+
+:where(app-profile-shell) .profile-review-featured > div > span {
+  color: #b4b4b4;
+  font-size: var(--font-size-xs);
+}

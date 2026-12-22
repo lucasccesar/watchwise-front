@@ -1,0 +1,520 @@
+/* Full-width bands and centered content follow the Profile prototype. */
+
+:where(app-profile-shell) .profile-page--overview .profile-type-switch {
+  width: min(70vw, 1334px);
+  margin: 0 auto;
+  padding: 12px 0;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 0 !important;
+}
+
+:where(app-profile-shell) .profile-overview-content {
+  width: 100%;
+  margin: 0;
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-summary-grid {
+  padding-right: var(--profile-overview-inline-padding);
+  padding-left: var(--profile-overview-inline-padding);
+  box-sizing: border-box;
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0;
+  padding: 48px var(--profile-overview-inline-padding);
+  box-sizing: border-box;
+  background: var(--color-surface);
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-section-heading {
+  min-height: 28px;
+  margin-bottom: 0;
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-section-heading h2 {
+  font-size: 18px;
+  line-height: 28px;
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-overview-recent-section,
+:where(app-profile-shell) .profile-overview-content .profile-ratings-section {
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-home-genre-section {
+  background: var(--color-surface);
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-overview-reviews-section {
+  padding-bottom: 64px;
+  background: var(--color-surface);
+}
+
+:where(app-profile-shell) .profile-overview-content--series .profile-overview-recent-section,
+:where(app-profile-shell) .profile-overview-content--series .profile-ratings-section {
+  background: var(--color-surface);
+}
+
+:where(app-profile-shell) .profile-overview-content--series .profile-home-genre-section,
+:where(app-profile-shell) .profile-overview-content--series .profile-overview-reviews-section {
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-ratings-section {
+  margin-top: 0;
+}
+
+@media (max-width: 800px) {
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch {
+    width: 100%;
+    margin: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content {
+    width: 100%;
+    margin: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-grid {
+    margin-inline: 0;
+    padding-inline: 16px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-section {
+    padding: 32px 16px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-overview-reviews-section {
+    padding-bottom: 40px;
+  }
+}
+
+/* The overview follows the desktop, notebook, tablet, and mobile Profile references. */
+
+@media (min-width: 801px) {
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch-bar {
+    padding: 12px 80px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch {
+    display: grid !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+    margin: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch > button {
+    height: 44px !important;
+    min-height: 44px !important;
+    gap: 8px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    line-height: 20px !important;
+  }
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch > button svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy {
+    gap: 4px;
+    padding: 0 24px;
+    box-sizing: border-box;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy > span {
+    color: var(--color-tertiary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy strong {
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 38px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy small {
+    color: var(--color-tertiary);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight {
+    min-height: 182px;
+    margin-block: -48px;
+    overflow: hidden;
+    border-radius: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight img {
+    opacity: 1;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight::after {
+    inset: auto 0 0;
+    height: 70%;
+    background: linear-gradient(180deg, rgb(24 24 24 / 0%) 0%, rgb(24 24 24 / 85%) 100%);
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight > div {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    gap: 4px;
+    padding: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight small {
+    width: fit-content;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--color-primary);
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight strong,
+:where(app-profile-shell) .profile-overview-content .profile-highlight span {
+    color: var(--color-text);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-section-heading h2 {
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 28px;
+  }
+
+  :where(app-profile-shell) .profile-section-heading-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-top-five-card {
+    gap: 12px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-top-five-meta {
+    gap: 0;
+    padding: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-rank {
+    top: 0;
+    left: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px 0 8px 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 24px;
+    box-shadow: none;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-top-five-card:nth-child(1) .profile-rank {
+    background: var(--color-accent);
+    color: var(--color-surface);
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-top-five-card:nth-child(2) .profile-rank {
+    background: #c0c0c0;
+    color: var(--color-surface);
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-top-five-card:nth-child(3) .profile-rank {
+    background: #cd7f32;
+    color: var(--color-surface);
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-recent-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-recent-card {
+    gap: 12px;
+    padding: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-recent-info {
+    padding-top: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-ratings-section {
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 1600px) {
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch-bar {
+    padding-right: var(--content-margin);
+    padding-left: var(--content-margin);
+  }
+}
+
+@media (max-width: 800px) {
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch-bar {
+    padding: 8px 0 0;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch {
+    display: grid !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+    margin: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch > button {
+    height: 44px !important;
+    min-height: 44px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+  }
+
+  :where(app-profile-shell) .profile-page--overview .profile-type-switch > button svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+}
+
+:where(app-profile-shell) .profile-home-genre-item[data-color='0'] { --genre-color: var(--color-chartb-1); }
+
+:where(app-profile-shell) .profile-home-genre-item[data-color='1'] { --genre-color: var(--color-chartb-3); }
+
+:where(app-profile-shell) .profile-home-genre-item[data-color='2'] { --genre-color: var(--color-chartb-4); }
+
+:where(app-profile-shell) .profile-home-genre-item[data-color='3'] { --genre-color: var(--color-chartb-5); }
+
+:where(app-profile-shell) .profile-home-genre-item[data-color='4'] { --genre-color: var(--color-chartb-2); }
+
+:where(app-profile-shell) .profile-home-genre-item[data-color='5'] { --genre-color: var(--color-chartb-6); }
+
+@media (max-width: 800px) {
+  :where(app-profile-shell) .profile-overview-content .profile-summary-grid {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    margin: 0;
+    padding: 16px 0 0 32px;
+    scroll-padding-inline: 32px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    background: var(--color-surface-secondary);
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-grid::after {
+    flex: 0 0 4px;
+    content: '';
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-card {
+    display: grid;
+    min-width: 0;
+    min-height: 112px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 0 0 calc(50% - 22px);
+    gap: 0;
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    scroll-snap-align: start;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-card + .profile-summary-card {
+    border-left: 1px solid var(--color-border);
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy {
+    min-width: 0;
+    align-items: center;
+    gap: 4px;
+    padding: 16px 8px;
+    text-align: center;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy > span {
+    color: var(--color-tertiary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy strong {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 30px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-copy small {
+    color: var(--color-tertiary);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight {
+    width: auto;
+    min-height: 112px;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight img {
+    opacity: 1;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight::after {
+    inset: auto 0 0;
+    height: 70%;
+    background: linear-gradient(180deg, rgb(24 24 24 / 0%) 0%, rgb(24 24 24 / 85%) 100%);
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight > div {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    gap: 4px;
+    padding: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight small {
+    width: fit-content;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--color-primary);
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-highlight strong,
+:where(app-profile-shell) .profile-overview-content .profile-highlight span {
+    color: var(--color-text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-pagination {
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 0 12px;
+    background: var(--color-surface-secondary);
+  }
+}
+
+@media (max-width: 600px) {
+  :where(app-profile-shell) .profile-overview-content .profile-summary-grid {
+    padding-left: 16px;
+    scroll-padding-inline: 16px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-summary-card {
+    flex-basis: calc(100% - 16px);
+  }
+}
+
+@media (min-width: 601px) and (max-width: 800px) {
+  :where(app-profile-shell) .profile-overview-content .profile-section {
+    padding-right: 32px;
+    padding-left: 32px;
+  }
+}
+
+@media (max-width: 800px) {
+  :where(app-profile-shell) .profile-overview-content .profile-section-heading {
+    min-height: 24px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-section-heading h2 {
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+
+  :where(app-profile-shell) .profile-page--overview .profile-section-heading-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-section {
+    gap: 16px;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-section-heading {
+    margin-bottom: 0;
+  }
+
+  :where(app-profile-shell) .profile-overview-content .profile-overview-reviews-section {
+    gap: 8px;
+  }
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-summary-grid .profile-summary-card .profile-highlight::after {
+  inset: 0;
+  height: auto;
+  background: linear-gradient(
+    180deg,
+    rgba(24, 24, 24, 0.12) 0%,
+    rgba(24, 24, 24, 0.3) 50%,
+    rgba(24, 24, 24, 0.8) 70%,
+    rgb(24, 24, 24) 100%
+  );
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-summary-grid .profile-summary-card .profile-highlight img {
+  opacity: 1;
+}
+
+:where(app-profile-shell) .profile-overview-content .profile-summary-grid .profile-highlight-title-row > span {
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}

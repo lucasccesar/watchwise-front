@@ -1,9 +1,9 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
-import { NEVER, Subject, of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
@@ -15,7 +15,8 @@ import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { ListsApiService } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService } from '../../../picks/data-access/picks-api.service';
 import { ProfileApiService } from '../../../profile/data-access/profile-api.service';
-import { ProfileComponent } from '../../../profile/pages/profile/profile.component';
+import { ProfileCollectionsComponent } from '../../../profile/pages/profile-collections/profile-collections.component';
+import { ProfileShellState } from '../../../profile/state/profile-shell.state';
 import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService, WatchlistView } from '../../data-access/watchlist-api.service';
 import { WatchlistComponent } from './watchlist.component';
@@ -33,8 +34,12 @@ function setup(mode: 'watchlist' | 'profile', response = of(view(rawGenres))) {
     getGenreOptions: vi.fn().mockReturnValue(of(previousGenres)),
   };
   const toast = { error: vi.fn() };
+  const data = { profileSection: 'watchlist' };
+  const paramMap = convertToParamMap({});
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { paramMap: NEVER, data: NEVER, queryParamMap: navigation.queryParamMap } },
+    { provide: ActivatedRoute, useValue: {
+      paramMap: of(paramMap), data: of(data), queryParamMap: navigation.queryParamMap, snapshot: { paramMap, data },
+    } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: Router, useValue: navigation },
@@ -42,12 +47,18 @@ function setup(mode: 'watchlist' | 'profile', response = of(view(rawGenres))) {
     { provide: ConfirmationDialogService, useValue: {} },
     { provide: WatchlistApiService, useValue: api },
     { provide: HomeApiService, useValue: { getHomeSummary: () => of({ latestWatchedBackdropPath: null }) } },
+    ProfileShellState,
     ...[ContentApiService, DiaryApiService, ListsApiService, PicksApiService, ProfileApiService, SearchApiService]
       .map(provide => ({ provide, useValue: {} })),
   ] });
   const page = runInInjectionContext(injector,
-    () => mode === 'watchlist' ? new WatchlistComponent() : new ProfileComponent()) as any;
-  return { page, api, toast };
+    () => mode === 'watchlist' ? new WatchlistComponent() : new ProfileCollectionsComponent()) as any;
+  const state = injector.get(ProfileShellState);
+  const resolveOwner = (id: string) => {
+    state.selectRoute('viewer', id, 'watchlist');
+    state.setResolved({ id, username: id }, id === 'viewer' ? 'SELF' : 'NOT_FOLLOWING', 'ready');
+  };
+  return { page, api, toast, resolveOwner };
 }
 
 describe('Watchlist genre options', () => {
@@ -105,10 +116,8 @@ describe('Watchlist genre options', () => {
   });
 
   it('preserves independent genre pagination on Profile', () => {
-    const { page, api } = setup('profile');
-    page.profile.set({ id: 'viewer' });
-    page.section.set('watchlist');
-    page.loadSection('viewer');
+    const { page, api, resolveOwner } = setup('profile');
+    resolveOwner('viewer');
     page.watchlistGenre.set('Drama');
     page.loadSection('viewer');
 
@@ -122,12 +131,8 @@ describe('Watchlist genre options', () => {
 
 describe('Watchlist session-independent genre menus', () => {
   it.each(['watchlist', 'profile'] as const)('clears a stale %s menu on a legacy response without making an auxiliary request', (mode) => {
-    const { page, api } = setup(mode);
-    if (mode === 'profile') {
-      page.profile.set({ id: 'viewer' });
-      page.section.set('watchlist');
-      page.loadSection('viewer');
-    }
+    const { page, api, resolveOwner } = setup(mode);
+    if (mode === 'profile') resolveOwner('viewer');
     const genres = () => mode === 'profile' ? page.watchlistGenreOptions() : page.genreOptions();
     expect(genres()).toEqual(previousGenres);
     api.getView.mockReturnValue(of({ content: [], totalPages: 1 }));
@@ -140,13 +145,10 @@ describe('Watchlist session-independent genre menus', () => {
 
   it('ignores an older watchlist response when the profile changes owner', () => {
     const old = new Subject<WatchlistView>();
-    const { page, api } = setup('profile', old as never);
-    page.section.set('watchlist');
-    page.profile.set({ id: 'owner-a' });
-    page.loadSection('owner-a');
+    const { page, api, resolveOwner } = setup('profile', old as never);
+    resolveOwner('owner-a');
     api.getView.mockReturnValue(of(view(['Nova'])));
-    page.profile.set({ id: 'owner-b' });
-    page.loadSection('owner-b');
+    resolveOwner('owner-b');
     old.next(view(['Antiga']) as WatchlistView);
     expect(page.watchlistGenreOptions()).toEqual(['Nova']);
     expect(api.getView.mock.calls.every(([, opts]) => opts.includeGenreOptions === true && opts.size === page.pageSize)).toBe(true);

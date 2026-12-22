@@ -1,0 +1,613 @@
+:where(app-profile-shell) .profile-score {
+  display: grid;
+  min-width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+:where(app-profile-shell) .profile-review-card {
+  display: block;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+:where(app-profile-shell) .profile-review-card:hover,
+:where(app-profile-shell) .profile-review-card:focus-visible,
+:where(app-profile-shell) .profile-review-card:has(a:focus-visible) {
+  border-color: var(--color-primary);
+  background: var(--color-secondary);
+}
+
+:where(app-profile-shell) .profile-review-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+:where(app-profile-shell) .profile-review-poster {
+  position: relative;
+  width: 48px;
+  height: 68px;
+  flex: 0 0 48px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+:where(app-profile-shell) .profile-review-poster-link,
+:where(app-profile-shell) .profile-review-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+:where(app-profile-shell) .profile-review-poster img {
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-review-title > .profile-review-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+}
+
+:where(app-profile-shell) .profile-review-title strong {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-review-title strong a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-review-title strong a:hover,
+:where(app-profile-shell) .profile-review-title strong a:focus-visible {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+:where(app-profile-shell) .profile-review-title span,
+:where(app-profile-shell) .profile-review-card > small {
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-review-title b {
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-review-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: var(--space-3) 0;
+  color: #dedede;
+  font-size: var(--font-size-sm);
+  line-height: 21px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+:where(app-profile-shell) .profile-history-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-history-summary {
+  position: relative;
+  left: 0;
+  width: calc(100% + 160px);
+  margin-left: -80px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-inline: 80px;
+  box-sizing: border-box;
+}
+
+:where(app-profile-shell) .profile-history-summary-track {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  height: 123px;
+}
+
+:where(app-profile-shell) .profile-history-summary-track > article {
+  height: 123px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+:where(app-profile-shell) .profile-history-summary-track > article > svg {
+  width: 36px;
+  height: 36px;
+  justify-self: center;
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+:where(app-profile-shell) .profile-history-metric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-history-metric strong {
+  color: var(--color-text);
+}
+
+:where(app-profile-shell) .profile-history-metric small {
+  color: #929292;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+:where(app-profile-shell) .profile-history-summary-spacer { display: none; }
+
+:where(app-profile-shell) .profile-history-summary-pagination { display: none; }
+
+:where(app-profile-shell) .profile-history-mobile-summary { display: none; }
+
+:where(app-profile-shell) .profile-history-summary article {
+  display: flex;
+  min-width: 0;
+  min-height: 124px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px var(--space-4);
+  border-right: 1px solid var(--color-border);
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-history-summary article:last-child {
+  border-right: 0;
+}
+
+:where(app-profile-shell) .profile-history-summary article {
+  min-height: 123px;
+}
+
+:where(app-profile-shell) .profile-history-summary strong {
+  overflow: hidden;
+  font-size: 19px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-history-summary span {
+  color: #aaa;
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+}
+
+:where(app-profile-shell) .profile-history-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-profile-shell) .profile-history-filters label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-history-filters select,
+:where(app-profile-shell) .profile-history-filters input {
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+  font: inherit;
+}
+
+:where(app-profile-shell) .profile-collapse-days {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-collapse-days:hover,
+:where(app-profile-shell) .profile-history-day-toggle:hover {
+  background: var(--color-secondary);
+}
+
+:where(app-profile-shell) .profile-history-filters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 90px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-profile-shell) .profile-history-filters label {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 5px;
+}
+
+:where(app-profile-shell) .profile-history-results {
+  height: 60px;
+  min-height: 60px;
+  padding: 11px 0;
+  box-sizing: border-box;
+}
+
+:where(app-profile-shell) .profile-history-results .profile-pagination {
+  justify-content: flex-start;
+}
+
+:where(app-profile-shell) .profile-history-list {
+  gap: 22px;
+}
+
+:where(app-profile-shell) .profile-history-day > h2 {
+  margin: 18px 0 4px;
+  color: #c4c4c4;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+:where(app-profile-shell) .profile-history-day-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-history-day-toggle span {
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+:where(app-profile-shell) .profile-history-day-toggle strong {
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-history-day-toggle small {
+  margin-left: auto;
+  color: #aaa;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+:where(app-profile-shell) .profile-history-card {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-profile-shell) .profile-history-poster {
+  position: relative;
+  display: block;
+  width: 68px;
+  height: 96px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-secondary);
+}
+
+:where(app-profile-shell) .profile-history-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-history-body h2,
+:where(app-profile-shell) .profile-history-body h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+:where(app-profile-shell) .profile-history-body p {
+  margin: 5px 0 0;
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+:where(app-profile-shell) .profile-history-body .profile-history-review {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+:where(app-profile-shell) .profile-history-body > small {
+  display: block;
+  margin-top: 6px;
+  color: #aaa;
+  font-size: 11px;
+}
+
+:where(app-profile-shell) .profile-review-grid--page {
+  grid-template-columns: 1fr;
+}
+
+:where(app-profile-shell) .profile-review-grid--page .profile-review-card p {
+  -webkit-line-clamp: 5;
+}
+
+:where(app-profile-shell) .profile-load-more {
+  display: block;
+  min-height: 42px;
+  margin: 20px auto 0;
+  padding: 0 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-load-more:hover {
+  background: var(--color-secondary);
+}
+
+@media (max-width: 800px) {
+
+  :where(app-profile-shell) .profile-score {
+    min-width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+
+  :where(app-profile-shell) .profile-review-card {
+    padding: 12px;
+    border-radius: 10px;
+  }
+
+  :where(app-profile-shell) .profile-review-grid:not(.profile-review-grid--page) {
+    display: flex;
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 0 16px 8px;
+    scroll-snap-type: x mandatory;
+  }
+
+  :where(app-profile-shell) .profile-review-grid:not(.profile-review-grid--page) .profile-review-card {
+    min-width: 280px;
+    scroll-snap-align: start;
+  }
+
+  :where(app-profile-shell) .profile-history-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :where(app-profile-shell) .profile-history-summary article {
+    padding-inline: 8px;
+  }
+
+  :where(app-profile-shell) .profile-history-summary strong {
+    font-size: 16px;
+  }
+
+  :where(app-profile-shell) .profile-history-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :where(app-profile-shell) .profile-history-summary article {
+    min-height: 68px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  :where(app-profile-shell) .profile-history-summary {
+    left: 0;
+    display: block;
+    width: calc(100% + 32px);
+    height: 150px;
+    margin-left: -16px;
+    padding: 8px 0 0;
+    border-bottom: 0;
+  }
+
+  :where(app-profile-shell) .profile-history-summary-track {
+    display: grid;
+    height: 108px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    overflow: hidden;
+    padding: 0 32px;
+    box-sizing: border-box;
+  }
+
+  :where(app-profile-shell) .profile-history-summary-track > article {
+    height: 104px;
+    min-height: 104px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  :where(app-profile-shell) .profile-history-summary-track > article > svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  :where(app-profile-shell) .profile-history-summary-pagination {
+    display: flex;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  :where(app-profile-shell) .profile-history-summary-pagination button {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #555;
+    cursor: pointer;
+  }
+
+  :where(app-profile-shell) .profile-history-summary-pagination button.profile-summary-page--active {
+    background: var(--color-primary);
+  }
+
+  :where(app-profile-shell) .profile-history-filters { display: none; }
+
+  :where(app-profile-shell) .profile-history-results {
+    position: relative;
+    left: 0;
+    display: flex;
+    width: calc(100% + 32px);
+    height: 57px;
+    min-height: 57px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: stretch;
+    margin-left: -16px;
+    padding: 0 16px;
+    box-sizing: border-box;
+  }
+
+  :where(app-profile-shell) .profile-history-mobile-summary {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 18px;
+    color: #aaa;
+    font-size: 12px;
+  }
+
+  :where(app-profile-shell) .profile-history-mobile-summary > span { white-space: nowrap; }
+
+  :where(app-profile-shell) .profile-history-mobile-summary strong {
+    color: var(--color-text);
+    font-size: 15px;
+  }
+
+  :where(app-profile-shell) .profile-history-mobile-summary .profile-toolbar-filter-trigger {
+    margin-left: auto;
+  }
+
+  :where(app-profile-shell) .profile-history-results > .profile-pagination,
+:where(app-profile-shell) .profile-history-results > .profile-pagination-summary,
+:where(app-profile-shell) .profile-history-results > .profile-collapse-days { display: none; }
+
+  :where(app-profile-shell) .profile-history-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  :where(app-profile-shell) .profile-history-results {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :where(app-profile-shell) .profile-history-results .profile-pagination {
+    justify-content: center;
+  }
+
+  :where(app-profile-shell) .profile-history-card {
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 10px 0;
+  }
+
+  :where(app-profile-shell) .profile-history-poster {
+    width: 54px;
+    height: 76px;
+  }
+
+  :where(app-profile-shell) .profile-history-body h2 {
+    font-size: 13px;
+  }
+
+  :where(app-profile-shell) .profile-history-body p {
+    font-size: 10px;
+  }
+
+  :where(app-profile-shell) .profile-review-grid--page {
+    display: grid;
+  }
+}
+
+@media (max-width: 600px) {
+
+  :where(app-profile-shell) .profile-history-summary-track {
+    display: flex;
+    overflow-x: auto;
+    padding: 0 16px;
+    scroll-padding-inline: 16px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  :where(app-profile-shell) .profile-history-summary-track::-webkit-scrollbar { display: none; }
+
+  :where(app-profile-shell) .profile-history-summary-track > article {
+    min-width: 0;
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+  }
+}

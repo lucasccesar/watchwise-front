@@ -1,0 +1,60 @@
+:where(app-profile-shell) .profile-map-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: 32px;
+}
+
+:where(app-profile-shell) .profile-map-summary {
+  position: relative;
+  left: 0;
+  width: calc(100% + 160px);
+  min-height: 72px;
+  margin-left: -80px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-map-summary dl,
+:where(app-profile-shell) .profile-map-summary dl > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+:where(app-profile-shell) .profile-map-summary dt,
+:where(app-profile-shell) .profile-map-summary dd {
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:where(app-profile-shell) .profile-map-summary dd {
+  color: #aaa;
+}
+
+@media (max-width: 800px) {
+
+  :where(app-profile-shell) .profile-map-summary {
+    left: 0;
+    width: calc(100% + 32px);
+    margin-left: -16px;
+  }
+
+  :where(app-profile-shell) .profile-map-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 0;
+  }
+
+  :where(app-profile-shell) .profile-map-summary {
+    min-height: 56px;
+  }
+
+  :where(app-profile-shell) .profile-map-summary dt,
+:where(app-profile-shell) .profile-map-summary dd {
+    font-size: 12px;
+    line-height: 18px;
+  }
+}

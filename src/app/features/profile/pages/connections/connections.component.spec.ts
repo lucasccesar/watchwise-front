@@ -10,29 +10,33 @@ import { SearchApiService } from '../../../search-content/data-access/search-api
 import { ProfileApiService } from '../../data-access/profile-api.service';
 import { ConnectionsComponent } from './connections.component';
 import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
+import { ProfileShellState } from '../../state/profile-shell.state';
 
 const viewer = { id: 'viewer', username: 'Viewer' };
 const peer = { id: 'peer', username: 'peer', name: 'Peer', profilePicture: null } as FollowingUser;
 const page = { content: [peer], page: 1, size: 20, totalElements: 1, totalPages: 1, hasNext: false };
 
-function open(username: string, initialPage = page, initialQuery = {}) {
+function open(username: string, initialPage = page, initialQuery = {}, state = new ProfileShellState()) {
   const params = new BehaviorSubject(convertToParamMap({ username }));
   const data = new BehaviorSubject({ connectionsMode: 'following' });
   const mutation = new Subject<void>();
   const setFollow = vi.fn(() => mutation);
   const getFollowing = vi.fn((_userId: string, _page: number): Observable<ContentPageResult<FollowingUser>> => of(initialPage));
   const navigation = createQueryNavigation(initialQuery);
+  const search = vi.fn(() => of({ users: [{ id: 'other', username: 'other' }] }));
+  const getUser = vi.fn();
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { paramMap: params, data, queryParamMap: navigation.queryParamMap } },
+    { provide: ActivatedRoute, useValue: { parent: { paramMap: params }, data, queryParamMap: navigation.queryParamMap } },
     { provide: Router, useValue: navigation },
     { provide: AuthSessionService, useValue: { user: () => viewer, ensureUser: () => of(viewer) } },
-    { provide: SearchApiService, useValue: { search: () => of({ users: [{ id: 'other', username: 'other' }] }) } },
+    { provide: SearchApiService, useValue: { search } },
     { provide: ContentApiService, useValue: { getFollowing } },
-    { provide: ProfileApiService, useValue: { setFollow } },
+    { provide: ProfileApiService, useValue: { setFollow, getUser } },
     { provide: ToastNotificationsService, useValue: { error: vi.fn() } },
+    { provide: ProfileShellState, useValue: state },
   ] });
   const component = runInInjectionContext(injector, () => new ConnectionsComponent());
-  return { component, setFollow, mutation, params, getFollowing, navigation, destroy: () => injector.destroy() };
+  return { component, setFollow, mutation, params, getFollowing, navigation, search, getUser, destroy: () => injector.destroy() };
 }
 
 describe('ConnectionsComponent following ownership', () => {
@@ -101,6 +105,29 @@ describe('ConnectionsComponent following ownership', () => {
     expect(work.getFollowing.mock.calls).toEqual([[viewer.id, 1], [viewer.id, 2], [viewer.id, 2]]);
     expect(work.component['page']()?.page).toBe(2);
     expect(work.component['page']()?.content).toEqual([next]);
+    work.destroy();
+  });
+
+  it('reuses resolved shell identity without an extra search or getUser', () => {
+    const state = new ProfileShellState();
+    state.selectRoute(viewer.id, 'other', 'profile');
+    state.setResolved({ id: 'canonical-id', username: 'other' }, 'NOT_FOLLOWING', 'ready');
+    const work = open('other', page, {}, state);
+    expect(work.getFollowing).toHaveBeenCalledExactlyOnceWith('canonical-id', 1);
+    expect(work.search).not.toHaveBeenCalled();
+    expect(work.getUser).not.toHaveBeenCalled();
+    work.destroy();
+  });
+
+  it('resolves a cold entry by search alone and reuses that ID on subsequent pages', () => {
+    const state = new ProfileShellState();
+    const work = open('other', { ...page, totalPages: 2, hasNext: true }, {}, state);
+    state.selectRoute(viewer.id, 'other', 'following');
+    work.component['goToPage'](2);
+    expect(work.getFollowing.mock.calls).toEqual([['other', 1], ['other', 2]]);
+    expect(work.search).toHaveBeenCalledExactlyOnceWith('other', 'USER');
+    expect(work.getUser).not.toHaveBeenCalled();
+    expect(state.identity()).toBeNull();
     work.destroy();
   });
 });

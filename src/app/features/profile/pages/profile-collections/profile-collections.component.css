@@ -1,0 +1,353 @@
+:where(app-profile-shell) .profile-list-card h2,
+:where(app-profile-shell) .profile-pick-card h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+:where(app-profile-shell) .profile-data-toolbar {
+  position: relative;
+  left: 0;
+  display: flex;
+  width: calc(100% + 160px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-left: -80px;
+  padding: 12px 80px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-list-toolbar,
+:where(app-profile-shell) .profile-watchlist-toolbar {
+  min-height: 90px;
+}
+
+:where(app-profile-shell) .profile-list-toolbar {
+  min-height: 89px;
+}
+
+:where(app-profile-shell) .profile-picks-toolbar {
+  min-height: 70px;
+}
+
+:where(app-profile-shell) .profile-data-toolbar-count {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+:where(app-profile-shell) .profile-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:where(app-profile-shell) .profile-toolbar-select,
+:where(app-profile-shell) .profile-toolbar-direction,
+:where(app-profile-shell) .profile-watchlist-type button {
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+:where(app-profile-shell) .profile-toolbar-select {
+  max-width: 188px;
+  padding: 0 12px;
+}
+
+:where(app-profile-shell) .profile-toolbar-direction {
+  display: grid;
+  width: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-toolbar-direction:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+:where(app-profile-shell) .profile-watchlist-stats {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 16px;
+}
+
+:where(app-profile-shell) .profile-watchlist-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-watchlist-stats svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #b7c0cd;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+:where(app-profile-shell) .profile-watchlist-type {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+:where(app-profile-shell) .profile-watchlist-type button {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-watchlist-type button.profile-toolbar-choice--active {
+  background: var(--color-secondary);
+  font-weight: 700;
+}
+
+:where(app-profile-shell) .profile-picks-create {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 26px;
+  line-height: 1;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-toolbar-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+:where(app-profile-shell) .profile-list-grid,
+:where(app-profile-shell) .profile-picks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+:where(app-profile-shell) .profile-list-card {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-list-preview {
+  display: flex;
+  height: 116px;
+  overflow: hidden;
+  background: #232323;
+}
+
+:where(app-profile-shell) .profile-list-preview img {
+  width: 25%;
+  height: 100%;
+  flex: 0 0 25%;
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-list-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+}
+
+:where(app-profile-shell) .profile-list-copy h2 {
+  font-size: 16px;
+}
+
+:where(app-profile-shell) .profile-list-copy p {
+  overflow: hidden;
+  margin: 0;
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-list-copy small,
+:where(app-profile-shell) .profile-list-copy span,
+:where(app-profile-shell) .profile-pick-card small {
+  color: #aaa;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+:where(app-profile-shell) .profile-poster-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  color: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-poster-card > strong,
+:where(app-profile-shell) .profile-poster-card > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-poster-card > small {
+  color: #aaa;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-pick-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-pick-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #aaa;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-pick-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:where(app-profile-shell) .profile-pick-answers > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-pick-answers strong {
+  color: #c9c9c9;
+}
+
+:where(app-profile-shell) .profile-pick-answers span {
+  overflow: hidden;
+  color: #aaa;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+
+  :where(app-profile-shell) .profile-data-toolbar {
+    left: 0;
+    width: calc(100% + 32px);
+    min-height: 69px;
+    justify-content: flex-end;
+    margin-left: -16px;
+    padding: 10px 16px;
+  }
+
+  :where(app-profile-shell) .profile-list-toolbar .profile-data-toolbar-count,
+:where(app-profile-shell) .profile-toolbar-controls--desktop {
+    display: none;
+  }
+
+  :where(app-profile-shell) .profile-watchlist-toolbar {
+    justify-content: space-between;
+  }
+
+  :where(app-profile-shell) .profile-watchlist-stats {
+    min-width: 0;
+    gap: 12px;
+  }
+
+  :where(app-profile-shell) .profile-watchlist-stats > span {
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  :where(app-profile-shell) .profile-watchlist-stats svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  :where(app-profile-shell) .profile-picks-toolbar {
+    justify-content: space-between;
+  }
+
+  :where(app-profile-shell) .profile-list-grid,
+:where(app-profile-shell) .profile-picks-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  :where(app-profile-shell) .profile-list-preview {
+    height: 96px;
+  }
+
+  :where(app-profile-shell) .profile-poster-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  :where(app-profile-shell) .profile-poster-card {
+    font-size: 11px;
+  }
+
+  :where(app-profile-shell) .profile-poster-card .profile-poster {
+    border-radius: 6px;
+  }
+
+  :where(app-profile-shell) .profile-pick-card {
+    gap: 10px;
+    padding: 12px;
+  }
+}

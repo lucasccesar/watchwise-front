@@ -1,0 +1,128 @@
+@if (status() === 'error' || status() === 'private') {
+  <section class="profile-state profile-state--error">
+    <h2>{{ status() === 'private' ? copy.privateProfile : copy.loadError }}</h2>
+    <button type="button" (click)="retry()">{{ copy.retry }}</button>
+  </section>
+} @else if (status() === 'ready') {
+  @switch (section()) {
+    @case ('history') {
+      <section class="profile-content profile-section-page">
+        @if (diary(); as data) {
+          <header class="profile-subpage-hero profile-subpage-hero--compact"><app-responsive-banner [path]="profile()?.banner" fallbackPath="" />
+            <div class="profile-subpage-hero-copy">
+              <a class="profile-subpage-owner" [routerLink]="selectedSectionUrl('')">
+                @if (profile()?.profilePicture; as picture) { <img [src]="picture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }
+                {{ userName() }}
+              </a>
+              <h1 class="ww-detail-hero-title">{{ copy.tabs.history }}</h1>
+              <p class="profile-subpage-accent">{{ formatCount(allTime()?.totalEpisodesWatched ?? 0) }} {{ copy.episodes }} · {{ formatCount(allTime()?.totalMoviesWatched ?? 0) }} {{ copy.movies.toLocaleLowerCase() }}</p>
+              <p>{{ copy.historyDescription }}</p>
+            </div>
+          </header>
+          <section class="profile-history-summary" aria-label="{{ copy.historySummary }}">
+            <div #historySummaryGrid class="profile-history-summary-track" (scroll)="updateHistorySummarySlide($event)">
+              <article>
+                <div class="profile-history-metric"><span>{{ copy.episodesWatched }}</span><strong>{{ formatCount(allTime()?.totalEpisodesWatched ?? 0) }}</strong><small>assistidos</small></div>
+                <svg viewBox="0 0 24 24" role="img" [attr.aria-label]="copy.series"><path d="m7 3 5 5 5-5M5 21h14a2 2 0 0 0 2-2v-7a7 7 0 0 0-7-7h-4a7 7 0 0 0-7 7v7a2 2 0 0 0 2 2Z" /></svg>
+                <div class="profile-history-metric"><span>{{ copy.seriesTimeWatched }}</span><strong>{{ formatDuration(allTime()?.totalMinutesWatchedEpisodes ?? 0) }}</strong><small>tempo assistido</small></div>
+              </article>
+              <article>
+                <div class="profile-history-metric"><span>{{ copy.moviesWatched }}</span><strong>{{ formatCount(allTime()?.totalMoviesWatched ?? 0) }}</strong><small>assistidos</small></div>
+                <svg viewBox="0 0 24 24" role="img" [attr.aria-label]="copy.movies"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4" /></svg>
+                <div class="profile-history-metric"><span>{{ copy.movieTimeWatched }}</span><strong>{{ formatDuration(allTime()?.totalMinutesWatchedMovies ?? 0) }}</strong><small>tempo assistido</small></div>
+              </article>
+              <span class="profile-history-summary-spacer" aria-hidden="true"></span>
+            </div>
+            <nav class="profile-summary-pagination profile-history-summary-pagination" aria-label="Resumo do histórico">
+              <button type="button" [class.profile-summary-page--active]="historySummarySlide() === 0" [attr.aria-pressed]="historySummarySlide() === 0" aria-label="Resumo 1 de 2" (click)="selectHistorySummarySlide(0)"></button>
+              <button type="button" [class.profile-summary-page--active]="historySummarySlide() === 1" [attr.aria-pressed]="historySummarySlide() === 1" aria-label="Resumo 2 de 2" (click)="selectHistorySummarySlide(1)"></button>
+            </nav>
+          </section>
+          <div class="profile-history-filters ww-filter-surface" aria-label="{{ copy.historyFilters }}">
+            <label>{{ copy.type }}<select aria-label="{{ copy.type }}" [value]="historyType()" (change)="setHistoryType($any($event.target).value)" data-ww-select-trigger><option value="ALL">{{ copy.filterAll }}</option><option value="MOVIE">{{ copy.movies }}</option><option value="EPISODE">{{ copy.series }}</option></select></label>
+            <label>{{ copy.seriesFilter }}<select aria-label="{{ copy.seriesFilter }}" [value]="historySeries()" (change)="setHistorySeries($any($event.target).value)" data-ww-select-trigger><option value="">{{ copy.allSeries }}</option>@for (option of historySeriesOptionsView(); track option.id) { <option [value]="option.id">{{ option.title }}</option> }</select></label>
+            <label>{{ copy.ratingFilter }}<select aria-label="{{ copy.ratingFilter }}" [value]="historyScore()" (change)="setHistoryScore($any($event.target).value)" data-ww-select-trigger><option value="">{{ copy.anyRating }}</option>@for (score of ratingScores; track score) { <option [value]="score">{{ score }}/10</option> }</select></label>
+            <label>{{ copy.dateFrom }}<input type="date" [value]="historyDateFrom()" (change)="setHistoryDate('from', $any($event.target).value)" /></label>
+            <label>{{ copy.dateTo }}<input type="date" [value]="historyDateTo()" (change)="setHistoryDate('to', $any($event.target).value)" /></label>
+            <label>{{ copy.sortBy }}<select aria-label="{{ copy.sortBy }}" [value]="historySort()" (change)="setHistorySort($any($event.target).value)" data-ww-select-trigger><option value="NEWEST">{{ copy.newest }}</option><option value="OLDEST">{{ copy.oldest }}</option><option value="RATING_DESC">{{ copy.highestRated }}</option><option value="RATING_ASC">{{ copy.lowestRated }}</option></select></label>
+          </div>
+          <div class="profile-history-results">
+            <div class="profile-history-mobile-summary">
+              <span><strong>{{ data.content.length | number }}</strong> {{ copy.plays }}</span>
+              <span><strong>{{ formatDuration(historyPageRuntime()) }}</strong> assistidos</span>
+              <button class="profile-toolbar-filter-trigger" type="button" [attr.aria-label]="copy.historyFilters" [attr.aria-expanded]="profileFiltersOpen()" aria-haspopup="dialog" (click)="toggleProfileFilters()" data-ww-select-trigger><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7L4 5Z" /></svg></button>
+            </div>
+            <nav class="profile-pagination" aria-label="{{ copy.historyPagination }}">
+              <button type="button" [disabled]="currentPage() === 1" [attr.aria-label]="copy.previousPage" (click)="previousPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
+              @for (page of pageNumbers(data.totalPages); track page) { <button type="button" [class.profile-page-number--active]="page === currentPage()" [attr.aria-current]="page === currentPage() ? 'page' : null" (click)="goToPage(page)">{{ page }}</button> }
+              <button type="button" [disabled]="!data.hasNext" [attr.aria-label]="copy.nextPage" (click)="nextPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
+            </nav>
+            <p class="profile-pagination-summary">{{ copy.showingRange.replace('{start}', asText(historyRangeStart())).replace('{end}', asText(historyRangeEnd())).replace('{total}', asText(data.totalElements)) }} {{ copy.plays }}</p>
+            @if (historyGroupsView().length) { <button class="profile-collapse-days" type="button" (click)="toggleHistoryDayGroups()">{{ allHistoryDaysCollapsed() ? copy.expandDays : copy.collapseDays }}</button> }
+          </div>
+          @if (profileFiltersOpen()) {
+            <app-dialog-backdrop placement="bottom" (dismiss)="closeProfileFilters()">
+              <section class="profile-toolbar-dialog ww-dialog-panel" role="dialog" appModalFocus (modalDismiss)="closeProfileFilters()" aria-modal="true" aria-labelledby="profile-history-filter-title" (click)="$event.stopPropagation()">
+                <header><h2 id="profile-history-filter-title">{{ copy.historyFilters }}</h2></header>
+                <label>{{ copy.type }}<select [value]="historyType()" (change)="setHistoryType($any($event.target).value)" data-ww-select-trigger><option value="ALL">{{ copy.filterAll }}</option><option value="MOVIE">{{ copy.movies }}</option><option value="EPISODE">{{ copy.series }}</option></select></label>
+                <label>{{ copy.seriesFilter }}<select [value]="historySeries()" (change)="setHistorySeries($any($event.target).value)" data-ww-select-trigger><option value="">{{ copy.allSeries }}</option>@for (option of historySeriesOptionsView(); track option.id) { <option [value]="option.id">{{ option.title }}</option> }</select></label>
+                <label>{{ copy.ratingFilter }}<select [value]="historyScore()" (change)="setHistoryScore($any($event.target).value)" data-ww-select-trigger><option value="">{{ copy.anyRating }}</option>@for (score of ratingScores; track score) { <option [value]="score">{{ score }}/10</option> }</select></label>
+                <label>{{ copy.dateFrom }}<input type="date" [value]="historyDateFrom()" (change)="setHistoryDate('from', $any($event.target).value)" /></label>
+                <label>{{ copy.dateTo }}<input type="date" [value]="historyDateTo()" (change)="setHistoryDate('to', $any($event.target).value)" /></label>
+                <label>{{ copy.sortBy }}<select [value]="historySort()" (change)="setHistorySort($any($event.target).value)" data-ww-select-trigger><option value="NEWEST">{{ copy.newest }}</option><option value="OLDEST">{{ copy.oldest }}</option><option value="RATING_DESC">{{ copy.highestRated }}</option><option value="RATING_ASC">{{ copy.lowestRated }}</option></select></label>
+                <button class="profile-toolbar-dialog-done" type="button" (click)="closeProfileFilters()">Concluir</button>
+              </section>
+            </app-dialog-backdrop>
+          }
+          <div class="profile-history-list">
+            @for (group of historyGroupsView(); track group.date ?? 'undated') {
+              <section class="profile-history-day">
+                <button class="profile-history-day-toggle" type="button" [attr.aria-expanded]="!historyDayCollapsed(group.date)" (click)="toggleHistoryDay(group.date)">
+                  <span>{{ group.weekdayLabel }}</span>
+                  <strong>{{ group.dateLabel }}</strong>
+                  <small>{{ group.entries.length }} {{ copy.plays }} · {{ group.runtime }}</small>
+                </button>
+                @if (!historyDayCollapsed(group.date)) { @for (entry of group.entries; track entry.id) {
+              <article class="profile-history-card">
+                @if (detailRoute(entry); as route) { <a class="profile-history-poster content-image-card" [routerLink]="route" [state]="profileEntryNavigationState(entry)">@if (imageUrl(entry.customPosterUrl || entry.card?.customPosterUrl || entry.card?.posterPath); as poster) { <img [src]="poster" [alt]="entry.card?.title || ''" /> }<app-content-image-actions [ratingValue]="profileCardRating(entry.card)" [ratingLabel]="profileCardRatingLabel(entry.card)" [optionsLabel]="'Opções para ' + (entry.card?.title || '')" [listTarget]="listTargetForContent(entry.content)" [actions]="profileImageActions" (actionSelected)="handleProfileEntryImageAction(entry, $event.action.id)" /></a> }
+                <div class="profile-history-body"><h3>@if (detailRoute(entry); as route) { <a class="profile-content-title-link" [routerLink]="route" [state]="profileEntryNavigationState(entry)">{{ entry.card?.title || copy.unavailable }}</a> } @else { {{ entry.card?.title || copy.unavailable }} }</h3><p>{{ entry.content.type === 'MOVIE' ? copy.movies : copy.series }} @if (entry.content.seasonNumber !== null && entry.content.episodeNumber !== null) { · T{{ entry.content.seasonNumber }} · E{{ entry.content.episodeNumber }} } @if ((entry.watchNumber ?? 0) > 1) { · Reassistido {{ entry.watchNumber }}× }</p>@if (entry.comment) { <p class="profile-history-review">{{ entry.comment }}</p> }<small>{{ entry.likesCount }} curtidas · {{ entry.commentsCount }} comentários</small></div>
+                @if (entry.score !== null) { <span class="profile-score">{{ entry.score }}/10</span> }
+              </article>
+                } }
+              </section>
+            } @empty { <p class="profile-empty">{{ copy.noItems }}</p> }
+          </div>
+          @if (data.totalPages > 1) {
+            <nav class="profile-pagination" aria-label="{{ copy.historyPagination }}">
+              <button type="button" [disabled]="currentPage() === 1" [attr.aria-label]="copy.previousPage" (click)="previousPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
+              @for (page of pageNumbers(data.totalPages); track page) { <button type="button" [class.profile-page-number--active]="page === currentPage()" [attr.aria-current]="page === currentPage() ? 'page' : null" (click)="goToPage(page)">{{ page }}</button> }
+              <button type="button" [disabled]="!data.hasNext" [attr.aria-label]="copy.nextPage" (click)="nextPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
+            </nav>
+          }
+        }
+      </section>
+    }
+    @case ('reviews') {
+      <section class="profile-content profile-section-page">
+        <header class="profile-subpage-hero profile-subpage-hero--compact"><app-responsive-banner [path]="profile()?.banner" fallbackPath="" />
+          <div class="profile-subpage-hero-copy">
+            <a class="profile-subpage-owner" [routerLink]="selectedSectionUrl('')">@if (profile()?.profilePicture; as picture) { <img [src]="picture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }{{ userName() }}</a>
+            <h1 class="ww-detail-hero-title">{{ copy.tabs.reviews }}</h1>
+            <p class="profile-subpage-accent">{{ diary()?.totalElements ?? 0 | number }}{{ copy.ratingCount.replace('{count}', '') }}</p>
+            <p>Avaliações que {{ userName() }} escreveu sobre os filmes e séries que assistiu.</p>
+          </div>
+        </header>
+        <div class="profile-review-grid profile-review-grid--page">
+          @for (entry of diary()?.content ?? []; track entry.id) {
+            <article class="profile-review-card">
+              <div class="profile-review-title"><div class="profile-review-poster content-image-card">@if (imageUrl(entry.customPosterUrl || entry.card?.customPosterUrl || entry.card?.posterPath); as poster) { <a class="profile-review-poster-link" [routerLink]="detailRoute(entry)" [state]="profileEntryNavigationState(entry)" [attr.aria-label]="'Abrir conteúdo: ' + (entry.card?.title || copy.unavailable)"><img [src]="poster" alt="" /></a> }<app-content-image-actions [ratingValue]="profileCardRating(entry.card)" [ratingLabel]="profileCardRatingLabel(entry.card)" [optionsLabel]="'Opções para ' + (entry.card?.title || '')" [listTarget]="listTargetForContent(entry.content)" [actions]="profileImageActions" [expanded]="activePosterMenu() === entry.id" (toggle)="togglePosterMenu(entry.id, $event)" (actionSelected)="handleProfileEntryImageAction(entry, $event.action.id)" /></div><div class="profile-review-copy"><strong>@if (detailRoute(entry); as route) { <a class="profile-content-title-link" [routerLink]="route" [state]="profileEntryNavigationState(entry)">{{ entry.card?.title || copy.unavailable }}</a> } @else { {{ entry.card?.title || copy.unavailable }} }</strong><span>{{ copy.watchDate.replace('{date}', dateLabel(entry.watchedDate)) }}</span></div>@if (entry.score !== null) { <b>{{ entry.score }}/10</b> }</div>
+              @if (entry.comment) { <p>{{ entry.comment }}</p> }
+              <small>{{ entry.likesCount }} curtidas · {{ entry.commentsCount }} comentários</small>
+            </article>
+          } @empty { <p class="profile-empty">{{ copy.noReviews }}</p> }
+        </div>
+        @if (diary()?.hasNext) { <button class="profile-load-more" type="button" (click)="nextPage()" data-ww-button="secondary">{{ copy.loadMore }}</button> }
+      </section>
+    }
+  }
+}

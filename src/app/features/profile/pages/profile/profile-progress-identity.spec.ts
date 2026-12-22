@@ -1,8 +1,9 @@
 import '@angular/compiler';
+import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { DestroyRef, Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { BehaviorSubject, firstValueFrom, of, Subject, throwError, type Observable } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, NEVER, of, Subject, throwError, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { authenticatedGuard } from '../../../../core/session/authenticated.guard';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -16,7 +17,9 @@ import { PicksApiService } from '../../../picks/data-access/picks-api.service';
 import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
 import { ProfileApiService } from '../../data-access/profile-api.service';
-import { ProfileComponent } from './profile.component';
+import { ProfileShellState } from '../../state/profile-shell.state';
+import { ProfileShellComponent } from '../profile-shell/profile-shell.component';
+import { ProfileProgressComponent } from '../profile-progress/profile-progress.component';
 
 const sessionPath = '/api/v1/users/me/session';
 const searchPath = '/api/v1/search/view';
@@ -71,24 +74,29 @@ function harness(options: {
   const session = new AuthSessionService(http);
   const params = new BehaviorSubject(convertToParamMap(options.username ? { username: options.username } : {}));
   const data = new BehaviorSubject({ profileSection: 'progress' });
-  const route = { paramMap: params, data, get snapshot() { return { paramMap: params.value }; } };
+  const route = { paramMap: params, data, get snapshot() { return { paramMap: params.value, data: data.value }; } };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: route },
-    { provide: Router, useValue: { parseUrl: (url: string) => ({ url }) } },
+    { provide: Router, useValue: { parseUrl: (url: string) => ({ url }), events: NEVER } },
+    { provide: DOCUMENT, useValue: {} },
     { provide: DestroyRef, useValue: { onDestroy: () => () => undefined } },
     { provide: AuthSessionService, useValue: session },
     { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: SearchApiService, useValue: new SearchApiService(http) },
     { provide: ProfileApiService, useValue: new ProfileApiService(http) },
     { provide: DiaryApiService, useValue: new DiaryApiService(http) },
+    ProfileShellState,
     ...[ConfirmationDialogService, ToastNotificationsService, ListsApiService, WatchlistApiService, PicksApiService,
       ContentApiService].map(provide => ({ provide, useValue: {} })),
   ] });
   return {
-    open: () => runInInjectionContext(injector, () => new ProfileComponent()),
+    open: () => runInInjectionContext(injector, () => {
+      new ProfileShellComponent();
+      return new ProfileProgressComponent();
+    }),
     enter: () => runInInjectionContext(injector, () => firstValueFrom(authenticatedGuard({} as never, {} as never) as Observable<unknown>)),
     paths: () => get.mock.calls.map(([url]) => url),
-    get, post, session,
+    get, post, session, state: injector.get(ProfileShellState),
   };
 }
 
@@ -99,9 +107,9 @@ describe('identidade na rota de Progresso', () => {
     expect(await app.enter()).toBe(true);
     const page = app.open();
     expect(app.paths()).toEqual([ownPath, ownPath + '/series-in-progress']);
-    expect(page['profile']()).toEqual(ownProfile);
-    expect(page['followState']()).toBe('SELF');
-    expect(page['followsViewer']()).toBe(false);
+    expect(app.state.identity()).toEqual(ownProfile);
+    expect(app.state.followState()).toBe('SELF');
+    expect(app.state.followsViewer()).toBe(false);
     expect(page['progress']()).toMatchObject({
       aggregate: { totalSeriesCount: 7, remainingEpisodeCount: 9 },
       content: [{ ...series, seasonProgress: [{ seasonNumber: 1 }, { seasonNumber: 2 }] }],
@@ -138,9 +146,9 @@ describe('identidade na rota de Progresso', () => {
   ])('volta à resolução por username diante de um UUID não confirmado', (result) => {
     const app = harness({ candidateProfile: result });
     app.session.updateUser({ ...viewer, id: otherId });
-    const page = app.open();
+    app.open();
     expect(app.paths()).toEqual([otherPath, searchPath, ownPath, ownPath + '/series-in-progress']);
-    expect(page['profile']()?.id).toBe(ownId);
+    expect(app.state.identity()?.id).toBe(ownId);
   });
 
   it('não carrega progresso depois que a conta da sessão muda durante o GET de perfil', () => {
@@ -151,7 +159,7 @@ describe('identidade na rota de Progresso', () => {
     app.session.updateUser({ ...viewer, id: otherId, username: 'other' });
     pending.next(ownProfile);
     expect(app.paths()).toEqual([ownPath]);
-    expect(page['profile']()).toBeNull();
+    expect(app.state.identity()).toBeNull();
     expect(page['progress']()).toBeNull();
   });
 
@@ -174,24 +182,25 @@ describe('identidade na rota de Progresso', () => {
   it('mantém o erro atual se o GET de perfil perde a autenticação', () => {
     const app = harness({ returnedProfile: httpError(401) });
     app.session.updateUser(viewer);
-    const page = app.open();
+    app.open();
     expect(app.paths()).toEqual([ownPath]);
-    expect(page['status']()).toBe('error');
+    expect(app.state.status()).toBe('error');
   });
 
   it.each([true, false])('resolve terceiros sem alterar a regra de privacidade (visível: %s)', (visible) => {
     const app = harness({ username: 'other', visible });
     app.session.updateUser(viewer);
-    const page = app.open();
+    app.open();
     expect(app.paths()).toEqual([searchPath, otherPath, ...(visible ? [otherPath + '/series-in-progress'] : [])]);
-    expect(page['status']()).toBe(visible ? 'ready' : 'private');
-    expect(page['followState']()).toBe('NOT_FOLLOWING');
+    expect(app.state.status()).toBe(visible ? 'ready' : 'private');
+    expect(app.state.followState()).toBe('NOT_FOLLOWING');
   });
 
   it('mantém a restrição do backend para perfis indisponíveis por bloqueio', () => {
     const app = harness({ username: 'other', visible: false, returnedProfile: httpError(403) });
     app.session.updateUser(viewer);
-    expect(app.open()['status']()).toBe('private');
+    app.open();
+    expect(app.state.status()).toBe('private');
     expect(app.paths()).toEqual([searchPath, otherPath]);
   });
 

@@ -1,0 +1,1075 @@
+app-profile-shell {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:where(app-profile-shell) .profile-content {
+  width: min(1760px, calc(100% - 160px));
+  margin: 0 auto;
+}
+
+:where(app-profile-shell) .profile-section {
+  margin-top: 28px;
+}
+
+:where(app-profile-shell) .profile-section-heading,
+:where(app-profile-shell) .profile-page-heading {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: 14px;
+}
+
+:where(app-profile-shell) .profile-section-heading h1,
+:where(app-profile-shell) .profile-section-heading h2,
+:where(app-profile-shell) .profile-page-heading h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+:where(app-profile-shell) .profile-section-heading a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #a9c5ff;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-section-heading a:hover,
+:where(app-profile-shell) .profile-back-link:hover {
+  color: #d5e2ff;
+}
+
+:where(app-profile-shell) .profile-summary-pagination { display: none; }
+
+:where(app-profile-shell) .profile-poster {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #252525;
+  aspect-ratio: 2 / 3;
+}
+
+:where(app-profile-shell) .profile-poster > img,
+:where(app-profile-shell) .profile-poster > a > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-content-title-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+:where(app-profile-shell) .profile-content-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-content-title-link:hover {
+  color: var(--color-primary);
+}
+
+:where(app-profile-shell) .profile-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+:where(app-profile-shell) .profile-empty {
+  border-color: var(--color-border);
+  color: var(--color-text-tertiary);
+}
+
+:where(app-profile-shell) .profile-state-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: #999;
+  font-size: 25px;
+}
+
+:where(app-profile-shell) .profile-section-page {
+  padding-top: 28px;
+}
+
+:where(app-profile-shell) .profile-subpage-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  left: 0;
+  display: grid;
+  width: calc(100% + 160px);
+  min-height: 342px;
+  place-items: center;
+  margin: -28px 0 0 -80px;
+  padding: 32px var(--content-margin);
+  border-bottom: 1px solid var(--color-border);
+  background-color: #222;
+  background-position: center 30%;
+  background-size: cover;
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-subpage-hero--identity {
+  height: 342px;
+  min-height: 342px;
+  padding: 32px max(80px, calc((100vw - 1280px) / 2));
+  box-sizing: border-box;
+}
+
+:where(app-profile-shell) .profile-subpage-hero-copy {
+  position: relative;
+  z-index: 1;
+  width: min(720px, 100%);
+  text-shadow: 0 2px 16px rgb(0 0 0 / 56%);
+}
+
+:where(app-profile-shell) .profile-subpage-owner {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius-full);
+  background: rgb(24 24 24 / 76%);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-subpage-owner > img,
+:where(app-profile-shell) .profile-subpage-owner > span:first-child {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+}
+
+:where(app-profile-shell) .profile-subpage-owner > img {
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-subpage-owner > span:first-child {
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-secondary);
+  font-size: 12px;
+  line-height: 12px;
+}
+
+:where(app-profile-shell) .profile-subpage-owner--progress .profile-subpage-owner-copy > small {
+  display: none;
+}
+
+:where(app-profile-shell) .profile-subpage-hero h1 {
+  margin: 16px 0 0;
+  font-size: clamp(42px, 5vw, 72px);
+  line-height: 1.25;
+}
+
+:where(app-profile-shell) .profile-subpage-hero p {
+  max-width: 480px;
+  margin: 16px auto 0;
+  color: #d1d1d1;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+:where(app-profile-shell) .profile-subpage-hero p.profile-subpage-accent {
+  margin-top: 4px;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+:where(app-profile-shell) .profile-sort-direction,
+:where(app-profile-shell) .profile-pagination button {
+  display: inline-grid;
+  min-width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-sort-direction:hover,
+:where(app-profile-shell) .profile-pagination button:hover:not(:disabled) {
+  background: var(--color-secondary);
+}
+
+:where(app-profile-shell) .profile-pagination > button:first-child,
+:where(app-profile-shell) .profile-pagination > button:last-child {
+  border: 0;
+  background: transparent;
+}
+
+:where(app-profile-shell) .profile-pagination > button:first-child:hover:not(:disabled),
+:where(app-profile-shell) .profile-pagination > button:last-child:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-primary);
+}
+
+:where(app-profile-shell) .profile-pagination svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+:where(app-profile-shell) .profile-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+:where(app-profile-shell) .profile-pagination button:disabled {
+  cursor: default;
+  opacity: .42;
+}
+
+:where(app-profile-shell) .profile-pagination button.profile-page-number--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+:where(app-profile-shell) .profile-pagination-summary {
+  margin: 0;
+  color: #a9a9a9;
+  font-size: var(--font-size-xs);
+  text-align: right;
+}
+
+:where(app-profile-shell) .profile-section-page > h1 {
+  margin: 0 0 20px;
+  font-size: 26px;
+  line-height: 34px;
+}
+
+:where(app-profile-shell) .profile-page-heading {
+  align-items: flex-end;
+  margin-bottom: 22px;
+}
+
+:where(app-profile-shell) .profile-page-heading > div:first-child {
+  min-width: 0;
+}
+
+:where(app-profile-shell) .profile-page-heading h1 {
+  margin-top: 4px;
+  font-size: 30px;
+  line-height: 38px;
+}
+
+:where(app-profile-shell) .profile-page-heading p,
+:where(app-profile-shell) .profile-page-heading small {
+  margin: 5px 0 0;
+  color: #b6b6b6;
+  font-size: var(--font-size-sm);
+  line-height: 21px;
+}
+
+:where(app-profile-shell) .profile-page-heading small {
+  display: block;
+  margin: 0;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+:where(app-profile-shell) .profile-map-card h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+:where(app-profile-shell) .profile-page-heading label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b8b8b8;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-page-heading select {
+  min-height: 38px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+}
+
+:where(app-profile-shell) .profile-toolbar-filter-trigger {
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+:where(app-profile-shell) .profile-toolbar-filter-trigger {
+  display: grid;
+  width: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-toolbar-filter-trigger {
+  display: none;
+}
+
+:where(app-profile-shell) .profile-toolbar-filter-trigger svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog {
+  display: flex;
+  width: min(560px, 100%);
+  max-height: min(80vh, 680px);
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--dialog-surface);
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog > header button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #b9c0ca;
+  font-size: 12px;
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+:where(app-profile-shell) .profile-toolbar-dialog-done {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:where(app-profile-shell) .profile-map-summary-inner {
+  display: flex;
+  width: min(1280px, calc(100vw - 160px));
+  min-height: inherit;
+  align-items: center;
+  gap: 32px;
+  margin: 0 0 0 max(80px, calc((100vw - 1280px) / 2));
+}
+
+:where(app-profile-shell) .profile-map-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-map-card img {
+  width: 62px;
+  height: 92px;
+  flex: 0 0 62px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-map-card > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+:where(app-profile-shell) .profile-map-card h2 {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-map-card span,
+:where(app-profile-shell) .profile-map-card strong {
+  color: #b8b8b8;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-map-card strong {
+  color: var(--color-text);
+}
+
+:where(app-profile-shell) .profile-back-link {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: #b9cfff;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-map-ratings-switch { margin: 0; }
+
+:where(app-profile-shell) .profile-map-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: #aaa;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-profile-shell) .profile-map-legend span {
+  width: 14px;
+  height: 14px;
+  margin-left: 8px;
+  border-radius: 3px;
+  background: #7f1d1d;
+}
+
+:where(app-profile-shell) .profile-map-legend span:nth-of-type(2) { background: #b45309; }
+
+:where(app-profile-shell) .profile-map-legend span:nth-of-type(3) { background: #a16207; }
+
+:where(app-profile-shell) .profile-map-legend span:nth-of-type(4) { background: #15803d; }
+
+:where(app-profile-shell) .profile-map-legend span:nth-of-type(5) { background: #1d4ed8; }
+
+:where(app-profile-shell) .profile-stat-hero {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 12px 0 24px;
+}
+
+:where(app-profile-shell) .profile-stat-hero article {
+  display: flex;
+  min-height: 124px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #202735, var(--color-surface-secondary) 58%);
+}
+
+:where(app-profile-shell) .profile-stat-hero span {
+  color: #bbb;
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-stat-hero strong {
+  font-size: 28px;
+  line-height: 34px;
+}
+
+:where(app-profile-shell) .profile-review-hero-avatar {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+}
+
+:where(app-profile-shell) .profile-review-hero-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--color-primary);
+  font-size: 12px;
+  line-height: 12px;
+}
+
+:where(app-profile-shell) .profile-review-average-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 26px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+:where(app-profile-shell) .profile-review-average-grid article {
+  display: flex;
+  min-height: 122px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 22px;
+  background: var(--color-surface-secondary);
+}
+
+:where(app-profile-shell) .profile-review-average-grid article span {
+  color: #aeb3bc;
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-review-average-grid {
+  margin-top: -14px;
+}
+
+:where(app-profile-shell) .profile-review-average-grid article {
+  min-height: 100px;
+  text-align: center;
+}
+
+:where(app-profile-shell) .profile-review-average-grid article strong {
+  font-size: 24px;
+}
+
+:where(app-profile-shell) .profile-companion-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: #343b49;
+  color: #fff;
+  font-weight: 700;
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-stat-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-profile-shell) .profile-stat-row b {
+  color: #c5d8ff;
+  white-space: nowrap;
+}
+
+@keyframes profile-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 800px) {
+
+  :where(app-profile-shell) .profile-toolbar-filter-trigger {
+    display: grid;
+  }
+
+  :where(app-profile-shell) .profile-content {
+    width: auto;
+    margin-inline: 16px;
+  }
+
+  :where(app-profile-shell) .profile-section {
+    margin-top: 22px;
+  }
+
+  :where(app-profile-shell) .profile-section-heading,
+:where(app-profile-shell) .profile-page-heading {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  :where(app-profile-shell) .profile-section-heading h1,
+:where(app-profile-shell) .profile-section-heading h2,
+:where(app-profile-shell) .profile-page-heading h1 {
+    font-size: 17px;
+    line-height: 23px;
+  }
+
+  :where(app-profile-shell) .profile-section-heading a {
+    font-size: 11px;
+  }
+
+  :where(app-profile-shell) .profile-review-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  :where(app-profile-shell) .profile-section-page {
+    padding-top: 21px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero {
+    min-height: 306px;
+    margin-top: -21px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero h1 {
+    font-size: 48px;
+    line-height: 60px;
+  }
+
+  :where(app-profile-shell) .profile-section-page > h1 {
+    font-size: 22px;
+    line-height: 29px;
+  }
+
+  :where(app-profile-shell) .profile-page-heading {
+    align-items: flex-start;
+  }
+
+  :where(app-profile-shell) .profile-page-heading h1 {
+    font-size: 23px;
+    line-height: 29px;
+  }
+
+  :where(app-profile-shell) .profile-page-heading label {
+    align-items: flex-end;
+    flex-direction: column;
+    font-size: 10px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero {
+    min-height: 244px;
+    left: 0;
+    width: calc(100% + 32px);
+    margin-left: -16px;
+    padding-inline: 16px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero h1 {
+    font-size: 30px;
+    line-height: 38px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero--compact {
+    min-height: 146px;
+    padding-block: 31px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero--compact .profile-subpage-hero-copy {
+    width: 100%;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero--compact .profile-subpage-hero-copy > p {
+    display: none;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero--compact h1 {
+    margin-top: 12px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero--compact .profile-subpage-owner {
+    min-height: 32px;
+    font-size: 12px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero--compact .profile-subpage-owner > img,
+:where(app-profile-shell) .profile-subpage-hero--compact .profile-subpage-owner > span:first-child {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero:not(.profile-subpage-hero--compact) .profile-subpage-owner--progress {
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 16px;
+    text-align: left;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero:not(.profile-subpage-hero--compact) .profile-subpage-owner--progress > img,
+:where(app-profile-shell) .profile-subpage-hero:not(.profile-subpage-hero--compact) .profile-subpage-owner--progress > span:first-child {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-owner--progress .profile-subpage-owner-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  :where(app-profile-shell) .profile-subpage-owner--progress .profile-subpage-owner-copy > span {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+
+  :where(app-profile-shell) .profile-subpage-owner--progress .profile-subpage-owner-copy > small {
+    display: block;
+    color: #d1d1d1;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero:not(.profile-subpage-hero--compact) .profile-subpage-hero-copy > h1,
+:where(app-profile-shell) .profile-subpage-hero:not(.profile-subpage-hero--compact) .profile-subpage-hero-copy > p {
+    display: none;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero:not(.profile-subpage-hero--compact) .profile-subpage-hero-copy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :where(app-profile-shell) .profile-subpage-hero:not(.profile-subpage-hero--compact) {
+    min-height: 112px;
+    padding-block: 12px;
+  }
+
+  :where(app-profile-shell) .profile-pagination-summary {
+    text-align: center;
+  }
+
+  :where(app-profile-shell) .profile-map-summary-inner {
+    width: 100%;
+    gap: 20px;
+    margin: 0;
+    padding-inline: 16px;
+  }
+
+  :where(app-profile-shell) .profile-map-card {
+    padding: 10px;
+  }
+
+  :where(app-profile-shell) .profile-map-card img {
+    width: 52px;
+    height: 76px;
+    flex-basis: 52px;
+  }
+
+  :where(app-profile-shell) .profile-map-heading img {
+    width: 64px;
+    height: 94px;
+  }
+
+  :where(app-profile-shell) .profile-map-heading h1 {
+    font-size: 19px;
+    line-height: 25px;
+  }
+
+  :where(app-profile-shell) .profile-map-legend {
+    flex-wrap: wrap;
+    font-size: 10px;
+  }
+
+  :where(app-profile-shell) .profile-stat-hero {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  :where(app-profile-shell) .profile-stat-hero article {
+    min-height: 92px;
+    gap: 6px;
+    padding: 10px;
+  }
+
+  :where(app-profile-shell) .profile-stat-hero span {
+    font-size: 10px;
+  }
+
+  :where(app-profile-shell) .profile-stat-hero strong {
+    font-size: 18px;
+    line-height: 23px;
+  }
+
+  :where(app-profile-shell) .profile-review-average-grid {
+    gap: 1px;
+    margin: 16px 0;
+  }
+
+  :where(app-profile-shell) .profile-review-average-grid article {
+    min-height: 86px;
+    gap: 6px;
+    padding: 9px;
+  }
+
+  :where(app-profile-shell) .profile-review-average-grid article span {
+    font-size: 9px;
+    line-height: 13px;
+  }
+
+  :where(app-profile-shell) .profile-review-average-grid article strong {
+    font-size: 16px;
+  }
+
+  :where(app-profile-shell) .profile-companion-avatar {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 390px) {
+
+  :where(app-profile-shell) .profile-content > section:nth-of-type(2) { margin-top: 12px; }
+
+  :where(app-profile-shell) .profile-summary-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 0 12px;
+  }
+
+  :where(app-profile-shell) .profile-summary-pagination button {
+    width: 6px;
+    height: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-border);
+    cursor: pointer;
+  }
+
+  :where(app-profile-shell) .profile-summary-pagination .profile-summary-page--active {
+    width: 16px;
+    background: var(--color-primary);
+  }
+
+  :where(app-profile-shell) .profile-stat-hero {
+    grid-template-columns: 1fr;
+  }
+
+  :where(app-profile-shell) .profile-stat-hero article {
+    min-height: 74px;
+  }
+}
+
+@media (max-width: 800px) {
+  :where(app-profile-shell) .profile-subpage-hero--identity {
+    height: 112px;
+    min-height: 112px;
+    padding: 12px 16px;
+  }
+}
+
+:where(app-profile-shell) .profile-recent-poster-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(app-profile-shell) .profile-recent-poster-link img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(app-profile-shell) .profile-recent-status {
+  position: absolute;
+  z-index: 7;
+  top: -8px;
+  left: 50%;
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  transform: translateX(-50%);
+}
+
+:where(app-profile-shell) .profile-recent-status--rewatch {
+  min-width: 26px;
+}
+
+:where(app-profile-shell) .profile-recent-date {
+  position: absolute;
+  z-index: 7;
+  bottom: 8px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  background: rgb(0 0 0 / 78%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-genre-chart {
+  position: relative;
+  display: flex;
+  min-height: 112px;
+  align-items: stretch;
+  overflow: visible;
+  margin-top: 18px;
+}
+
+:where(app-profile-shell) .profile-genre-segment {
+  position: relative;
+  display: block;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+:where(app-profile-shell) .profile-genre-segment > i {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  left: 0;
+  height: 24px;
+  background: #4369e8;
+}
+
+:where(app-profile-shell) .profile-genre-segment[data-color='1'] > i { background: #895ef2; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='2'] > i { background: #e0524a; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='3'] > i { background: #4cb38b; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='4'] > i { background: #efa51c; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='5'] > i { background: #ee7b27; }
+
+:where(app-profile-shell) .profile-genre-label {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  max-width: 155px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-left: 4px solid #4369e8;
+  background: #30343b;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+:where(app-profile-shell) .profile-genre-segment[data-color='1'] .profile-genre-label { border-color: #895ef2; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='2'] .profile-genre-label { border-color: #e0524a; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='3'] .profile-genre-label { border-color: #4cb38b; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='4'] .profile-genre-label { border-color: #efa51c; }
+
+:where(app-profile-shell) .profile-genre-segment[data-color='5'] .profile-genre-label { border-color: #ee7b27; }
+
+:where(app-profile-shell) .profile-genre-label strong,
+:where(app-profile-shell) .profile-genre-label small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-profile-shell) .profile-genre-label small {
+  font-size: 11px;
+}
+
+:where(app-profile-shell) .profile-genre-segment--lower .profile-genre-label {
+  top: auto;
+  bottom: 0;
+}
+
+:where(app-profile-shell) .profile-recent-rating {
+  position: absolute;
+  z-index: 7;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  background: rgb(0 0 0 / 82%);
+  color: #ffb21f;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1;
+}

@@ -14,6 +14,7 @@ import { AuthSessionService } from '../../../../core/session/session.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { messageCatalog } from '../../../../shared/i18n/messages';
+import { ProfileShellState } from '../../state/profile-shell.state';
 
 type ConnectionsMode = 'followers' | 'following';
 
@@ -34,6 +35,7 @@ export class ConnectionsComponent {
   private readonly searchApi = inject(SearchApiService);
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly shellState = inject(ProfileShellState, { optional: true });
   private readonly pageRequests = new Subject<number>();
   private routeKey: string | null = null;
   private requestedPage = 1;
@@ -82,7 +84,8 @@ export class ConnectionsComponent {
       });
 
     const queryParamMap = this.route.queryParamMap ?? of(this.route.snapshot?.queryParamMap ?? null);
-    combineLatest([this.route.paramMap, this.route.data, queryParamMap])
+    const ownerParamMap = this.route.parent?.paramMap ?? this.route.paramMap;
+    combineLatest([ownerParamMap, this.route.data, queryParamMap])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([params, data, query]) => {
         const username = params.get('username') ?? '';
@@ -202,10 +205,15 @@ export class ConnectionsComponent {
     return this.session.ensureUser().pipe(
       switchMap((viewer) => {
         if (viewer?.username.toLocaleLowerCase('pt-BR') === normalizedUsername) return of(viewer.id);
+        const viewerId = viewer?.id ?? null;
+        const cached = this.shellState?.connectionId(viewerId, username);
+        if (cached) return of(cached);
         return this.searchApi.search(username, 'USER').pipe(
-          map((results) => results.users.find(
-            (user) => user.username.toLocaleLowerCase('pt-BR') === normalizedUsername,
-          )?.id ?? null),
+          map(results => {
+            const id = results.users.find(user => user.username.toLocaleLowerCase('pt-BR') === normalizedUsername)?.id ?? null;
+            if (id) this.shellState?.rememberConnectionId(viewerId, username, id);
+            return id;
+          }),
         );
       }),
     );

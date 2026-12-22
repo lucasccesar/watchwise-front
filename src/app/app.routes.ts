@@ -1,6 +1,20 @@
 import { Routes } from '@angular/router';
 import { authenticatedGuard } from './core/session/authenticated.guard';
 import { movieMessages } from './features/content/i18n/movie.messages';
+import { ProfileShellState } from './features/profile/state/profile-shell.state';
+
+const loadProfileShell = () => import('./features/profile/pages/profile-shell/profile-shell.component').then(
+  module => module.ProfileShellComponent,
+);
+const loadProfileProgress = () => import('./features/profile/pages/profile-progress/profile-progress.component').then(
+  module => module.ProfileProgressComponent,
+);
+const loadProfileHistory = () => import('./features/profile/pages/profile-history/profile-history.component').then(
+  module => module.ProfileHistoryComponent,
+);
+const loadProfileCollections = () => import('./features/profile/pages/profile-collections/profile-collections.component').then(
+  module => module.ProfileCollectionsComponent,
+);
 
 export const routes: Routes = [
   {
@@ -100,22 +114,24 @@ export const routes: Routes = [
       {
         path: 'users/:username',
         title: 'Perfil | Watchwise',
+        providers: [ProfileShellState],
+        loadComponent: loadProfileShell,
         children: [
           {
             path: '',
             pathMatch: 'full',
             data: { profileSection: 'profile' },
             loadComponent: () =>
-              import('./features/profile/pages/profile/profile.component').then(
-                (module) => module.ProfileComponent,
+              import('./features/profile/pages/profile-overview/profile-overview.component').then(
+                (module) => module.ProfileOverviewComponent,
               ),
           },
           {
             path: 'episode-ratings-map/:seriesTmdbId',
             data: { profileSection: 'episode-ratings-map-show' },
             loadComponent: () =>
-              import('./features/profile/pages/profile/profile.component').then(
-                (module) => module.ProfileComponent,
+              import('./features/profile/pages/profile-episode-map-show/profile-episode-map-show.component').then(
+                (module) => module.ProfileEpisodeMapShowComponent,
               ),
           },
           {
@@ -136,23 +152,21 @@ export const routes: Routes = [
                 (module) => module.ConnectionsComponent,
               ),
           },
-          ...[
-            ['progress', 'progress', 'Progresso do perfil'],
-            ['history', 'history', 'Histórico do perfil'],
-            ['reviews', 'reviews', 'Avaliações do perfil'],
-            ['lists', 'lists', 'Listas do perfil'],
-            ['watchlist', 'watchlist', 'Watchlist do perfil'],
-            ['picks', 'picks', 'Picks do perfil'],
-            ['episode-ratings-map', 'episode-ratings-map', 'Mapa de notas de episódios'],
-          ].map(([path, profileSection, title]) => ({
-            path,
-            data: { profileSection },
-            title: title + ' | Watchwise',
+          { path: 'progress', data: { profileSection: 'progress' }, title: 'Progresso do perfil | Watchwise', loadComponent: loadProfileProgress },
+          { path: 'history', data: { profileSection: 'history' }, title: 'Histórico do perfil | Watchwise', loadComponent: loadProfileHistory },
+          { path: 'reviews', data: { profileSection: 'reviews' }, title: 'Avaliações do perfil | Watchwise', loadComponent: loadProfileHistory },
+          { path: 'lists', data: { profileSection: 'lists' }, title: 'Listas do perfil | Watchwise', loadComponent: loadProfileCollections },
+          { path: 'watchlist', data: { profileSection: 'watchlist' }, title: 'Watchlist do perfil | Watchwise', loadComponent: loadProfileCollections },
+          { path: 'picks', data: { profileSection: 'picks' }, title: 'Picks do perfil | Watchwise', loadComponent: loadProfileCollections },
+          {
+            path: 'episode-ratings-map',
+            data: { profileSection: 'episode-ratings-map' },
+            title: 'Mapa de notas de episódios | Watchwise',
             loadComponent: () =>
-              import('./features/profile/pages/profile/profile.component').then(
-                (module) => module.ProfileComponent,
+              import('./features/profile/pages/profile-episode-map/profile-episode-map.component').then(
+                module => module.ProfileEpisodeMapComponent,
               ),
-          })),
+          },
           { path: 'month-in-review', pathMatch: 'full', redirectTo: '/home' },
           { path: 'year-in-review', pathMatch: 'full', redirectTo: '/home' },
           { path: 'all-time-stats', pathMatch: 'full', redirectTo: '/home' },
@@ -194,11 +208,11 @@ export const routes: Routes = [
       {
         path: 'progress',
         title: 'Progresso | Watchwise',
-        data: { profileSection: 'progress' },
-        loadComponent: () =>
-          import('./features/profile/pages/profile/profile.component').then(
-            (module) => module.ProfileComponent,
-          ),
+        providers: [ProfileShellState],
+        loadComponent: loadProfileShell,
+        children: [
+          { path: '', pathMatch: 'full', data: { profileSection: 'progress' }, loadComponent: loadProfileProgress },
+        ],
       },
       {
         path: 'watchlist',
