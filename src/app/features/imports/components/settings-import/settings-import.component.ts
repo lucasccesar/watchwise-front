@@ -22,7 +22,7 @@ import {
   ImportSourceFormat,
   ImportsApiService,
 } from '../../data-access/imports-api.service';
-import { ImportProgressMonitorService } from '../../data-access/import-progress-monitor.service';
+import { ImportProgressMonitorService, MAX_IMPORT_POLL_FAILURES } from '../../data-access/import-progress-monitor.service';
 import { importsMessages } from '../../i18n/imports.messages';
 
 interface ImportCandidate {
@@ -58,6 +58,7 @@ export class SettingsImportComponent {
   private readonly importMonitor = inject(ImportProgressMonitorService);
   private polling: Subscription | null = null;
   private pollingId: string | null = null;
+  private failedPolls = 0;
   private reviewCursor: string | null = null;
   private reviewImportId: string | null = null;
   private reviewGeneration: number | null = null;
@@ -161,7 +162,7 @@ export class SettingsImportComponent {
     event.preventDefault();
     if (this.busy()) return;
     const file = this.file();
-    if (!file) {
+    if (!file || file.size === 0) {
       this.error.set(this.copy.errors.chooseFile);
       return;
     }
@@ -871,12 +872,21 @@ export class SettingsImportComponent {
       exhaustMap(() => this.importsApi.getImport(importId).pipe(
         catchError((error: unknown) => {
           this.error.set(this.errorMessage(error));
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          if (status === 401 || status === 403 || status === 404) {
+            this.stopPolling();
+            this.job.set(null);
+            if (status === 404) this.importMonitor.clear();
+          } else if (++this.failedPolls >= MAX_IMPORT_POLL_FAILURES) {
+            this.stopPolling();
+          }
           return EMPTY;
         }),
       )),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: (job) => {
+        this.failedPolls = 0;
         const previousJob = this.job();
         this.importMonitor.track(job);
         this.job.set(job);
@@ -907,10 +917,11 @@ export class SettingsImportComponent {
   private stopPolling(): void {
     this.pausePolling();
     this.pollingId = null;
+    this.failedPolls = 0;
   }
 
   private resetFileSelection(): void {
-    const input = document.getElementById('settings-import-file') as HTMLInputElement | null;
+    const input = this.document.getElementById('settings-import-file') as HTMLInputElement | null;
     if (input) input.value = '';
   }
 

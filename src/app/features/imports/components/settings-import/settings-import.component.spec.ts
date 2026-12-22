@@ -1,7 +1,8 @@
 import '@angular/compiler';
 import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injector, runInInjectionContext, signal } from '@angular/core';
-import { NEVER, Subject, of } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ImportEditableField, ImportJob, ImportPreviewItem, ImportsApiService } from '../../data-access/imports-api.service';
 import { ImportProgressMonitorService } from '../../data-access/import-progress-monitor.service';
@@ -67,8 +68,39 @@ function componentWithApi(api: Partial<ImportsApiService>) {
     reviewPageIndex(): number;
     hasNextReviewPage(): boolean;
     progressProcessedItems(progress: NonNullable<ImportJob['progress']>): number;
+    onFileSelected(event: Event): void;
+    upload(event: SubmitEvent): void;
+    watchForProgress(id: string): void;
+    error(): string;
   };
 }
+
+describe('SettingsImportComponent upload and polling', () => {
+  it('rejects a zero-byte archive before requesting an import', () => {
+    const createImport = vi.fn(() => NEVER);
+    const component = componentWithApi({ createImport });
+    const file = new File([], 'export.zip', { type: 'application/zip' });
+    component.onFileSelected({ target: { files: [file] } } as unknown as Event);
+    component.upload(new Event('submit', { cancelable: true }) as SubmitEvent);
+
+    expect(createImport).not.toHaveBeenCalled();
+    expect(component.error()).toBeTruthy();
+  });
+
+  it.each([[404, 1], [503, 5]])('bounds polling on status %s', (status, requests) => {
+    vi.useFakeTimers();
+    try {
+      const getImport = vi.fn(() => throwError(() => new HttpErrorResponse({ status })));
+      const component = componentWithApi({ getImport });
+      component.watchForProgress('import-1');
+      vi.advanceTimersByTime(30_000);
+      expect(getImport).toHaveBeenCalledTimes(requests);
+      component.stopPolling();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('SettingsImportComponent review queue', () => {
   it('explains list content group conflicts', () => {

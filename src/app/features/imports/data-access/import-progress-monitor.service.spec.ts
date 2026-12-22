@@ -1,7 +1,8 @@
 import '@angular/compiler';
-import { Injector, runInInjectionContext, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { Subject, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injector, runInInjectionContext, signal, ɵChangeDetectionScheduler, ɵEffectScheduler } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService, SessionUser } from '../../../core/session/session.service';
 import { ImportJob, ImportsApiService } from './imports-api.service';
@@ -19,10 +20,10 @@ function job(state: ImportJob['state'] = 'IMPORTING'): ImportJob {
   };
 }
 
-function setup(options?: { currentUser?: SessionUser | null; getImport?: ReturnType<typeof vi.fn> }) {
+function setup(options?: { currentUser?: SessionUser | null; getImport?: ReturnType<typeof vi.fn>; route?: string }) {
   const events = new Subject<unknown>();
-  const router = { url: '/settings', events };
-  const currentUser = signal<SessionUser | null>(options?.currentUser ?? user);
+  const router = { url: options?.route ?? '/settings', events };
+  const currentUser = signal<SessionUser | null>(options?.currentUser === undefined ? user : options.currentUser);
   const session = {
     user: currentUser,
     ensureUser: vi.fn(() => of(currentUser())),
@@ -30,17 +31,22 @@ function setup(options?: { currentUser?: SessionUser | null; getImport?: ReturnT
   const api = {
     getImport: options?.getImport ?? vi.fn(() => of(job())),
   };
+  const effectScheduler = { add: vi.fn(), schedule: vi.fn(), remove: vi.fn() };
   const injector = Injector.create({ providers: [
+    { provide: ɵChangeDetectionScheduler, useValue: { notify: vi.fn() } },
+    { provide: ɵEffectScheduler, useValue: effectScheduler },
     { provide: Router, useValue: router },
     { provide: AuthSessionService, useValue: session },
     { provide: ImportsApiService, useValue: api },
   ] });
   const service = runInInjectionContext(injector, () => new ImportProgressMonitorService());
-  return { service, api, currentUser, events, injector };
+  return { service, api, currentUser, events, injector, session };
 }
 
 afterEach(() => {
   storage.clear();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 const storage = (() => {
@@ -113,5 +119,46 @@ describe('ImportProgressMonitorService', () => {
 
     expect(getImport).not.toHaveBeenCalled();
     expect(service.job()).toBeNull();
+  });
+
+  it('leaves session restoration to the authenticated router', () => {
+    const { service, session, api } = setup({ currentUser: null, route: '/login' });
+    service.start();
+    expect(session.ensureUser).not.toHaveBeenCalled();
+    expect(api.getImport).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403, 404])('stops polling after an unavailable import response (%s)', (status) => {
+    vi.useFakeTimers();
+    const getImport = vi.fn(() => throwError(() => new HttpErrorResponse({ status })));
+    const { service } = setup({ getImport, route: '/home' });
+    service.track(job());
+    vi.advanceTimersByTime(30_000);
+
+    expect(getImport).toHaveBeenCalledExactlyOnceWith('import-1');
+    expect(service.job()).toBeNull();
+    if (status === 404) expect(sessionStorage.getItem('watchwise.active-import')).toBeNull();
+  });
+
+  it('does not resume polling on navigation after five consecutive failures', () => {
+    vi.useFakeTimers();
+    const getImport = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+    const { service, events } = setup({ getImport, route: '/home' });
+    service.track(job());
+    vi.advanceTimersByTime(15_000);
+    events.next(new NavigationEnd(1, '/home', '/home'));
+    vi.advanceTimersByTime(15_000);
+
+    expect(getImport).toHaveBeenCalledTimes(5);
+    expect(service.job()?.state).toBe('IMPORTING');
+  });
+
+  it('removes the visibility listener when the service is destroyed', () => {
+    const document = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal('document', document);
+    const { injector } = setup();
+    expect(document.addEventListener).toHaveBeenCalledOnce();
+    injector.destroy();
+    expect(document.removeEventListener).toHaveBeenCalledWith(...document.addEventListener.mock.calls[0]);
   });
 });

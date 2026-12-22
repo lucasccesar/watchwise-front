@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { EMPTY, Subject, Subscription, catchError, exhaustMap, filter, timer } from 'rxjs';
-import { AuthSessionService } from '../../../core/session/session.service';
+import { AuthSessionService, SessionUser } from '../../../core/session/session.service';
 import { ImportJob, ImportJobState, ImportsApiService } from './imports-api.service';
 
 interface PersistedImport {
@@ -12,6 +13,7 @@ interface PersistedImport {
 }
 
 const STORAGE_KEY = 'watchwise.active-import';
+export const MAX_IMPORT_POLL_FAILURES = 5;
 const TERMINAL_STATES: readonly ImportJobState[] = [
   'COMPLETED',
   'COMPLETED_WITH_WARNINGS',
@@ -32,6 +34,7 @@ export function isImportSettingsRoute(url: string): boolean {
  */
 @Injectable({ providedIn: 'root' })
 export class ImportProgressMonitorService {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly importsApi = inject(ImportsApiService);
   private readonly router = inject(Router);
   private readonly session = inject(AuthSessionService);
@@ -41,36 +44,40 @@ export class ImportProgressMonitorService {
     if (this.documentVisibility() === 'visible') this.resumePolling();
     else this.stopPolling();
   };
-  private started = false;
   private ownerId: string | null = null;
   private accountProvidedFor: string | null = null;
-  private restoreRequestId: string | null = null;
+  private restoreRequest: Subscription | null = null;
   private polling: Subscription | null = null;
   private pollingId: string | null = null;
+  private failedPolls = 0;
 
   readonly job = this.jobState.asReadonly();
   readonly changes = this.jobUpdates.asObservable();
 
   constructor() {
-    this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe(() => {
-      this.syncCurrentUser();
+    effect(() => {
+      const user = this.session.user();
+      untracked(() => this.syncCurrentUser(user));
+    });
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => {
+      this.syncCurrentUser(this.session.user());
       if (this.isSettingsRoute()) this.stopPolling();
       else this.resumePolling();
     });
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', this.pollingVisibilityHandler);
-    }
+    const documentRef = globalThis.document;
+    documentRef?.addEventListener('visibilitychange', this.pollingVisibilityHandler);
+    this.destroyRef.onDestroy(() => {
+      this.stopPolling();
+      this.restoreRequest?.unsubscribe();
+      documentRef?.removeEventListener('visibilitychange', this.pollingVisibilityHandler);
+    });
   }
 
-  /** Starts identity restoration once the application root is mounted. */
   start(): void {
-    if (this.started) return;
-    this.started = true;
-    this.session.ensureUser().subscribe((user) => {
-      if (!user) return;
-      this.ownerId = user.id;
-      this.restoreForUser(user.id);
-    });
+    this.syncCurrentUser(this.session.user());
   }
 
   /** Registers a server response from the Settings workflow. */
@@ -78,6 +85,7 @@ export class ImportProgressMonitorService {
     const currentUserId = this.session.user()?.id;
     if (!currentUserId || (this.ownerId && this.ownerId !== currentUserId)) return;
     this.ownerId = currentUserId;
+    this.failedPolls = 0;
     if (accountProvided) this.accountProvidedFor = job.id;
     this.jobState.set(job);
     this.jobUpdates.next(job);
@@ -95,6 +103,10 @@ export class ImportProgressMonitorService {
   }
 
   clear(): void {
+    this.restoreRequest?.unsubscribe();
+    this.restoreRequest = null;
+    this.ownerId = null;
+    this.failedPolls = 0;
     this.stopPolling();
     this.jobState.set(null);
     this.accountProvidedFor = null;
@@ -120,42 +132,37 @@ export class ImportProgressMonitorService {
   private restoreForUser(userId: string): void {
     const persisted = this.readPersistedImport();
     if (!persisted || persisted.userId !== userId) return;
-    if (this.restoreRequestId === persisted.importId) return;
-    this.restoreRequestId = persisted.importId;
-    this.importsApi.getImport(persisted.importId).subscribe({
+    this.restoreRequest = this.importsApi.getImport(persisted.importId).subscribe({
       next: (job) => {
-        this.restoreRequestId = null;
         if (this.session.user()?.id === userId) this.track(job, persisted.accountProvided === true);
       },
       error: (error: unknown) => {
-        this.restoreRequestId = null;
-        if (error instanceof HttpErrorResponse && error.status === 404) this.removePersistedImport();
+        if (this.session.user()?.id === userId && error instanceof HttpErrorResponse && error.status === 404) {
+          this.removePersistedImport();
+        }
       },
     });
   }
 
-  private syncCurrentUser(): void {
-    const user = this.session.user();
-    if (!user) {
-      this.ownerId = null;
-      this.accountProvidedFor = null;
-      this.stopPolling();
-      this.jobState.set(null);
-      this.jobUpdates.next(null);
-      return;
-    }
-    if (this.ownerId === user.id) return;
-    this.ownerId = user.id;
+  private syncCurrentUser(user: SessionUser | null): void {
+    const userId = user?.id ?? null;
+    if (this.ownerId === userId) return;
+    this.restoreRequest?.unsubscribe();
+    this.restoreRequest = null;
+    this.ownerId = userId;
+    this.failedPolls = 0;
     this.accountProvidedFor = null;
     this.jobState.set(null);
     this.stopPolling();
-    this.restoreForUser(user.id);
+    this.jobUpdates.next(null);
+    if (userId) this.restoreForUser(userId);
   }
 
   private resumePolling(): void {
     const job = this.jobState();
-    if (!job || !this.session.user() || !this.shouldPoll(job) || this.isSettingsRoute() || this.documentVisibility() === 'hidden') {
-      if (!job || !this.session.user() || !this.shouldPoll(job) || this.isSettingsRoute()) this.stopPolling();
+    if (!job || !this.session.user() || !this.shouldPoll(job) || this.isSettingsRoute()
+      || this.documentVisibility() === 'hidden' || this.failedPolls >= MAX_IMPORT_POLL_FAILURES) {
+      this.stopPolling();
       return;
     }
     if (this.pollingId !== job.id) {
@@ -166,9 +173,14 @@ export class ImportProgressMonitorService {
     this.polling = timer(0, 2500).pipe(
       exhaustMap(() => this.importsApi.getImport(job.id).pipe(
         catchError((error: unknown) => {
-          if (error instanceof HttpErrorResponse && error.status === 401) {
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          if (status === 401 || status === 403 || status === 404) {
             this.stopPolling();
             this.jobState.set(null);
+            this.jobUpdates.next(null);
+            if (status === 404) this.removePersistedImport();
+          } else if (++this.failedPolls >= MAX_IMPORT_POLL_FAILURES) {
+            this.stopPolling();
           }
           return EMPTY;
         }),
