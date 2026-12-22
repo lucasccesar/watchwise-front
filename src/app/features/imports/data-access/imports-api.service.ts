@@ -39,6 +39,8 @@ export interface ImportInventory {
 export interface ImportProgress {
   totalItems: number;
   processedItems: number;
+  /** Items staged inside the publication transaction, when exposed by the API. */
+  stagedItems?: number | null;
   appliedItems: number;
   skippedItems: number;
 }

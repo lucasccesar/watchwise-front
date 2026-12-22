@@ -2,6 +2,7 @@
   <header class="settings-import-heading">
     <h3>{{ copy.panelTitle }}</h3>
     <p>{{ copy.panelDescription }}</p>
+    <p class="settings-import-large-notice">{{ copy.largeImportNotice }}</p>
   </header>
 
   @if (error()) {
@@ -316,7 +317,7 @@
               </div>
               <div class="settings-import-progress-summary">
                 <strong>{{ importProgressPercentage() }}%</strong>
-                <span>{{ progress.processedItems }} / {{ progress.totalItems }} {{ copy.progress.processed }}</span>
+                <span>{{ progressProcessedItems(progress) }} / {{ progress.totalItems }} {{ copy.progress.processed }}</span>
               </div>
             } @else {
               <div class="settings-import-progressbar settings-import-progressbar--indeterminate" role="progressbar" [attr.aria-label]="copy.progress.accessibleLabel" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuetext]="copy.progress.waiting">

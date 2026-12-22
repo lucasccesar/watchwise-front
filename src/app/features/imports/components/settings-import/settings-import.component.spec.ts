@@ -1,9 +1,10 @@
 import '@angular/compiler';
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injector, runInInjectionContext } from '@angular/core';
+import { DestroyRef, Injector, runInInjectionContext, signal } from '@angular/core';
 import { NEVER, Subject, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ImportEditableField, ImportJob, ImportPreviewItem, ImportsApiService } from '../../data-access/imports-api.service';
+import { ImportProgressMonitorService } from '../../data-access/import-progress-monitor.service';
 import { SettingsImportComponent } from './settings-import.component';
 
 function resolvingJob(reviewRevision = 40): ImportJob {
@@ -38,10 +39,17 @@ function componentWithApi(api: Partial<ImportsApiService>) {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   } as unknown as Document;
+  const monitor = {
+    job: signal<ImportJob | null>(null),
+    changes: NEVER,
+    track: vi.fn(),
+    clear: vi.fn(),
+  };
   const injector = Injector.create({ providers: [
     { provide: DOCUMENT, useValue: document },
     { provide: DestroyRef, useValue: { onDestroy: vi.fn() } },
     { provide: ImportsApiService, useValue: api },
+    { provide: ImportProgressMonitorService, useValue: monitor },
   ] });
   const component = runInInjectionContext(injector, () => new SettingsImportComponent()) as any;
   return component as {
@@ -57,6 +65,7 @@ function componentWithApi(api: Partial<ImportsApiService>) {
     preview(): { items: unknown[] } | null;
     reviewPageIndex(): number;
     hasNextReviewPage(): boolean;
+    progressProcessedItems(progress: NonNullable<ImportJob['progress']>): number;
   };
 }
 
@@ -229,6 +238,18 @@ describe('SettingsImportComponent review queue', () => {
 
     expect(component.editFields(item)).toEqual(['DESCRIPTION']);
     expect(component.editMaxLength(item)).toBe(675);
+  });
+
+  it('uses the staged count when it is ahead of the processed count', () => {
+    const component = componentWithApi({});
+
+    expect(component.progressProcessedItems({
+      totalItems: 100,
+      processedItems: 20,
+      stagedItems: 35,
+      appliedItems: 0,
+      skippedItems: 0,
+    })).toBe(35);
   });
 
   it('keeps only the current review page in the rendered preview', () => {

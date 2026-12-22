@@ -24,6 +24,7 @@
 
 .settings-import-heading p,
 .settings-import-subheading p { margin-top: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: var(--line-height-sm); }
+.settings-import-large-notice { margin-top: var(--space-3) !important; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--color-primary); background: var(--color-surface); color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: var(--line-height-sm); }
 .settings-import-form,
 .settings-import-selection { display: grid; gap: var(--space-4); margin-top: var(--space-6); }
 .settings-import-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }

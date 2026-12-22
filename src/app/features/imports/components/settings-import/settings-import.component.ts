@@ -22,6 +22,7 @@ import {
   ImportSourceFormat,
   ImportsApiService,
 } from '../../data-access/imports-api.service';
+import { ImportProgressMonitorService } from '../../data-access/import-progress-monitor.service';
 import { importsMessages } from '../../i18n/imports.messages';
 
 interface ImportCandidate {
@@ -54,6 +55,7 @@ export class SettingsImportComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly importsApi = inject(ImportsApiService);
+  private readonly importMonitor = inject(ImportProgressMonitorService);
   private polling: Subscription | null = null;
   private pollingId: string | null = null;
   private reviewCursor: string | null = null;
@@ -103,7 +105,7 @@ export class SettingsImportComponent {
   protected readonly importProgressPercentage = computed(() => {
     const progress = this.job()?.progress;
     return progress && progress.totalItems > 0
-      ? Math.floor(progress.processedItems / progress.totalItems * 100)
+      ? Math.min(100, Math.floor(this.progressProcessedItems(progress) / progress.totalItems * 100))
       : null;
   });
   protected readonly resolutionProgressPercentage = computed(() => {
@@ -121,6 +123,14 @@ export class SettingsImportComponent {
   constructor() {
     this.document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.destroyRef.onDestroy(() => this.document.removeEventListener('visibilitychange', this.onVisibilityChange));
+    const monitoredJob = this.importMonitor.job();
+    if (monitoredJob) this.restoreMonitoredJob(monitoredJob);
+    this.importMonitor.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((updatedJob) => {
+      if (!updatedJob) return;
+      const localJob = this.job();
+      if (localJob?.id === updatedJob.id && localJob.version === updatedJob.version && localJob.state === updatedJob.state) return;
+      this.restoreMonitoredJob(updatedJob);
+    });
   }
 
   protected setInputKind(value: string): void {
@@ -422,6 +432,10 @@ export class SettingsImportComponent {
     return this.copy.resolutionProgress.reviewCount.replace('{count}', String(count));
   }
 
+  protected progressProcessedItems(progress: NonNullable<ImportJob['progress']>): number {
+    return Math.max(progress.processedItems, progress.stagedItems ?? 0);
+  }
+
   protected resolutionPhaseLabel(phase: ImportResolutionPhase): string {
     switch (phase) {
       case 'MATCHING': return this.copy.resolutionProgress.matching;
@@ -558,6 +572,7 @@ export class SettingsImportComponent {
 
   protected startAnotherImport(): void {
     this.stopPolling();
+    this.importMonitor.clear();
     this.resetReviewQueue();
     this.resetFileSelection();
     this.inputKind.set('PLATFORM_ARCHIVE');
@@ -676,6 +691,7 @@ export class SettingsImportComponent {
   }
 
   private handleJob(job: ImportJob): void {
+    this.importMonitor.track(job);
     this.job.set(job);
     if (job.state === 'RESOLVING' && job.resolutionProgress) this.syncReviewQueue(job);
     if (this.shouldPollJob(job)) {
@@ -859,6 +875,7 @@ export class SettingsImportComponent {
     ).subscribe({
       next: (job) => {
         const previousJob = this.job();
+        this.importMonitor.track(job);
         this.job.set(job);
         this.error.set('');
         if (this.shouldPollJob(job)) {
@@ -892,6 +909,20 @@ export class SettingsImportComponent {
   private resetFileSelection(): void {
     const input = document.getElementById('settings-import-file') as HTMLInputElement | null;
     if (input) input.value = '';
+  }
+
+  private restoreMonitoredJob(job: ImportJob): void {
+    this.job.set(job);
+    if (job.state === 'RESOLVING' && job.resolutionProgress) this.syncReviewQueue(job);
+    if (this.shouldPollJob(job)) {
+      this.watchForProgress(job.id);
+      if (job.state === 'RESOLVING' && !this.hasResolutionProgressCapability(job)) this.loadPreviewPage(0);
+      return;
+    }
+    if (job.state === 'READY') {
+      if (job.resolutionProgress?.reviewRequiredCount) this.syncReviewQueue(job);
+      else this.loadPreviewPage(0);
+    }
   }
 
   private sourceFormat(): ImportSourceFormat {

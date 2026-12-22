@@ -5,6 +5,13 @@ export const importsMessages = {
     settingsDescription: 'Traga seu histórico e suas listas de um arquivo exportado.',
     panelTitle: 'Importar do Trakt ou Letterboxd',
     panelDescription: 'Envie um arquivo exportado manualmente. A importação é uma cópia pontual; não há sincronização automática.',
+    largeImportNotice: 'Exportações maiores podem levar mais tempo para analisar, identificar e aplicar. Você pode continuar usando o Watchwise enquanto a importação avança.',
+    global: {
+      title: 'Importação em andamento',
+      waiting: 'Preparando o processamento dos itens.',
+      openSettings: 'Acompanhar importação',
+      dismiss: 'Fechar aviso',
+    },
     progress: {
       title: 'Importando seus dados',
       description: 'Acompanhe o andamento da aplicação dos itens selecionados.',
@@ -139,6 +146,13 @@ export const importsMessages = {
     settingsDescription: 'Bring your history and lists from an exported file.',
     panelTitle: 'Import from Trakt or Letterboxd',
     panelDescription: 'Upload a manually exported file. Imports are one-time snapshots; there is no automatic sync.',
+    largeImportNotice: 'Larger exports can take longer to analyze, identify, and apply. You can keep using Watchwise while the import progresses.',
+    global: {
+      title: 'Import in progress',
+      waiting: 'Preparing the selected records.',
+      openSettings: 'Track import',
+      dismiss: 'Dismiss notice',
+    },
     progress: {
       title: 'Importing your data',
       description: 'Follow the selected items as they are applied.',

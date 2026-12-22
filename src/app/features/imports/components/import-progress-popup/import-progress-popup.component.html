@@ -1,0 +1,47 @@
+@if (visibleJob(); as currentJob) {
+  <aside class="import-progress-popup" role="status" aria-live="polite" aria-atomic="true">
+    <div class="import-progress-popup-heading">
+      <span class="import-progress-popup-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>
+      </span>
+      <div>
+        <p class="import-progress-popup-eyebrow">{{ copy.global.title }}</p>
+        <h2>{{ stateLabel(currentJob.state) }}</h2>
+      </div>
+    </div>
+
+    <p class="import-progress-popup-description">{{ stateDescription(currentJob.state) }}</p>
+
+    @if (!isTerminal(currentJob)) {
+      @if (progressPercentage() !== null) {
+        <div
+          class="import-progress-popup-bar"
+          role="progressbar"
+          [attr.aria-label]="copy.progress.accessibleLabel"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="progressPercentage()"
+          [attr.aria-valuetext]="progressPercentage() + '%'"
+        >
+          <span [style.width.%]="progressPercentage()"></span>
+        </div>
+        <div class="import-progress-popup-summary">
+          <strong>{{ progressPercentage() }}%</strong>
+          <span>{{ progressText(currentJob) }}</span>
+        </div>
+      } @else {
+        <div class="import-progress-popup-bar import-progress-popup-bar--indeterminate" role="progressbar" [attr.aria-label]="copy.progress.accessibleLabel" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuetext]="copy.global.waiting">
+          <span></span>
+        </div>
+        <p class="import-progress-popup-waiting">{{ progressText(currentJob) }}</p>
+      }
+    }
+
+    <div class="import-progress-popup-actions">
+      <button type="button" class="import-progress-popup-primary" (click)="openSettings()">{{ copy.global.openSettings }}</button>
+      @if (isTerminal(currentJob)) {
+        <button type="button" class="import-progress-popup-dismiss" (click)="dismiss()">{{ copy.global.dismiss }}</button>
+      }
+    </div>
+  </aside>
+}
