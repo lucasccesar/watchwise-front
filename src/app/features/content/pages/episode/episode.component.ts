@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, Renderer2, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl, Title } from '@angular/platform-browser';
-import { finalize, forkJoin, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
+import { finalize, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
@@ -723,14 +723,14 @@ export class EpisodeComponent implements OnDestroy {
     this.communityRequests.unsubscribe();
     this.communityRequests = new Subscription();
     this.reviewPageRequest = undefined;
-    this.reviewsLoading.set(false);
+    this.reviewsLoading.set(true);
+    this.commentsLoading.set(true);
+    this.reviewsError.set('');
+    this.commentsError.set('');
     const keepCurrentPage = preserveExisting && this.page() !== null;
     if (!keepCurrentPage) {
       this.reviewPage.set(null);
       this.commentPage.set(null);
-      this.commentsLoading.set(false);
-      this.reviewsError.set('');
-      this.commentsError.set('');
       this.status.set('loading');
       this.page.set(null);
       this.detailsExpanded.set(false);
@@ -758,14 +758,11 @@ export class EpisodeComponent implements OnDestroy {
       ? of({ id: contentId })
       : this.api.createEpisodeReference(tmdbId, seasonNumber, episodeNumber);
     const requestedReviewSort = this.reviewSort();
-    this.request = reference.pipe(
-      switchMap((episodeRef) => forkJoin({
-        episode: this.api.getEpisodePage(episodeRef.id),
-        reviews: this.api.getReviews(episodeRef.id, 1, requestedReviewSort),
-        comments: this.api.getComments(episodeRef.id, 1),
-      })),
-    ).subscribe({
-      next: ({ episode, reviews, comments }) => {
+    this.request = new Subscription();
+    this.request.add(reference.subscribe({
+      next: (episodeRef) => {
+        this.request?.add(this.api.getEpisodePage(episodeRef.id).subscribe({
+          next: (episode) => {
         if (episode.details.type !== 'EPISODE') {
           if (keepCurrentPage) {
             this.showToast('Este episódio não foi encontrado.');
@@ -778,20 +775,50 @@ export class EpisodeComponent implements OnDestroy {
         this.page.set(episode);
         const seriesName = episode.details.parentTitle?.trim() || 'Série';
         this.title.setTitle(`${seriesName} • S${seasonNumber} E${episodeNumber} | Watchwise`);
-        if (this.reviewSort() === requestedReviewSort && !this.reviewPageRequest) {
-          this.reviews.set(reviews.content);
-          this.reviewPage.set(reviews);
-        }
-        this.comments.set(comments.content);
-        this.commentPage.set(comments);
         this.status.set('ready');
         if (this.openShareReviewAfterLoad) {
           this.openProfileActionAfterLoad();
         } else if (this.profileContentActionAfterLoad) {
           this.openProfileActionAfterLoad();
         }
+          },
+          error: (error: unknown) => {
+        if (keepCurrentPage) {
+          this.showToast(this.errorText(error));
+          return;
+        }
+        this.status.set('error');
+        this.actionError.set(this.errorText(error));
+          },
+        }));
+        this.request?.add(this.api.getReviews(episodeRef.id, 1, requestedReviewSort).subscribe({
+          next: (reviews) => {
+            if (this.reviewSort() !== requestedReviewSort || this.reviewPageRequest) return;
+            this.reviews.set(reviews.content);
+            this.reviewPage.set(reviews);
+            this.reviewsLoading.set(false);
+          },
+          error: (error: unknown) => {
+            if (this.reviewSort() !== requestedReviewSort || this.reviewPageRequest) return;
+            this.reviewsLoading.set(false);
+            this.reviewsError.set(this.errorText(error));
+          },
+        }));
+        this.request?.add(this.api.getComments(episodeRef.id, 1).subscribe({
+          next: (comments) => {
+            this.comments.set(comments.content);
+            this.commentPage.set(comments);
+            this.commentsLoading.set(false);
+          },
+          error: (error: unknown) => {
+            this.commentsLoading.set(false);
+            this.commentsError.set(this.errorText(error));
+          },
+        }));
       },
       error: (error: unknown) => {
+        this.reviewsLoading.set(false);
+        this.commentsLoading.set(false);
         if (keepCurrentPage) {
           this.showToast(this.errorText(error));
           return;
@@ -799,7 +826,7 @@ export class EpisodeComponent implements OnDestroy {
         this.status.set('error');
         this.actionError.set(this.errorText(error));
       },
-    });
+    }));
   }
 
   private routeContentId(): string | null {

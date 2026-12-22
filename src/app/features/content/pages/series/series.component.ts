@@ -257,14 +257,14 @@ export class SeriesComponent implements OnInit, OnDestroy {
     }
 
     const reference$ = knownContentId ? of({ id: knownContentId }) : this.api.createSeriesReference(tmdbId);
-    this.requests.add(reference$.pipe(switchMap((reference) => {
-      this.contentId.set(reference.id);
-      return forkJoin({
-        page: this.api.getSeriesPage(reference.id),
-        progress: this.getSeriesProgressRecord(tmdbId),
-      });
-    })).subscribe({
-      next: ({ page, progress }) => {
+    this.requests.add(reference$.subscribe({
+      next: (reference) => {
+        this.contentId.set(reference.id);
+        this.requests.add(this.getSeriesProgressRecord(tmdbId).subscribe((progress) => {
+          this.progressRecord.set(progress);
+        }));
+        this.requests.add(this.api.getSeriesPage(reference.id).subscribe({
+          next: (page) => {
         if (page.details.type !== 'SERIES') {
           if (keepCurrentPage) {
             this.showToast('Esta série não foi encontrada.', 'warning');
@@ -274,7 +274,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
           this.pageStatus.set('error');
           return;
         }
-        this.progressRecord.set(progress);
         this.page.set(page);
         this.tmdbId.set(page.details.tmdbId || tmdbId);
         this.title.setTitle(`${page.details.title?.trim() || 'Série'} | Watchwise`);
@@ -295,6 +294,17 @@ export class SeriesComponent implements OnInit, OnDestroy {
           if (action === 'rewatch') this.openSeriesWatch();
           else this.openRating({ type: 'SERIES' });
         }
+          },
+          error: (error: unknown) => {
+        if (this.handleSessionError(error)) return;
+        if (keepCurrentPage) {
+          this.showToast(this.errorMessage(error), 'warning');
+          return;
+        }
+        this.pageError.set(this.errorMessage(error));
+        this.pageStatus.set('error');
+          },
+        }));
       },
       error: (error: unknown) => {
         if (this.handleSessionError(error)) return;

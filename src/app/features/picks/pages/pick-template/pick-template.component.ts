@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
-import { catchError, distinctUntilChanged, finalize, forkJoin, map, merge, of, shareReplay, Subscription, switchMap, tap } from 'rxjs';
+import { distinctUntilChanged, finalize, map, shareReplay, Subscription } from 'rxjs';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksOptionView, PicksOptionViewPage, PicksTemplateDetail, PicksTemplatePickView } from '../../data-access/picks-api.service';
@@ -34,14 +34,18 @@ export class PickTemplateComponent {
   protected readonly status = signal<PickTemplateStatus>('loading');
   protected readonly detail = signal<PicksTemplateDetail | null>(null);
   protected readonly myPicks = signal<PicksTemplatePickView[]>([]);
+  protected readonly myPicksStatus = signal<PickTemplateStatus>('loading');
   protected readonly communityPicks = signal<PicksTemplatePickView[]>([]);
+  protected readonly communityStatus = signal<PickTemplateStatus>('loading');
   protected readonly comments = signal<PicksCommentPreview[]>([]);
+  protected readonly commentsStatus = signal<PickTemplateStatus>('loading');
   protected readonly commentThreads = computed(() => buildCommentTree(this.comments()));
   protected readonly optionPages = signal<ReadonlyMap<string, PicksOptionViewPage>>(new Map());
   protected readonly optionViews = computed(() => new Map(
     [...this.optionPages()].map(([categoryId, page]) => [categoryId, page.content]),
   ));
   protected readonly loadingOptionPages = signal<ReadonlySet<string>>(new Set());
+  protected readonly loadingOptionViews = signal<ReadonlySet<string>>(new Set());
   protected readonly communitySort = signal<CommunitySort>('RECENT');
   protected readonly likesBusy = signal(false);
   protected readonly busyPickIds = signal<ReadonlySet<string>>(new Set());
@@ -62,6 +66,9 @@ export class PickTemplateComponent {
   private loading?: Subscription;
   private communityRefresh?: Subscription;
   private readonly optionPageRequests = new Map<string, Subscription>();
+  private optionCategoryOrder: string[] = [];
+  private templateLoaded = false;
+  private initialSectionsPending = 0;
 
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(
@@ -92,42 +99,45 @@ export class PickTemplateComponent {
     this.communityRefresh?.unsubscribe();
     this.cancelOptionPages();
     this.status.set('loading'); this.error.set('');
+    this.templateLoaded = false;
+    this.initialSectionsPending = 3;
     this.detail.set(null);
     this.optionPages.set(new Map());
+    this.myPicks.set([]); this.myPicksStatus.set('loading');
+    this.communityPicks.set([]); this.communityStatus.set('loading');
+    this.comments.set([]); this.commentsStatus.set('loading');
+    this.loadingOptionViews.set(new Set());
     const template$ = this.api.getTemplate(this.templateId).pipe(
       shareReplay({ bufferSize: 1, refCount: true }),
     );
-    const detail$ = forkJoin({
-      template: template$,
-      mine: this.api.getMyTemplatePicks(this.templateId, 1, 10),
-      community: this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort: this.communitySort() }),
-      comments: this.api.getTemplateComments(this.templateId, 1, 20),
-    }).pipe(
-      tap(({ template, mine, community, comments }) => {
-        this.detail.set(template); this.myPicks.set(mine.content); this.communityPicks.set(community.content); this.comments.set(comments.content); this.status.set('ready');
-      }),
-    );
-    const options$ = template$.pipe(
-      switchMap((template) => this.loadOptionViews(template)),
-      tap((options) => this.optionPages.set(options)),
-    );
-    this.loading = merge(detail$, options$).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      error: (error: unknown) => {
-        this.optionPages.set(new Map());
-        this.status.set('error');
-        this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError);
-      },
-    });
+    this.loading = new Subscription();
+    this.loading.add(template$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (template) => { this.detail.set(template); this.templateLoaded = true; this.completeInitialSection(); this.loadOptionViews(template); },
+      error: (error: unknown) => this.failInitialLoad(error),
+    }));
+    this.loading.add(this.api.getMyTemplatePicks(this.templateId, 1, 10).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: mine => { this.myPicks.set(mine.content); this.myPicksStatus.set('ready'); this.completeInitialSection(); },
+      error: error => { this.myPicksStatus.set('error'); this.failInitialLoad(error); },
+    }));
+    this.loading.add(this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort: this.communitySort() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: community => { this.communityPicks.set(community.content); this.communityStatus.set('ready'); this.completeInitialSection(); },
+      error: error => { this.communityStatus.set('error'); this.failInitialLoad(error); },
+    }));
+    this.loading.add(this.api.getTemplateComments(this.templateId, 1, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: comments => { this.comments.set(comments.content); this.commentsStatus.set('ready'); this.completeInitialSection(); },
+      error: error => { this.commentsStatus.set('error'); this.failInitialLoad(error); },
+    }));
   }
 
   protected refreshCommunity(sort: CommunitySort): void {
     this.communityRefresh?.unsubscribe();
     this.communitySort.set(sort);
+    this.communityStatus.set('loading');
     this.communityRefresh = this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => this.communityPicks.set(page.content),
-        error: () => this.error.set(this.copy.communityLoadError),
+        next: (page) => { this.communityPicks.set(page.content); this.communityStatus.set('ready'); },
+        error: () => { this.communityStatus.set('error'); this.error.set(this.copy.communityLoadError); },
       });
   }
   protected template(): PicksTemplateDetail | null { return this.detail(); }
@@ -281,13 +291,38 @@ export class PickTemplateComponent {
     for (const request of this.optionPageRequests.values()) request.unsubscribe();
   }
 
-  private loadOptionViews(template: PicksTemplateDetail) {
-    const fixed = template.categories.filter((category) => category.optionMode === 'FIXED' && category.options?.length);
-    if (!fixed.length) return of(new Map<string, PicksOptionViewPage>());
+  private completeInitialSection(): void {
+    this.initialSectionsPending = Math.max(0, this.initialSectionsPending - 1);
+    if (this.templateLoaded && this.initialSectionsPending === 0) this.status.set('ready');
+  }
 
-    return forkJoin(fixed.map((category) => this.api.getTemplateOptionViews(template.id, category.id))).pipe(
-      map((pages) => new Map(fixed.map((category, index) => [category.id, pages[index]]))),
-      catchError(() => of(new Map<string, PicksOptionViewPage>())),
-    );
+  private failInitialLoad(error: unknown): void {
+    this.loading?.unsubscribe();
+    this.optionPages.set(new Map());
+    this.detail.set(null);
+    this.status.set('error');
+    this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError);
+  }
+
+  private loadOptionViews(template: PicksTemplateDetail): void {
+    const fixed = template.categories.filter((category) => category.optionMode === 'FIXED' && category.options?.length);
+    this.optionCategoryOrder = fixed.map((category) => category.id);
+    this.loadingOptionViews.set(new Set(this.optionCategoryOrder));
+    for (const category of fixed) {
+      const request = this.api.getTemplateOptionViews(template.id, category.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: page => {
+          this.optionPages.update(current => {
+            const next = new Map(current).set(category.id, page);
+            return new Map(this.optionCategoryOrder.filter(id => next.has(id)).map(id => [id, next.get(id)!]));
+          });
+          this.loadingOptionViews.update(ids => { const next = new Set(ids); next.delete(category.id); return next; });
+        },
+        error: () => {
+          this.loadingOptionViews.update(ids => { const next = new Set(ids); next.delete(category.id); return next; });
+          this.toasts.error(this.copy.optionsLoadError);
+        },
+      });
+      this.loading?.add(request);
+    }
   }
 }

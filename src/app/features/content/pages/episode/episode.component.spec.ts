@@ -41,6 +41,27 @@ describe('Episode review fixes', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+  it('renders the episode before independent reviews and comments finish', () => {
+    const { page, api } = episodePage();
+    const episodeRequest = new Subject<ReturnType<typeof episode>>();
+    const reviewsRequest = new Subject<ReturnType<typeof result>>();
+    const commentsRequest = new Subject<ReturnType<typeof result>>();
+    api.getEpisodePage.mockReturnValue(episodeRequest);
+    api.getReviews.mockReturnValue(reviewsRequest);
+    api.getComments.mockReturnValue(commentsRequest);
+
+    page['load']('show', 2, 1, 'episode-id');
+    episodeRequest.next(episode());
+
+    expect(page['status']()).toBe('ready');
+    expect(page['reviewsLoading']()).toBe(true);
+    expect(page['commentsLoading']()).toBe(true);
+
+    reviewsRequest.next(result([{ id: 'review-late' }]));
+    commentsRequest.next(result([{ id: 'comment-late' }]));
+    expect(page['reviews']()).toEqual([{ id: 'review-late' }]);
+    expect(page['comments']()).toEqual([{ id: 'comment-late' }]);
+  });
   it('edits the latest diary opinion without replacing its existing watch date or creating a watch', () => {
     const { page, api } = episodePage();
     page.openRating();

@@ -97,6 +97,8 @@ describe('PickTemplateComponent option loading', () => {
     expect(calls[2].params?.toString()).toBe('page=1&size=10&sort=RECENT');
     expect(calls[4].params?.toString()).toBe('page=1&size=100');
     expect(component['status']()).toBe('loading');
+    expect(component['template']()).toEqual(detail(categories));
+    expect(component['myPicksStatus']()).toBe('loading');
     resolve(option('a', 'second'), page('third'));
     resolve(option(), page('first', 'second'));
     finishIndependent(work);

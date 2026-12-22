@@ -1257,12 +1257,10 @@ export class SeasonComponent implements OnDestroy {
     this.request = reference$.pipe(
       switchMap((reference) => {
         this.contentId.set(reference.id);
-        return forkJoin({
-          page: this.api.getSeasonPage(reference.id),
-        });
+        return this.api.getSeasonPage(reference.id);
       }),
     ).subscribe({
-      next: ({ page }) => {
+      next: (page) => {
         if (page.details.type !== 'SEASON') {
           if (keepCurrentPage) {
             this.showToast('Esta temporada não foi encontrada.', 'warning');

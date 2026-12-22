@@ -37,6 +37,20 @@ const page = (number: number): PicksCommentPage => ({ page: number, size: 30, to
   totalPages: 2, hasNext: number === 1, content: number === 1 ? all.slice(0, 30) : all.slice(30) });
 
 describe('Comentários de Detalhe de Pick', () => {
+  it('renders the pick before the independent comments request finishes', () => {
+    const commentsRequest = new Subject<PicksCommentPage>();
+    const { component } = openPick({ getPickComments: () => commentsRequest });
+
+    expect(component['status']()).toBe('ready');
+    expect(component['commentsLoading']()).toBe(true);
+    expect(component['comments']()).toEqual([]);
+
+    commentsRequest.next(page(1));
+    commentsRequest.complete();
+    expect(component['commentsLoading']()).toBe(false);
+    expect(component['comments']()).toEqual(all.slice(0, 30));
+  });
+
   it('alcança comentários recentes após recarregar sem solicitar a segunda página antes da ação', () => {
     const getPickComments = vi.fn((_pickId: string, number: number) => of(page(number)));
     const { component } = openPick({ getPickComments });

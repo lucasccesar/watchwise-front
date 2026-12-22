@@ -36,7 +36,9 @@
             @if (node.replies.length) { <div comment-replies>@for (reply of node.replies; track reply.comment.id) { <ng-container [ngTemplateOutlet]="pickDetailCommentNode" [ngTemplateOutletContext]="{$implicit: reply, depth: depth + 1, parentName: comment.user.name || comment.user.username}"></ng-container> }</div> }
           </app-comment-item>
         </ng-template>
-        @if (commentThreads().length) { <div class="pick-detail-comment-list ww-comment-list">@for (thread of commentThreads(); track thread.comment.id) { <ng-container [ngTemplateOutlet]="pickDetailCommentNode" [ngTemplateOutletContext]="{$implicit: thread, depth: 0, parentName: null}"></ng-container> }</div> } @else { <p class="pick-detail-empty ww-empty-message">{{ copy.noComments }}</p> }
+        @if (commentsLoading() && !commentThreads().length) { <app-page-skeleton variant="rows" [compact]="true" [label]="copy.commentsLoading" /> }
+        @else if (commentThreads().length) { <div class="pick-detail-comment-list ww-comment-list">@for (thread of commentThreads(); track thread.comment.id) { <ng-container [ngTemplateOutlet]="pickDetailCommentNode" [ngTemplateOutletContext]="{$implicit: thread, depth: 0, parentName: null}"></ng-container> }</div> }
+        @else if (!commentsLoadError()) { <p class="pick-detail-empty ww-empty-message">{{ copy.noComments }}</p> }
         @if (commentsLoadError()) { <p role="alert">{{ copy.commentsLoadError }}</p> }
         @if (commentsHasNext()) {
           <button type="button" data-ww-button="secondary" [disabled]="commentsLoading()" (click)="loadMoreComments()">

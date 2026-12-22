@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { distinctUntilChanged, forkJoin, map, Subscription } from 'rxjs';
+import { distinctUntilChanged, map, Subscription } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
@@ -110,24 +110,34 @@ export class PickDetailComponent {
     this.comments.set([]);
     this.commentsPage = 1;
     this.commentsHasNext.set(false);
-    this.commentsLoading.set(false);
+    this.commentsLoading.set(true);
     this.commentsLoadError.set(false);
     this.commentsTotal.set(0);
     if (!this.pickId) { this.status.set('error'); this.error.set(this.copy.loadError); return; }
     this.status.set('loading'); this.error.set('');
-    this.pickRequest = forkJoin({ pick: this.api.getPick(this.pickId), comments: this.api.getPickComments(this.pickId, 1, 30) })
+    this.pickRequest = this.api.getPick(this.pickId)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ pick, comments }) => {
+      next: (pick) => {
         this.pick.set(pick);
         this.selectedVisibility.set(pick.visibility);
-        this.comments.set(comments.content);
-        this.commentsPage = comments.page;
-        this.commentsTotal.set(comments.totalElements);
-        this.commentsHasNext.set(comments.hasNext);
         this.status.set('ready');
       },
       error: (error: unknown) => { this.status.set('error'); this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError); },
     });
+    this.commentsRequest = this.api.getPickComments(this.pickId, 1, 30)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (comments) => {
+          this.comments.set(comments.content);
+          this.commentsPage = comments.page;
+          this.commentsTotal.set(comments.totalElements);
+          this.commentsHasNext.set(comments.hasNext);
+          this.commentsLoading.set(false);
+        },
+        error: () => {
+          this.commentsLoading.set(false);
+          this.commentsLoadError.set(true);
+        },
+      });
   }
 
   protected loadMoreComments(): void {
