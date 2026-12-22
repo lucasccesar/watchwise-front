@@ -180,7 +180,6 @@ export class SearchResultsComponent {
   protected submit(event: Event): void {
     event.preventDefault();
     const q = this.queryInput.value.trim();
-    if (q.length > 100) return;
     void this.router.navigate(['/search'], { queryParams: { q, scope: this.filters().scope } });
   }
 

@@ -6,6 +6,7 @@ import { BehaviorSubject, of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { SearchApiService, SearchScope, SearchView } from '../../data-access/search-api.service';
 import { SearchResultsComponent } from './search-results.component';
+import { HeaderSearchComponent } from '../../components/header-search/header-search.component';
 
 interface PageProbe {
   state(): { kind: string; message?: string };
@@ -28,14 +29,28 @@ function connect(initial: Record<string, string>) {
       return response;
     },
   } as unknown as HttpClient;
-  const navigate = vi.fn();
+  const navigate = vi.fn((_commands: string[], options: { queryParams: Record<string, string> }) => {
+    queryParamMap.next(convertToParamMap(options.queryParams));
+    return Promise.resolve(true);
+  });
   const injector = Injector.create({ providers: [
     { provide: SearchApiService, useValue: new SearchApiService(client) },
     { provide: ActivatedRoute, useValue: { queryParamMap } },
     { provide: Router, useValue: { navigate } },
   ] });
-  const component = runInInjectionContext(injector, () => new SearchResultsComponent()) as unknown as PageProbe;
-  return { component, calls, queryParamMap, navigate };
+  const searchResults = runInInjectionContext(injector, () => new SearchResultsComponent());
+  return { component: searchResults as unknown as PageProbe, searchResults, calls, queryParamMap };
+}
+
+function connectHeader() {
+  const search = vi.fn();
+  const injector = Injector.create({ providers: [
+    { provide: SearchApiService, useValue: { search } },
+    { provide: Router, useValue: { events: new Subject() } },
+  ] });
+  const header = runInInjectionContext(injector, () => new HeaderSearchComponent());
+  header['isOpen'].set(true);
+  return { header, search };
 }
 
 describe('SearchResultsComponent', () => {
@@ -59,6 +74,19 @@ describe('SearchResultsComponent', () => {
     queryParamMap.next(convertToParamMap({ q: 'x'.repeat(101), scope: 'USER' }));
     expect(component.state().kind).toBe('invalid');
     expect(calls).toHaveLength(0);
+  });
+
+  it('shows validation and clears previous results after submitting an overlong query', () => {
+    const { calls, component, searchResults } = connect({ q: 'night', scope: 'MOVIE' });
+    calls[0].response.next(page('MOVIE', { contents: [{ tmdbId: '1', type: 'MOVIE', title: 'Filme', previewStatus: 'AVAILABLE' }] }));
+    expect(component.rows()).toHaveLength(1);
+
+    searchResults['queryInput'].setValue('x'.repeat(101));
+    searchResults['submit'](new Event('submit'));
+
+    expect(component.state().kind).toBe('invalid');
+    expect(component.rows()).toEqual([]);
+    expect(calls).toHaveLength(1);
   });
 
   it('preserves the page limits of local and external scopes', () => {
@@ -132,5 +160,54 @@ describe('SearchResultsComponent', () => {
     });
     const request = get.mock.calls as unknown as [string, { params: HttpParams }][];
     expect(request[0][1].params.toString()).toBe('q=night&scope=SERIES&page=1&size=5');
+  });
+});
+
+describe('HeaderSearchComponent', () => {
+  it('clears stale suggestions and cancels an active request when the trimmed query is too long', () => {
+    vi.useFakeTimers();
+    try {
+      const { header, search } = connectHeader();
+      const pending = new Subject<SearchView>();
+      search.mockReturnValue(pending);
+      header['onQueryInput']('night');
+      vi.advanceTimersByTime(300);
+      const response = page('CONTENT', { contents: [{ tmdbId: '1', type: 'MOVIE', title: 'Filme', previewStatus: 'AVAILABLE' }] });
+      pending.next(response);
+      expect(header['results']()).toHaveLength(1);
+
+      header['onQueryInput'](` ${'x'.repeat(101)} `);
+      pending.next(response);
+      vi.advanceTimersByTime(300);
+
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(pending.observed).toBe(false);
+      expect(header['results']()).toEqual([]);
+      expect(header['errorMessage']()).toBe('Digite de 3 a 100 caracteres para buscar.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('routes same-title lists and templates by ID and keeps destination links free of search filters', () => {
+    const { header } = connectHeader();
+    header['query'].set('night');
+    const list = { id: 'list-1', owner: {}, name: 'Top', description: null, visibility: 'PUBLIC' as const, updatedAt: null,
+      previewCards: [], itemsCount: 0, displayScope: 'EMPTY' as const, likesCount: 0, commentsCount: 0, likedByViewer: false, ownedByViewer: false };
+    const first = header['mapList'](list);
+    const second = header['mapList']({ ...list, id: 'list-2' });
+    const template = header['mapTemplate']({ id: 'tpl-1', name: 'Top' });
+    const series = header['mapContent']({ tmdbId: '1399', type: 'SERIES', title: 'Top', previewStatus: 'AVAILABLE' });
+    const person = header['mapPerson']({ tmdbId: '44', name: 'Top' });
+
+    expect(first).toMatchObject({ id: 'list-1' });
+    expect([first, second, template, series, person].map(result => header['suggestionRoute'](result))).toEqual([
+      ['/lists', 'list-1'], ['/lists', 'list-2'], ['/picks/templates', 'tpl-1'], ['/content', 'series', '1399'], ['/search'],
+    ]);
+    expect([first, second, template, series, person].map(result => header['suggestionQueryParams'](result))).toEqual([
+      null, null, null, null, { q: 'night', scope: 'CONTENT' },
+    ]);
+    expect(header['suggestionKey'](first, 1)).toBe(header['suggestionKey'](first, 0));
+    expect(header['suggestionKey'](first, 0)).not.toBe(header['suggestionKey'](second, 0));
   });
 });

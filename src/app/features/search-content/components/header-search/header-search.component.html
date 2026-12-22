@@ -37,7 +37,6 @@
           [placeholder]="selectedScopePlaceholder"
           inputmode="search"
           enterkeyhint="search"
-          maxlength="100"
           autocomplete="off"
           (input)="onQueryInput($any($event.target).value)"
         />
@@ -107,11 +106,11 @@
           } @else if (errorMessage(); as error) {
             <p class="search-feedback" role="alert">{{ error }}</p>
           } @else if (results().length > 0) {
-            @for (result of results(); track result.kind + ':' + result.title + ':' + $index) {
+            @for (result of results(); track suggestionKey(result, $index)) {
               <a
                 class="search-result"
-                [routerLink]="result.kind === 'user' && result.username ? ['/users', result.username] : result.kind === 'content' && (result.scope === 'MOVIE' || result.scope === 'SERIES') ? ['/content', result.scope.toLowerCase(), result.tmdbId] : ['/search']"
-                [queryParams]="result.kind === 'user' || result.kind === 'content' && result.scope === 'MOVIE' ? null : resultQueryParams()"
+                [routerLink]="suggestionRoute(result)"
+                [queryParams]="suggestionQueryParams(result)"
               >
                 @if (result.imageUrl) {
                   <img

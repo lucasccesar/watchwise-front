@@ -9,6 +9,10 @@ import { AuthSessionService } from '../../../../core/session/session.service';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { formatReleaseTime, toLocalDateKey } from '../../../../shared/utils/date';
+
+const WEEKDAY_FORMATTER = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
 type CalendarFilter = 'ALL' | 'EPISODE' | 'SEASON' | 'MOVIE';
 interface CalendarDay {
@@ -173,9 +177,7 @@ export class CalendarComponent {
   }
 
   protected releaseTime(event: CalendarReleaseEvent): string | null {
-    const time = event.releaseContext?.releaseTime;
-    if (!time) return null;
-    return new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', minute: '2-digit' }).format(new Date(`2000-01-01T${time}`));
+    return formatReleaseTime(event.releaseContext?.releaseTime);
   }
 
   protected dayLabel(day: CalendarDay): string {
@@ -184,19 +186,22 @@ export class CalendarComponent {
   }
 
   private currentMonth(): string {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return toLocalDateKey().slice(0, 7);
   }
 
   private makeMonthDays(month: string, events: CalendarReleaseEvent[]): CalendarDay[] {
     const [year, monthNumber] = month.split('-').map(Number);
     const lastDate = new Date(year, monthNumber, 0).getDate();
     const today = new Date();
-    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const todayKey = toLocalDateKey(today);
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-    const tomorrowKey = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    const tomorrowKey = toLocalDateKey(tomorrow);
     const byDate = new Map<string, CalendarReleaseEvent[]>();
-    for (const event of events) byDate.set(event.date, [...(byDate.get(event.date) ?? []), event]);
+    for (const event of events) {
+      const dayEvents = byDate.get(event.date);
+      if (dayEvents) dayEvents.push(event);
+      else byDate.set(event.date, [event]);
+    }
     return Array.from({ length: lastDate }, (_, index) => {
       const dayNumber = index + 1;
       const date = `${month}-${String(dayNumber).padStart(2, '0')}`;
@@ -204,8 +209,8 @@ export class CalendarComponent {
       const relativeLabel = date === todayKey ? this.copy.today : date === tomorrowKey ? this.copy.tomorrow : null;
       return {
         date,
-        weekday: new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(dayDate),
-        shortDate: new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' }).format(dayDate),
+        weekday: WEEKDAY_FORMATTER.format(dayDate),
+        shortDate: SHORT_DATE_FORMATTER.format(dayDate),
         dayNumber,
         relativeLabel,
         isToday: date === todayKey,

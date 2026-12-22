@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { HttpClient } from '@angular/common/http';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -21,6 +21,11 @@ class TestNotifications extends NotificationsComponent {
   readonly more = this.loadMore;
   readonly changeFilter = this.setFilter;
   readonly mark = this.markRead;
+  readonly markAll = this.markAllRead;
+  readonly markingAll = this.markingAllRead;
+  readonly decide = this.decideFollow;
+  readonly decision = this.followDecision;
+  readonly dateGroups = this.groups;
 }
 
 const item: NotificationView = {
@@ -40,9 +45,12 @@ function setup(initial = {}) {
   const list = new Subject<NotificationViewPage>();
   const api = {
     getBannerBackdrop: vi.fn(() => backdrop),
-    getView: vi.fn(() => list),
-    markAsRead: vi.fn(() => of(undefined)),
+    getView: vi.fn((): Observable<NotificationViewPage> => list),
+    markAsRead: vi.fn((): Observable<void> => of(undefined)),
+    acceptFollowRequest: vi.fn((): Observable<void> => of(undefined)),
+    rejectFollowRequest: vi.fn((): Observable<void> => of(undefined)),
   };
+  const toasts = { error: vi.fn(), success: vi.fn() };
   const home = { getHomeSummary: vi.fn(() => backdrop) };
   const navigation = createQueryNavigation(initial);
   const injector = Injector.create({ providers: [
@@ -52,11 +60,11 @@ function setup(initial = {}) {
     { provide: AppShellStateService, useValue: { hasUnreadNotifications: signal(false) } },
     { provide: NotificationsApiService, useValue: api },
     { provide: HomeApiService, useValue: home },
-    { provide: ToastNotificationsService, useValue: { error: vi.fn() } },
+    { provide: ToastNotificationsService, useValue: toasts },
   ] });
   const component = runInInjectionContext(injector, () => new TestNotifications(api as unknown as NotificationsApiService));
   component.ngOnInit();
-  return { component, list, backdrop, api, home, injector, navigation };
+  return { component, list, backdrop, api, home, injector, navigation, toasts };
 }
 
 describe('Notifications banner', () => {
@@ -136,7 +144,7 @@ describe('Notifications banner', () => {
         queryParams: { page: 2 }, replaceUrl: false,
       }));
       expect(api.getView).toHaveBeenLastCalledWith({ page: 2, size: 20 });
-      nextPage.next({ ...firstPage, page: 2, hasNext: false, content: [{ ...item, id: 'second' }] });
+      nextPage.next({ ...firstPage, page: 2, hasNext: false, content: [item, { ...item, id: 'second' }, { ...item, id: 'second' }] });
       expect(component.cards().map(card => card.id)).toEqual(['first', 'second']);
       component.changeFilter('unread');
       expect(navigation.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
@@ -155,10 +163,107 @@ describe('Notifications banner', () => {
     const { component, list, api, injector } = setup({ page: '2', filter: 'unread' });
     try {
       api.getView.mockReturnValueOnce(of({ ...firstPage, page: 2, hasNext: false,
-        content: [{ ...item, id: 'second' }] }) as never);
+        content: [{ ...item, id: 'second' }] }));
       list.next(firstPage);
       expect(api.getView).toHaveBeenLastCalledWith({ page: 2, size: 20, isRead: false });
       expect(component.cards().map(card => card.id)).toEqual(['first', 'second']);
+    } finally { injector.destroy(); }
+  });
+});
+
+describe('Notifications list', () => {
+  it('clamps an out-of-range URL without fetching the pages again', () => {
+    const { component, list, api, injector, navigation } = setup({ page: '3' });
+    try {
+      api.getView.mockReturnValueOnce(of({ ...firstPage, page: 2, hasNext: false, content: [{ ...item, id: 'second' }] }));
+      list.next(firstPage);
+      expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith([], expect.objectContaining({
+        queryParams: { page: 2 }, replaceUrl: true,
+      }));
+      expect(api.getView.mock.calls).toEqual([[{ page: 1, size: 20 }], [{ page: 2, size: 20 }]]);
+      expect(component.cards().map(card => card.id)).toEqual(['first', 'second']);
+    } finally { injector.destroy(); }
+  });
+
+  it('keeps malformed timestamps in a group with a localized fallback date', () => {
+    const { component, list, injector } = setup();
+    try {
+      const malformed = [{ ...item, id: 'invalid', createdAt: 'invalid' }, { ...item, id: 'missing', createdAt: '' }];
+      list.next({ ...firstPage, content: [item, ...malformed] });
+      expect(component.dateGroups()).toHaveLength(2);
+      expect(component.dateGroups()[1]).toEqual({ key: 'unknown', label: 'Data indisponível', items: malformed });
+    } finally { injector.destroy(); }
+  });
+
+  it('keeps up to four mark-read requests active and refreshes once after partial failure', () => {
+    const { component, list, api, injector, toasts } = setup();
+    try {
+      const unread = Array.from({ length: 8 }, (_, index) => ({ ...item, id: String(index) }));
+      list.next({ ...firstPage, content: unread, unreadNotifications: unread.length });
+      api.getView.mockReturnValueOnce(of({ ...firstPage, content: unread, hasNext: false }));
+      const pending: Subject<void>[] = [];
+      api.markAsRead.mockImplementation(() => {
+        const request = new Subject<void>();
+        pending.push(request);
+        return request;
+      });
+      component.markAll();
+      expect(pending).toHaveLength(4);
+      const fail = pending[0];
+      fail.error(new Error('temporarily unavailable'));
+      expect(pending).toHaveLength(5);
+      expect(pending.filter(request => request.observed)).toHaveLength(4);
+      expect(component.markingAll()).toBe(true);
+      expect(api.getView).toHaveBeenCalledTimes(2);
+      for (const request of pending.slice(1)) {
+        request.next();
+        request.complete();
+      }
+      for (const request of pending.slice(5)) {
+        request.next();
+        request.complete();
+      }
+      expect(pending).toHaveLength(8);
+      expect(component.markingAll()).toBe(false);
+      expect(toasts.error).toHaveBeenCalledOnce();
+      expect(api.getView).toHaveBeenCalledTimes(3);
+    } finally { injector.destroy(); }
+  });
+
+  it('ignores repeated mark-read actions while one is pending and permits retry after failure', () => {
+    const { component, api, injector } = setup();
+    try {
+      const pending = new Subject<void>();
+      api.markAsRead.mockReturnValueOnce(pending);
+      component.mark(item);
+      component.mark(item);
+      expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith(item.id);
+      pending.error(new Error('temporarily unavailable'));
+      component.mark(item);
+      expect(api.markAsRead).toHaveBeenCalledTimes(2);
+    } finally { injector.destroy(); }
+  });
+
+  it('ignores competing follow decisions and marks the notification only once', () => {
+    const { component, api, injector } = setup();
+    try {
+      const request: NotificationView = { ...item, type: 'FOLLOW_REQUEST', latestActor: {
+        id: 'requester', name: 'Requester', username: 'requester', profilePicture: null, isProfilePublic: true,
+      } };
+      const accept = new Subject<void>();
+      const mark = new Subject<void>();
+      api.acceptFollowRequest.mockReturnValueOnce(accept);
+      api.markAsRead.mockReturnValueOnce(mark);
+      component.decide(request, 'accepted');
+      component.decide(request, 'declined');
+      expect(api.rejectFollowRequest).not.toHaveBeenCalled();
+      accept.next();
+      accept.complete();
+      component.mark(request);
+      expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith(item.id);
+      mark.next();
+      mark.complete();
+      expect(component.decision(item.id)).toBe('accepted');
     } finally { injector.destroy(); }
   });
 });

@@ -1,6 +1,6 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 import { AuthSessionService, SessionUser } from '../../../../core/session/session.service';
@@ -17,6 +17,8 @@ import { ToastNotificationsService } from '../../../../shared/components/toast-n
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { episodeContentNavigationState } from '../../../../shared/utils/episode-content-route';
+import { parseTimestampSafe, toLocalDateKey } from '../../../../shared/utils/date';
+import { formatPtBrLongWeekdayDate, formatPtBrNumber } from '../../../../shared/utils/formatters';
 
 interface ActivityGroup {
   key: string;
@@ -97,7 +99,8 @@ export class SocialComponent implements OnInit, OnDestroy {
   ];
 
   private request?: Subscription;
-  private readonly document = inject(DOCUMENT);
+  private moreRequest?: Subscription;
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toasts = inject(ToastNotificationsService);
 
   constructor(
@@ -117,9 +120,14 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.request?.unsubscribe();
+    this.moreRequest?.unsubscribe();
   }
 
   protected load(): void {
+    this.request?.unsubscribe();
+    this.moreRequest?.unsubscribe();
+    this.busyMore.set(false);
+
     const user = this.session.user();
     if (!user) {
       void this.router.navigateByUrl('/login');
@@ -127,7 +135,6 @@ export class SocialComponent implements OnInit, OnDestroy {
     }
 
     this.viewer.set(user);
-    this.request?.unsubscribe();
     this.status.set('loading');
     this.latestBackdrop.set(undefined);
     this.heroBackdropLoading.set(true);
@@ -159,7 +166,7 @@ export class SocialComponent implements OnInit, OnDestroy {
   }
 
   protected followingLabelCount(): string {
-    return new Intl.NumberFormat('pt-BR').format(this.data()?.followingCount ?? 0);
+    return formatPtBrNumber(this.data()?.followingCount);
   }
 
   protected followingLabelSuffix(): string {
@@ -295,7 +302,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     const request = this.likeRequest(activity, nextLiked);
     if (!request) return;
     this.busyLikeIds.update((current) => new Set(current).add(activity.id));
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyLikeIds.update((current) => { const next = new Set(current); next.delete(activity.id); return next; });
         this.updateLikeState(activity.id, nextLiked);
@@ -379,7 +386,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     }
 
     this.setUserActionBusy(userId, true);
-    this.profileApi.setFollow(userId, true).subscribe({
+    this.profileApi.setFollow(userId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.setCommentFollowState(userId, 'FOLLOWING');
         this.addFollowedCommentUser(comment);
@@ -448,7 +455,8 @@ export class SocialComponent implements OnInit, OnDestroy {
     const text = this.commentEditDraft().trim();
     if (!text || text.length > 280 || this.isCommentActionBusy(comment.id)) return;
     this.setCommentActionBusy(comment.id, true);
-    this.contentApi.updateComment(comment.id, { text, containsSpoiler: comment.containsSpoiler ?? false }).subscribe({
+    this.contentApi.updateComment(comment.id, { text, containsSpoiler: comment.containsSpoiler ?? false })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
         this.updateCommentInFeed(activity.id, this.toFeedComment(updated));
         this.commentEditId.set(null);
@@ -468,7 +476,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     this.activeCommentMenu.set(null);
     if (this.isCommentActionBusy(comment.id)) return;
     this.setCommentActionBusy(comment.id, true);
-    this.contentApi.deleteComment(comment.id).subscribe({
+    this.contentApi.deleteComment(comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.removeCommentFromFeed(activity.id, comment.id);
         if (this.commentEditId() === comment.id) this.cancelCommentEdit();
@@ -516,7 +524,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     if (!request) return;
 
     this.busyCommentIds.update((current) => new Set(current).add(activity.id));
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (created) => {
         this.addCommentToFeed(activity.id, this.toFeedComment(created));
         this.commentDrafts.update((current) => {
@@ -597,15 +605,15 @@ export class SocialComponent implements OnInit, OnDestroy {
     const request = pending.kind === 'unfollow'
       ? this.profileApi.setFollow(pending.userId, false)
       : this.settingsApi.blockUser(pending.userId);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (pending.source === 'activity') this.removeFollowedAuthor(pending.userId);
         else {
           const wasFollowing = this.commentFollowStates().get(pending.userId) === 'FOLLOWING';
           if (pending.kind === 'unfollow' || wasFollowing) this.removeFollowedAuthor(pending.userId);
           this.setCommentFollowState(pending.userId, 'NOT_FOLLOWING');
-          if (pending.kind === 'block') this.removeCommentAuthorFromFeed(pending.userId);
         }
+        if (pending.kind === 'block') this.removeCommentAuthorFromFeed(pending.userId);
         const success = pending.kind === 'unfollow' ? this.copy.unfollowSuccess : this.copy.blockSuccess;
         this.toasts.success(this.userActionLabel(success, pending.subject));
         this.pendingUserAction.set(null);
@@ -783,10 +791,9 @@ export class SocialComponent implements OnInit, OnDestroy {
       targetId: target.targetId,
       reason,
       ...(details ? { details } : {}),
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.finishReport(target),
       error: () => {
-        this.reportBusy.set(false);
         this.reportBusy.set(false);
         this.toasts.error(this.copy.reportError);
       },
@@ -812,16 +819,23 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   protected showMore(): void {
     const current = this.data();
-    if (!current?.hasNext || !current.nextCursor || this.busyMore()) return;
+    if (this.status() !== 'ready' || !current?.hasNext || !current.nextCursor || this.busyMore()) return;
     this.busyMore.set(true);
-    this.feedApi.getFeed({ cursor: current.nextCursor, size: 20 }).subscribe({
+    this.moreRequest = this.feedApi.getFeed({ cursor: current.nextCursor, size: 20 }).subscribe({
       next: (nextPage) => {
-        this.data.update((page) => page ? {
-          ...nextPage,
-          content: [...page.content, ...nextPage.content],
-          followedUsersPreview: page.followedUsersPreview,
-          followingCount: page.followingCount,
-        } : nextPage);
+        this.data.update((page) => {
+          if (!page) return page;
+          const content = new Map(page.content.map((activity) => [activity.id, activity]));
+          for (const activity of nextPage.content) {
+            if (!content.has(activity.id)) content.set(activity.id, activity);
+          }
+          return {
+            ...nextPage,
+            content: [...content.values()],
+            followedUsersPreview: page.followedUsersPreview,
+            followingCount: page.followingCount,
+          };
+        });
         this.busyMore.set(false);
       },
       error: () => {
@@ -836,7 +850,7 @@ export class SocialComponent implements OnInit, OnDestroy {
   }
 
   protected formatCount(value: number | null | undefined): string {
-    return new Intl.NumberFormat('pt-BR').format(value ?? 0);
+    return formatPtBrNumber(value);
   }
 
   protected activityLink(activity: FeedActivity): string[] | null {
@@ -851,7 +865,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     }
     if (activity.eventType === 'PICK_CREATED') return ['/picks', activity.id];
     if (activity.eventType === 'PICKS_TEMPLATE_CREATED') return ['/picks/templates', activity.id];
-    if (activity.eventType === 'DAILY_GAME_RESULT') return ['/games'];
+    if (activity.eventType === 'DAILY_GAME_RESULT') return null;
     if (activity.eventType === 'TOP5_UPDATE' && activity.user.username) return ['/users', activity.user.username];
     return null;
   }
@@ -885,7 +899,7 @@ export class SocialComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.settingsApi.blockUser(userId).subscribe({
+    this.settingsApi.blockUser(userId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         const wasFollowing = this.commentFollowStates().get(userId) === 'FOLLOWING'
           || !!this.data()?.content.some((activity) => activity.user.id === userId);
@@ -913,7 +927,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     const state = this.commentFollowStates().get(userId);
     if (state === 'LOADING' || state === 'FOLLOWING' || state === 'NOT_FOLLOWING') return;
     this.setCommentFollowState(userId, 'LOADING');
-    this.profileApi.getUser(userId).subscribe({
+    this.profileApi.getUser(userId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (profile) => this.setCommentFollowState(userId, profile.viewerRelation === 'FOLLOWING' ? 'FOLLOWING' : 'NOT_FOLLOWING'),
       error: () => this.setCommentFollowState(userId, 'ERROR'),
     });
@@ -1088,17 +1102,15 @@ export class SocialComponent implements OnInit, OnDestroy {
   }
   private groupActivities(activities: FeedActivity[]): ActivityGroup[] {
     const today = new Date();
-    const todayKey = this.dateKey(today);
-    const yesterdayKey = this.dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
-    const sorted = [...activities].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+    const todayKey = toLocalDateKey(today);
+    const yesterdayKey = toLocalDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
     const groups = new Map<string, ActivityGroup>();
-    for (const activity of sorted) {
-      const date = new Date(activity.createdAt);
-      const key = this.dateKey(date);
+    for (const activity of activities) {
+      const date = parseTimestampSafe(activity.createdAt);
+      const key = date ? toLocalDateKey(date) : 'unknown';
       let group = groups.get(key);
       if (!group) {
-        const formattedDate = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
-        const dateLabel = `${formattedDate.charAt(0).toLocaleUpperCase('pt-BR')}${formattedDate.slice(1)}`;
+        const dateLabel = date ? formatPtBrLongWeekdayDate(date) : this.copy.dateUnavailable;
         const label = key === todayKey ? `${this.copy.today} · ${dateLabel}`
           : key === yesterdayKey ? `${this.copy.yesterday} · ${dateLabel}`
           : dateLabel;
@@ -1108,11 +1120,6 @@ export class SocialComponent implements OnInit, OnDestroy {
       group.activities.push(activity);
     }
     return [...groups.values()];
-  }
-
-  private dateKey(date: Date): string {
-    if (!Number.isFinite(date.getTime())) return 'unknown';
-    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
   }
 
   private errorMessage(error: unknown): string {

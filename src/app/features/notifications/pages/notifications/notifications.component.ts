@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EMPTY, Observable, Subscription, forkJoin, of } from 'rxjs';
-import { catchError, expand, reduce, switchMap } from 'rxjs/operators';
+import { EMPTY, Observable, Subscription, catchError, expand, finalize, from, map, mergeMap, of, reduce, switchMap, toArray } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppShellStateService } from '../../../../core/ui/app-shell-state.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import {
   NotificationView,
+  NotificationViewPage,
   NotificationsApiService,
   NotificationTargetType,
   WatchwiseNotificationType,
@@ -17,6 +17,8 @@ import { ResponsiveBannerComponent } from '../../../../shared/components/respons
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
+import { parseTimestampSafe, toLocalDateKey } from '../../../../shared/utils/date';
+import { formatPtBrLongWeekdayDate, formatPtBrNumber } from '../../../../shared/utils/formatters';
 
 type NotificationFilter = 'all' | 'unread' | 'read';
 type LoadStatus = 'loading' | 'ready' | 'error';
@@ -59,6 +61,7 @@ export class NotificationsComponent {
   private readonly toasts = inject(ToastNotificationsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly busyNotificationIds = new Set<string>();
   private pageRequest?: Subscription;
   private requestedPage = 1;
 
@@ -74,6 +77,7 @@ export class NotificationsComponent {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(query => {
       const filter = readViewOption(query.get('filter'), ['all', 'read', 'unread'] as const, 'all');
       const page = readViewPage(query.get('page'));
+      if (filter === this.filter() && page === this.requestedPage && page === this.page() && this.status() === 'ready') return;
       const append = filter === this.filter() && this.status() === 'ready' && page === this.page() + 1;
       this.filter.set(filter);
       this.requestedPage = page;
@@ -96,9 +100,13 @@ export class NotificationsComponent {
   }
 
   protected markRead(item: NotificationView): void {
-    if (item.isRead) return;
+    if (item.isRead || this.busyNotificationIds.has(item.id)) return;
+    this.busyNotificationIds.add(item.id);
     this.api.markAsRead(item.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.busyNotificationIds.delete(item.id)),
+      )
       .subscribe({
         next: () => this.load(true),
         error: () => this.toasts.error(this.copy.actionError),
@@ -110,12 +118,19 @@ export class NotificationsComponent {
     this.markingAllRead.set(true);
     this.unreadPages()
       .pipe(
-        switchMap((ids) => ids.length ? forkJoin(ids.map((id) => this.api.markAsRead(id))) : of([])),
+        switchMap(ids => from(ids).pipe(
+          mergeMap(id => this.api.markAsRead(id).pipe(
+            map(() => true),
+            catchError(() => of(false)),
+          ), 4),
+          toArray(),
+        )),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => {
+        next: results => {
           this.markingAllRead.set(false);
+          if (results.some(ok => !ok)) this.toasts.error(this.copy.actionError);
           this.load(true);
         },
         error: () => {
@@ -127,13 +142,15 @@ export class NotificationsComponent {
 
   protected decideFollow(item: NotificationView, decision: FollowDecision): void {
     const requesterId = item.latestActor?.id;
-    if (!requesterId || this.followDecisions().has(item.id)) return;
+    if (!requesterId || this.followDecisions().has(item.id) || this.busyNotificationIds.has(item.id)) return;
+    this.busyNotificationIds.add(item.id);
     const request = decision === 'accepted'
       ? this.api.acceptFollowRequest(requesterId)
       : this.api.rejectFollowRequest(requesterId);
     request.pipe(
       switchMap(() => this.api.markAsRead(item.id).pipe(catchError(() => of(undefined)))),
       takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.busyNotificationIds.delete(item.id)),
     ).subscribe({
       next: () => {
         this.followDecisions.update((current) => new Map(current).set(item.id, decision));
@@ -272,7 +289,7 @@ export class NotificationsComponent {
   }
 
   protected formatCount(value: number | null | undefined): string {
-    return new Intl.NumberFormat('pt-BR').format(value ?? 0);
+    return formatPtBrNumber(value);
   }
 
   protected hasMore(): boolean {
@@ -316,6 +333,7 @@ export class NotificationsComponent {
           first = false;
           this.loadingMore.set(result.hasNext && result.page < end);
           if (!result.hasNext && result.page < end) {
+            this.requestedPage = result.page;
             void writeViewQuery(this.router, this.route, { page: result.page > 1 ? result.page : null }, true);
           }
         },
@@ -327,20 +345,25 @@ export class NotificationsComponent {
           }
           this.status.set('error');
           this.loadError.set(this.copy.loadError);
-          this.loadingMore.set(false);
         },
       });
   }
 
-  private applyPage(result: import('../../data-access/notifications-api.service').NotificationViewPage, replace: boolean): void {
-    this.notifications.update((current) => replace ? result.content : [...current, ...result.content]);
+  private applyPage(result: NotificationViewPage, replace: boolean): void {
+    this.notifications.update(current => {
+      if (replace) return result.content;
+      const byId = new Map(current.map(item => [item.id, item]));
+      for (const item of result.content) {
+        if (!byId.has(item.id)) byId.set(item.id, item);
+      }
+      return [...byId.values()];
+    });
     this.totalCount.set(result.totalNotifications);
     this.unreadCount.set(result.unreadNotifications);
     this.filteredCount.set(result.totalElements);
     this.page.set(result.page);
     this.hasNext.set(result.hasNext);
     this.status.set('ready');
-    this.loadingMore.set(false);
     this.shellState.hasUnreadNotifications.set(result.unreadNotifications > 0);
   }
 
@@ -355,7 +378,13 @@ export class NotificationsComponent {
       expand((result) => result.hasNext
         ? this.api.getView({ page: result.page + 1, size: 50, isRead: false })
         : EMPTY),
-      reduce((ids, result) => [...ids, ...result.content.filter((item) => !item.isRead).map((item) => item.id)], [] as string[]),
+      reduce((ids, result) => {
+        for (const item of result.content) {
+          if (!item.isRead) ids.add(item.id);
+        }
+        return ids;
+      }, new Set<string>()),
+      map(ids => [...ids]),
     );
   }
 
@@ -379,30 +408,27 @@ export class NotificationsComponent {
   }
 
   private groupByDay(items: NotificationView[]): NotificationGroup[] {
-    const todayKey = this.dayKey(new Date());
-    const yesterdayDate = new Date();
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
+    const yesterdayDate = new Date(now);
     yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterdayKey = this.dayKey(yesterdayDate);
+    const yesterdayKey = toLocalDateKey(yesterdayDate);
     const groups = new Map<string, NotificationGroup>();
     for (const item of items) {
-      const date = new Date(item.createdAt);
-      const key = this.dayKey(date);
+      const date = parseTimestampSafe(item.createdAt);
+      const key = date ? toLocalDateKey(date) : 'unknown';
       let group = groups.get(key);
       if (!group) {
-        const label = key === todayKey ? this.copy.today
+        const label = !date ? this.copy.notificationDateUnavailable
+          : key === todayKey ? this.copy.today
           : key === yesterdayKey ? this.copy.yesterday
-          : new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
-        group = { key, label: label.charAt(0).toLocaleUpperCase('pt-BR') + label.slice(1), items: [] };
+          : formatPtBrLongWeekdayDate(date);
+        group = { key, label, items: [] };
         groups.set(key, group);
       }
       group.items.push(item);
     }
     return [...groups.values()];
-  }
-
-  private dayKey(date: Date): string {
-    if (!Number.isFinite(date.getTime())) return 'unknown';
-    return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
   }
 
   private fallbackActor(type: WatchwiseNotificationType): string {

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
@@ -31,6 +32,7 @@ type SearchSuggestionKind = 'content' | 'person' | 'list' | 'template' | 'user';
 interface SearchSuggestion {
   kind: SearchSuggestionKind;
   scope: SearchScope;
+  id?: string;
   username?: string;
   privateProfile?: boolean;
   tmdbId?: string;
@@ -56,6 +58,7 @@ type SearchResult =
   host: { '[class.header-search-host--open]': 'isOpen()' },
   selector: 'app-header-search',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './header-search.component.html',
 })
 export class HeaderSearchComponent {
@@ -246,14 +249,32 @@ export class HeaderSearchComponent {
     return { q: this.query().trim(), scope: this.selectedScope() };
   }
 
+  protected suggestionRoute(result: SearchSuggestion): string[] {
+    if (result.kind === 'user' && result.username) return ['/users', result.username];
+    if (result.kind === 'content' && (result.scope === 'MOVIE' || result.scope === 'SERIES') && result.tmdbId) {
+      return ['/content', result.scope.toLowerCase(), result.tmdbId];
+    }
+    if (result.kind === 'list' && result.id) return ['/lists', result.id];
+    if (result.kind === 'template' && result.id) return ['/picks/templates', result.id];
+    return ['/search'];
+  }
+
+  protected suggestionQueryParams(result: SearchSuggestion): { q: string; scope: SearchScope } | null {
+    return this.suggestionRoute(result)[0] === '/search' ? this.resultQueryParams() : null;
+  }
+
+  protected suggestionKey(result: SearchSuggestion, index: number): string {
+    return `${result.scope}:${result.id ?? result.tmdbId ?? `row-${index}`}`;
+  }
+
   private runSearch(rawQuery: string): void {
     const query = rawQuery.trim();
 
-    if (!this.isOpen() || query.length < 3) {
+    if (!this.isOpen() || query.length < 3 || query.length > 100) {
       this.isLoading.set(false);
       this.hasSearched.set(false);
       this.results.set([]);
-      this.errorMessage.set(null);
+      this.errorMessage.set(this.isOpen() && query.length > 100 ? messageCatalog['pt-BR'].searchResults.queryLength : null);
       this.searchRequests.next(null);
       return;
     }
@@ -332,6 +353,7 @@ export class HeaderSearchComponent {
     return {
       kind: 'person',
       scope: 'PERSON',
+      tmdbId: person.tmdbId,
       title,
       meta: this.copy.searchPerson,
       imageUrl: tmdbImageUrl(person.photoUrl, 'w185'),
@@ -347,6 +369,7 @@ export class HeaderSearchComponent {
     return {
       kind: 'list',
       scope: 'LIST',
+      id: list.id,
       title: list.name,
       meta: `${owner}${list.itemsCount} ${countLabel}`,
       imageUrl: tmdbImageUrl(list.previewCards[0]?.posterUrl, 'w342'),
@@ -368,6 +391,7 @@ export class HeaderSearchComponent {
     return {
       kind: 'template',
       scope: 'PICKS_TEMPLATE',
+      id: template.id,
       title: template.name || this.copy.searchTemplateUnavailable,
       meta: `${creator}${categoriesCount} ${countLabel}`,
       imageUrl: template.coverImage ?? null,
@@ -380,6 +404,7 @@ export class HeaderSearchComponent {
     return {
       kind: 'user',
       scope: 'USER',
+      id: user.id,
       username: user.username,
       privateProfile: !user.profileDetailsVisible,
       title: user.name || this.copy.searchUserUnavailable,
