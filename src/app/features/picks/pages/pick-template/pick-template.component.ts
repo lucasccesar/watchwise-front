@@ -3,10 +3,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
-import { catchError, distinctUntilChanged, forkJoin, map, merge, of, shareReplay, Subscription, switchMap, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, forkJoin, map, merge, of, shareReplay, Subscription, switchMap, tap } from 'rxjs';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { messageCatalog } from '../../../../shared/i18n/messages';
-import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksOptionView, PicksTemplateDetail, PicksTemplatePickView } from '../../data-access/picks-api.service';
+import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksOptionView, PicksOptionViewPage, PicksTemplateDetail, PicksTemplatePickView } from '../../data-access/picks-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
 import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
@@ -37,7 +37,11 @@ export class PickTemplateComponent {
   protected readonly communityPicks = signal<PicksTemplatePickView[]>([]);
   protected readonly comments = signal<PicksCommentPreview[]>([]);
   protected readonly commentThreads = computed(() => buildCommentTree(this.comments()));
-  protected readonly optionViews = signal<ReadonlyMap<string, PicksOptionView[]>>(new Map());
+  protected readonly optionPages = signal<ReadonlyMap<string, PicksOptionViewPage>>(new Map());
+  protected readonly optionViews = computed(() => new Map(
+    [...this.optionPages()].map(([categoryId, page]) => [categoryId, page.content]),
+  ));
+  protected readonly loadingOptionPages = signal<ReadonlySet<string>>(new Set());
   protected readonly communitySort = signal<CommunitySort>('RECENT');
   protected readonly likesBusy = signal(false);
   protected readonly busyPickIds = signal<ReadonlySet<string>>(new Set());
@@ -57,6 +61,7 @@ export class PickTemplateComponent {
   private readonly destroyRef = inject(DestroyRef);
   private loading?: Subscription;
   private communityRefresh?: Subscription;
+  private readonly optionPageRequests = new Map<string, Subscription>();
 
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(
@@ -76,6 +81,7 @@ export class PickTemplateComponent {
       else {
         this.loading?.unsubscribe();
         this.communityRefresh?.unsubscribe();
+        this.cancelOptionPages();
         void this.router.navigateByUrl('/picks');
       }
     });
@@ -84,9 +90,10 @@ export class PickTemplateComponent {
   protected load(): void {
     this.loading?.unsubscribe();
     this.communityRefresh?.unsubscribe();
+    this.cancelOptionPages();
     this.status.set('loading'); this.error.set('');
     this.detail.set(null);
-    this.optionViews.set(new Map());
+    this.optionPages.set(new Map());
     const template$ = this.api.getTemplate(this.templateId).pipe(
       shareReplay({ bufferSize: 1, refCount: true }),
     );
@@ -102,11 +109,11 @@ export class PickTemplateComponent {
     );
     const options$ = template$.pipe(
       switchMap((template) => this.loadOptionViews(template)),
-      tap((options) => this.optionViews.set(options)),
+      tap((options) => this.optionPages.set(options)),
     );
     this.loading = merge(detail$, options$).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: (error: unknown) => {
-        this.optionViews.set(new Map());
+        this.optionPages.set(new Map());
         this.status.set('error');
         this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError);
       },
@@ -237,13 +244,50 @@ export class PickTemplateComponent {
   protected progressLabel(pick: PicksTemplatePickView): string { return this.copy.progress.replace('{answered}', String(pick.answeredCategoriesCount)).replace('{total}', String(pick.totalCategoriesCount)); }
   protected previewAnswers(pick: PicksTemplatePickView): PicksAnswer[] { return pick.answeredCategories.slice(0, 3); }
 
+  protected loadMoreOptions(categoryId: string): void {
+    const current = this.optionPages().get(categoryId);
+    if (!current?.hasNext || this.loadingOptionPages().has(categoryId) || this.status() !== 'ready') return;
+
+    this.loadingOptionPages.update(ids => new Set(ids).add(categoryId));
+    const request = this.api.getTemplateOptionViews(this.templateId, categoryId, current.page + 1).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.optionPageRequests.delete(categoryId);
+        this.loadingOptionPages.update(ids => {
+          const remaining = new Set(ids);
+          remaining.delete(categoryId);
+          return remaining;
+        });
+      }),
+    ).subscribe({
+      next: page => {
+        const loaded = new Set(current.content.map(option => option.id));
+        const additional = page.content.filter(option => {
+          if (loaded.has(option.id)) return false;
+          loaded.add(option.id);
+          return true;
+        });
+        this.optionPages.update(pages => new Map(pages).set(categoryId, {
+          ...page,
+          content: [...current.content, ...additional],
+        }));
+      },
+      error: () => this.toasts.error(this.copy.optionsLoadError),
+    });
+    if (!request.closed) this.optionPageRequests.set(categoryId, request);
+  }
+
+  private cancelOptionPages(): void {
+    for (const request of this.optionPageRequests.values()) request.unsubscribe();
+  }
+
   private loadOptionViews(template: PicksTemplateDetail) {
     const fixed = template.categories.filter((category) => category.optionMode === 'FIXED' && category.options?.length);
-    if (!fixed.length) return of(new Map<string, PicksOptionView[]>());
+    if (!fixed.length) return of(new Map<string, PicksOptionViewPage>());
 
     return forkJoin(fixed.map((category) => this.api.getTemplateOptionViews(template.id, category.id))).pipe(
-      map((pages) => new Map(fixed.map((category, index) => [category.id, pages[index].content]))),
-      catchError(() => of(new Map<string, PicksOptionView[]>())),
+      map((pages) => new Map(fixed.map((category, index) => [category.id, pages[index]]))),
+      catchError(() => of(new Map<string, PicksOptionViewPage>())),
     );
   }
 }

@@ -36,6 +36,7 @@
 .pick-category-card h4 { margin: 8px 0 5px; font-size: var(--font-size-sm); font-weight: 650; }
 .pick-category-card > p { min-height: 32px; margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-xs); line-height: 16px; }
 .pick-category-options { display: flex; min-height: 75px; align-items: center; margin-top: 8px; }
+.pick-template-more-options { margin-block-start: var(--space-2); }
 .pick-any-option, .pick-option-count { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .pick-option-poster-grid { display: flex; gap: 7px; overflow-x: auto; width: 100%; padding: 4px 0 6px; }
 .pick-option-poster { position: relative; display: block; width: 52px; height: 72px; flex: 0 0 auto; overflow: visible; border-radius: var(--radius-sm); background: var(--color-surface); }

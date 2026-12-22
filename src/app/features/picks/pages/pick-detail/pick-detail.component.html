@@ -26,7 +26,7 @@
       }</div> } @else { <p class="pick-detail-empty ww-empty-message">{{ copy.noAnswers }}</p> }
     </section>
 
-    <section class="pick-detail-comments" id="pick-comments" aria-labelledby="pick-detail-comments-title"><header><h2 id="pick-detail-comments-title">{{ copy.comments }} <span>{{ comments().length }}</span></h2></header>
+    <section class="pick-detail-comments" id="pick-comments" aria-labelledby="pick-detail-comments-title"><header><h2 id="pick-detail-comments-title">{{ copy.comments }} <span>{{ commentsTotal() }}</span></h2></header>
       <form (submit)="postComment($event)"><textarea [value]="commentText()" (input)="updateComment($event)" [placeholder]="copy.commentPlaceholder" maxlength="280"></textarea><div><label><input type="checkbox" [checked]="commentSpoiler()" (change)="updateSpoiler($event)" />{{ copy.spoiler }}</label><button type="submit" [disabled]="!commentText().trim() || postingComment()">{{ postingComment() ? copy.posting : copy.postComment }}</button></div></form>
         <ng-template #pickDetailCommentNode let-node let-depth="depth" let-parentName="parentName">
           @let comment = node.comment;
@@ -37,6 +37,12 @@
           </app-comment-item>
         </ng-template>
         @if (commentThreads().length) { <div class="pick-detail-comment-list ww-comment-list">@for (thread of commentThreads(); track thread.comment.id) { <ng-container [ngTemplateOutlet]="pickDetailCommentNode" [ngTemplateOutletContext]="{$implicit: thread, depth: 0, parentName: null}"></ng-container> }</div> } @else { <p class="pick-detail-empty ww-empty-message">{{ copy.noComments }}</p> }
+        @if (commentsLoadError()) { <p role="alert">{{ copy.commentsLoadError }}</p> }
+        @if (commentsHasNext()) {
+          <button type="button" data-ww-button="secondary" [disabled]="commentsLoading()" (click)="loadMoreComments()">
+            {{ commentsLoading() ? copy.commentsLoading : copy.loadMoreComments }}
+          </button>
+        }
     </section>
     @if (sharePreviewOpen()) { <app-share-preview [model]="shareModel()" [shareUrl]="shareLink()" (closed)="sharePreviewOpen.set(false)" /> }
   }

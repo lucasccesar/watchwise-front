@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { distinctUntilChanged, forkJoin, map, Subscription } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
@@ -28,15 +28,18 @@ type PickVisibility = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
   styleUrl: './pick-detail.component.css',
 })
 export class PickDetailComponent {
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly copy = messageCatalog['pt-BR'].pickDetailPage;
   protected readonly templateCopy = messageCatalog['pt-BR'].pickTemplatePage;
   protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
   protected readonly homeCopy = messageCatalog['pt-BR'].home;
-  protected readonly pickId = inject(ActivatedRoute).snapshot.paramMap.get('pickId') ?? '';
+  protected pickId = '';
   protected readonly pick = signal<PicksPickView | null>(null);
   protected readonly comments = signal<PicksCommentPreview[]>([]);
   protected readonly commentThreads = computed(() => buildCommentTree(this.comments()));
+  protected readonly commentsTotal = signal(0);
+  protected readonly commentsHasNext = signal(false);
+  protected readonly commentsLoading = signal(false);
+  protected readonly commentsLoadError = signal(false);
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly error = signal('');
   protected readonly likedBusy = signal(false);
@@ -73,18 +76,89 @@ export class PickDetailComponent {
   private readonly session = inject(AuthSessionService);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly destroyRef = inject(DestroyRef);
+  private pickRequest?: Subscription;
+  private commentsRequest?: Subscription;
+  private commentWrite?: Subscription;
+  private likeRequest?: Subscription;
+  private commentsPage = 1;
 
   constructor() {
-    if (!this.pickId) { this.status.set('error'); this.error.set(this.copy.loadError); return; }
-    this.load();
+    inject(ActivatedRoute).paramMap.pipe(
+      map(params => params.get('pickId') ?? ''),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(id => {
+      this.commentWrite?.unsubscribe();
+      this.likeRequest?.unsubscribe();
+      this.pickId = id;
+      this.pick.set(null);
+      this.likedBusy.set(false);
+      this.savingVisibility.set(false);
+      this.sharePreviewOpen.set(false);
+      this.openMenu.set('');
+      this.commentText.set('');
+      this.commentSpoiler.set(false);
+      this.postingComment.set(false);
+      this.load();
+    });
   }
 
   protected load(): void {
+    this.pickRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
+    this.comments.set([]);
+    this.commentsPage = 1;
+    this.commentsHasNext.set(false);
+    this.commentsLoading.set(false);
+    this.commentsLoadError.set(false);
+    this.commentsTotal.set(0);
+    if (!this.pickId) { this.status.set('error'); this.error.set(this.copy.loadError); return; }
     this.status.set('loading'); this.error.set('');
-    forkJoin({ pick: this.api.getPick(this.pickId), comments: this.api.getPickComments(this.pickId, 1, 30) }).subscribe({
-      next: ({ pick, comments }) => { this.pick.set(pick); this.selectedVisibility.set(pick.visibility); this.comments.set(comments.content); this.status.set('ready'); },
+    this.pickRequest = forkJoin({ pick: this.api.getPick(this.pickId), comments: this.api.getPickComments(this.pickId, 1, 30) })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ pick, comments }) => {
+        this.pick.set(pick);
+        this.selectedVisibility.set(pick.visibility);
+        this.comments.set(comments.content);
+        this.commentsPage = comments.page;
+        this.commentsTotal.set(comments.totalElements);
+        this.commentsHasNext.set(comments.hasNext);
+        this.status.set('ready');
+      },
       error: (error: unknown) => { this.status.set('error'); this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError); },
     });
+  }
+
+  protected loadMoreComments(): void {
+    if (this.status() !== 'ready' || this.commentsLoading() || !this.commentsHasNext()) return;
+    this.commentsLoading.set(true);
+    this.commentsLoadError.set(false);
+    const page = this.commentsPage + 1;
+    const totalAtRequest = this.commentsTotal();
+    const publicationInFlight = this.postingComment();
+    this.commentsRequest = this.api.getPickComments(this.pickId, page, 30)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: result => {
+          this.comments.update(current => {
+            const merged = new Map(current.map(comment => [comment.id, comment]));
+            for (const comment of result.content) {
+              if (!merged.has(comment.id)) merged.set(comment.id, comment);
+            }
+            return [...merged.values()];
+          });
+          this.commentsPage = page;
+          this.commentsHasNext.set(result.hasNext);
+          if (!publicationInFlight && !this.postingComment() && this.commentsTotal() === totalAtRequest) {
+            this.commentsTotal.set(result.totalElements);
+          }
+          this.commentsLoading.set(false);
+        },
+        error: () => {
+          this.commentsLoadError.set(true);
+          this.commentsLoading.set(false);
+        },
+      });
   }
 
   protected templateRoute(): string[] { return ['/picks/templates', this.pick()?.picksTemplate.id ?? '']; }
@@ -94,7 +168,7 @@ export class PickDetailComponent {
     const pick = this.pick(); if (!pick || this.likedBusy()) return;
     this.likedBusy.set(true);
     const request = pick.isLikedByViewer ? this.api.unlikePick(pick.id) : this.api.likePick(pick.id);
-    request.subscribe({
+    this.likeRequest = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.pick.update((current) => current ? { ...current, isLikedByViewer: !current.isLikedByViewer, likesCount: Math.max(0, (current.likesCount ?? 0) + (current.isLikedByViewer ? -1 : 1)) } : current);
         this.likedBusy.set(false);
@@ -107,8 +181,18 @@ export class PickDetailComponent {
   protected postComment(event: Event): void {
     event.preventDefault(); const text = this.commentText().trim(); if (!text || this.postingComment()) return;
     this.postingComment.set(true);
-    this.api.createPickComment(this.pickId, { text, containsSpoiler: this.commentSpoiler() }).subscribe({
-      next: (comment) => { this.comments.update((items) => [comment, ...items]); this.pick.update((current) => current ? { ...current, commentsCount: current.commentsCount + 1 } : current); this.commentText.set(''); this.commentSpoiler.set(false); this.postingComment.set(false); },
+    this.commentWrite = this.api.createPickComment(this.pickId, { text, containsSpoiler: this.commentSpoiler() })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (comment) => {
+        if (!this.comments().some(item => item.id === comment.id)) {
+          this.comments.update(items => [comment, ...items]);
+        }
+        this.commentsTotal.update(total => total + 1);
+        this.pick.update(current => current ? { ...current, commentsCount: current.commentsCount + 1 } : current);
+        this.commentText.set('');
+        this.commentSpoiler.set(false);
+        this.postingComment.set(false);
+      },
       error: () => { this.postingComment.set(false); this.toasts.error(this.copy.commentError); },
     });
   }
@@ -120,11 +204,13 @@ export class PickDetailComponent {
     this.savingVisibility.set(true);
     this.api.updatePickVisibility(pick.id, visibility).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.pick.update((current) => current?.id === pick.id ? { ...current, visibility } : current);
+        if (this.pick()?.id !== pick.id) return;
+        this.pick.update((current) => current ? { ...current, visibility } : current);
         this.savingVisibility.set(false);
         this.toasts.success(this.copy.visibilityUpdated);
       },
       error: () => {
+        if (this.pick()?.id !== pick.id) return;
         this.savingVisibility.set(false);
         this.toasts.error(this.copy.visibilityError);
       },

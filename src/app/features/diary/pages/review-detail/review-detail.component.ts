@@ -1,8 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map, switchMap } from 'rxjs';
+import { map, switchMap, type Subscription } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import {
   ContentApiService,
@@ -41,7 +41,7 @@ interface ReviewCommentThread {
   templateUrl: './review-detail.component.html',
   styleUrl: './review-detail.component.css',
 })
-export class DiaryReviewDetailComponent {
+export class DiaryReviewDetailComponent implements OnDestroy {
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
   protected readonly entry = signal<DiaryEntryRecord | null>(null);
@@ -78,6 +78,8 @@ export class DiaryReviewDetailComponent {
   protected readonly allCommentsVisible = signal(false);
   protected readonly status = signal<LoadState>('loading');
   protected readonly commentsStatus = signal<LoadState>('loading');
+  protected readonly commentsHasNext = signal(false);
+  protected readonly commentsLoadingMore = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly commentError = signal('');
   protected readonly commentDraft = signal('');
@@ -224,10 +226,23 @@ export class DiaryReviewDetailComponent {
   private readonly profileApi = inject(ProfileApiService);
   private readonly confirmation = inject(ConfirmationDialogService);
   private openReviewEditorAfterLoad = false;
+  private commentsPage = 0;
+  private readonly locallyPublishedCommentIds = new Set<string>();
+  private commentsRequest?: Subscription;
+  private commentWrite?: Subscription;
+  private entryRequest?: Subscription;
+  private readonly routeSubscription: Subscription;
 
   constructor() {
     this.openReviewEditorAfterLoad = this.router.getCurrentNavigation()?.extras.state?.['openReviewEditor'] === true;
-    this.route.paramMap.subscribe((params) => this.load(params.get('entryId') ?? ''));
+    this.routeSubscription = this.route.paramMap.subscribe((params) => this.load(params.get('entryId') ?? ''));
+  }
+
+  ngOnDestroy(): void {
+    this.routeSubscription.unsubscribe();
+    this.entryRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
+    this.commentWrite?.unsubscribe();
   }
 
   protected posterUrl(): string | null {
@@ -276,9 +291,13 @@ export class DiaryReviewDetailComponent {
     const text = (parentComment ? this.replyDraft() : this.commentDraft()).trim();
     if (!entry || !text || this.pendingComments()) return;
     this.pendingComments.set(true);
-    this.api.createDiaryComment(entry.id, { text, parentCommentId: parentComment?.id ?? null }).subscribe({
+    this.commentWrite = this.api.createDiaryComment(entry.id, { text, parentCommentId: parentComment?.id ?? null }).subscribe({
       next: (comment) => {
-        this.comments.update((items) => [...items, comment]);
+        if (this.entry()?.id !== entry.id) return;
+        if (!this.comments().some(item => item.id === comment.id)) {
+          this.locallyPublishedCommentIds.add(comment.id);
+          this.comments.update(items => [...items, comment]);
+        }
         this.entry.update((current) => current ? { ...current, commentsCount: (current.commentsCount ?? 0) + 1 } : current);
         if (parentComment) {
           this.replyDraft.set('');
@@ -289,6 +308,7 @@ export class DiaryReviewDetailComponent {
         this.pendingComments.set(false);
       },
       error: (error: unknown) => {
+        if (this.entry()?.id !== entry.id) return;
         this.toasts.error(this.requestError(error));
         this.pendingComments.set(false);
       },
@@ -438,6 +458,19 @@ export class DiaryReviewDetailComponent {
     this.allCommentsVisible.update((visible) => !visible);
   }
 
+  protected loadMoreComments(): void {
+    const entry = this.entry();
+    if (!entry || !this.commentsHasNext() || this.commentsLoadingMore()) return;
+
+    this.allCommentsVisible.set(true);
+    this.loadComments(entry.id, this.commentsPage + 1);
+  }
+
+  protected retryComments(): void {
+    const entry = this.entry();
+    if (entry && this.commentsStatus() === 'error') this.loadComments(entry.id, 1);
+  }
+
   protected toggleShareMenu(): void {
     this.shareMenuOpen.update((open) => !open);
   }
@@ -481,6 +514,13 @@ export class DiaryReviewDetailComponent {
       ...entry,
       commentsCount: Math.max(0, currentCommentCount - removedIds.size),
     } : entry);
+    const entry = this.entry();
+    if (entry && (this.commentsHasNext() || this.commentsPage > 1)) {
+      this.commentsRequest?.unsubscribe();
+      this.commentsPage = 0;
+      this.commentsHasNext.set(false);
+      this.loadComments(entry.id, 1);
+    }
   }
 
   protected retry(): void {
@@ -488,15 +528,29 @@ export class DiaryReviewDetailComponent {
   }
 
   private load(entryId: string): void {
+    this.entryRequest?.unsubscribe();
+    this.commentsRequest?.unsubscribe();
+    this.commentWrite?.unsubscribe();
     this.entry.set(null);
     this.reviewerProfile.set(null);
     this.parentTitle.set('');
     this.backdrop.set(null);
     this.comments.set([]);
+    this.commentsPage = 0;
+    this.locallyPublishedCommentIds.clear();
+    this.commentsHasNext.set(false);
+    this.commentsLoadingMore.set(false);
+    this.allCommentsVisible.set(false);
+    this.pendingComments.set(false);
+    this.commentDraft.set('');
+    this.replyDraft.set('');
+    this.replyTo.set(null);
+    this.commentMenuId.set(null);
+    this.commentError.set('');
     this.status.set('loading');
     this.commentsStatus.set('loading');
     this.errorMessage.set('');
-    this.api.getDiaryEntry(entryId).subscribe({
+    this.entryRequest = this.api.getDiaryEntry(entryId).subscribe({
       next: (entry) => {
         this.entry.set(entry);
         this.status.set('ready');
@@ -509,7 +563,7 @@ export class DiaryReviewDetailComponent {
           });
         }
         this.loadBackdrop(entry);
-        this.loadComments(entry.id);
+        this.loadComments(entry.id, 1);
         if (this.openReviewEditorAfterLoad) {
           this.openReviewEditorAfterLoad = false;
           queueMicrotask(() => this.openReviewEditor());
@@ -522,15 +576,29 @@ export class DiaryReviewDetailComponent {
     });
   }
 
-  private loadComments(entryId: string): void {
-    this.api.getDiaryComments(entryId, 1).subscribe({
+  private loadComments(entryId: string, page: number): void {
+    if (page === 1) this.commentsStatus.set('loading');
+    this.commentsLoadingMore.set(page > 1);
+    this.commentError.set('');
+    this.commentsRequest = this.api.getDiaryComments(entryId, page).subscribe({
       next: (result) => {
-        this.comments.set(result.content);
+        const published = this.comments().filter(comment => this.locallyPublishedCommentIds.has(comment.id));
+        const previouslyLoaded = page === 1 ? [] : this.comments().filter(comment => !this.locallyPublishedCommentIds.has(comment.id));
+        const merged = new Map(previouslyLoaded.map(comment => [comment.id, comment]));
+        for (const comment of result.content) {
+          if (!merged.has(comment.id)) merged.set(comment.id, comment);
+          this.locallyPublishedCommentIds.delete(comment.id);
+        }
+        this.comments.set([...merged.values(), ...published.filter(comment => !merged.has(comment.id))]);
+        this.commentsPage = page;
+        this.commentsHasNext.set(result.hasNext === true);
+        this.commentsLoadingMore.set(false);
         this.commentsStatus.set('ready');
       },
       error: (error: unknown) => {
         this.commentError.set(this.requestError(error));
-        this.commentsStatus.set('error');
+        this.commentsLoadingMore.set(false);
+        if (this.commentsPage === 0) this.commentsStatus.set('error');
       },
     });
   }

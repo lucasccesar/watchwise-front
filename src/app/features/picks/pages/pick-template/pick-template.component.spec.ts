@@ -47,6 +47,46 @@ function finishIndependent(work: ReturnType<typeof open>, id = 'a') {
 }
 
 describe('PickTemplateComponent option loading', () => {
+  it('retries the same page, removes repeated IDs and changes only the selected category', () => {
+    const work = open();
+    work.resolve(routeFor(), detail([fixed(), fixed('second')]));
+    finishIndependent(work);
+    work.resolve(option(), { ...page('first'), page: 1, hasNext: true });
+    work.resolve(option('a', 'second'), { ...page('unrelated'), page: 1, hasNext: false });
+
+    work.component['loadMoreOptions']('fixed');
+    work.component['loadMoreOptions']('fixed');
+    work.calls.at(-1)!.response.error(new HttpErrorResponse({ status: 503 }));
+    expect(work.component['optionViews']().get('fixed')).toEqual(page('first').content);
+    expect(work.component['loadingOptionPages']().has('fixed')).toBe(false);
+
+    work.component['loadMoreOptions']('fixed');
+    work.resolve(option(), { ...page('first', 'second', 'second'), page: 2, hasNext: false });
+    work.component['loadMoreOptions']('fixed');
+
+    expect(work.component['optionViews']().get('fixed')).toEqual(page('first', 'second').content);
+    expect(work.component['optionViews']().get('second')).toEqual(page('unrelated').content);
+    expect(work.calls.filter(call => call.url === option()).map(call => call.params?.get('page'))).toEqual(['1', '2', '2']);
+    work.destroy();
+  });
+
+  it('cancels the pending second page when another template reuses the category ID', () => {
+    const work = open();
+    work.resolve(routeFor(), detail());
+    finishIndependent(work);
+    work.resolve(option(), { ...page('original'), page: 1, hasNext: true });
+    work.component['loadMoreOptions']('fixed');
+    const delayed = work.calls.at(-1)!;
+    work.paramMap.next(convertToParamMap({ templateId: 'b' }));
+    expect(delayed.response.observed).toBe(false);
+    work.resolve(routeFor('b'), detail([fixed()], 'b'));
+    finishIndependent(work, 'b');
+    work.resolve(option('b'), { ...page('current'), page: 1, hasNext: false });
+    delayed.response.next({ ...page('obsolete'), page: 2, hasNext: false });
+    expect(work.component['optionViews']().get('fixed')).toEqual(page('current').content);
+    work.destroy();
+  });
+
   it('starts options before community finishes and preserves content, ordering and API parameters', () => {
     const work = open();
     const { component, calls, resolve } = work;

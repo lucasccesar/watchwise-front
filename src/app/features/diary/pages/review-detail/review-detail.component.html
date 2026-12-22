@@ -90,7 +90,9 @@
       </form>
       @if (commentError()) { <p class="review-comment-error" role="alert">{{ commentError() }}</p> }
       @if (commentsStatus() === 'loading') { <app-page-skeleton variant="rows" [compact]="true" label="Carregando comentários…" /> }
-      @else if (commentsStatus() === 'error') { <p class="review-comment-state">{{ commentError() }}</p> }
+      @else if (commentsStatus() === 'error') {
+        <button type="button" data-ww-button="secondary" (click)="retryComments()">{{ shareCopy.retrySection }}</button>
+      }
       @else if (comments().length) {
         <div class="review-comment-list ww-comment-list" [class.show-all]="allCommentsVisible()">
           @for (thread of commentThreads(); track thread.root.comment.id) {
@@ -99,8 +101,13 @@
             </article>
           }
         </div>
-        @if (commentThreads().length > 2) { <button class="review-view-all-comments" type="button" (click)="toggleAllComments()">{{ allCommentsVisible() ? 'Mostrar menos' : 'Ver todos os ' + comments().length + ' comentários' }}</button> }
+        @if (commentThreads().length > 2) { <button class="review-view-all-comments" type="button" (click)="toggleAllComments()">{{ allCommentsVisible() ? shareCopy.showFewerComments : shareCopy.showLoadedComments.replace('{count}', comments().length.toString()) }}</button> }
       } @else { <p class="review-comment-state ww-empty-message">Ainda não há comentários. Comece a conversa.</p> }
+      @if (commentsHasNext()) {
+        <button type="button" data-ww-button="secondary" [disabled]="commentsLoadingMore()" (click)="loadMoreComments()">
+          {{ commentsLoadingMore() ? shareCopy.commentsLoading : shareCopy.moreComments }}
+        </button>
+      }
     </section>
   </main>
   @if (editReviewOpen()) {

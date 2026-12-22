@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
@@ -37,8 +37,11 @@ function openReview(firstId: string, responses: Record<string, unknown> = {}, in
     noText: { ...review, id: 'noText', comment: null, card: { ...review.card, backdropPath: null } },
     episode: { ...review, id: 'episode', content: { type: 'EPISODE', seriesTmdbId: '42' } },
   };
-  const get = vi.fn((url: string) => {
-    if (Object.hasOwn(responses, url)) return responses[url];
+  const get = vi.fn((url: string, options?: { params?: HttpParams }) => {
+    if (Object.hasOwn(responses, url)) {
+      const response = responses[url];
+      return typeof response === 'function' ? response(Number(options?.params?.get('page'))) : response;
+    }
     if (url === detailsUrl) return of(movieDetails);
     if (url === legacyUrl) return of({ details: movieDetails });
     if (url === seriesDetailsUrl) return of(seriesDetails);
@@ -61,6 +64,77 @@ function openReview(firstId: string, responses: Record<string, unknown> = {}, in
   const component = runInInjectionContext(injector, () => new DiaryReviewDetailComponent());
   return { component, get, post, profile, paramMap };
 }
+
+describe('Paginação de comentários em review', () => {
+  const parent = { id: 'parent', user: { id: 'author' }, parentCommentId: null };
+  const reply = { id: 'reply', user: { id: 'viewer' }, parentCommentId: 'parent' };
+  const firstPage = { page: 1, content: [parent], totalElements: 2, hasNext: true };
+  const secondPage = { page: 2, content: [reply], totalElements: 2, hasNext: false };
+
+  it('carrega a segunda página sob demanda e associa a resposta ao comentário inicial', () => {
+    const { component, get } = openReview('own', {
+      '/api/v1/diary/own/comments': (page: number) => of(page === 1 ? firstPage : secondPage),
+    });
+
+    expect(component['comments']().map(item => item.id)).toEqual(['parent']);
+    expect(get.mock.calls.filter(([url]) => url.endsWith('/comments'))).toHaveLength(1);
+    component['loadMoreComments']();
+    component['loadMoreComments']();
+
+    expect(component['comments']().map(item => item.id)).toEqual(['parent', 'reply']);
+    expect(component['commentThreads']()[0].root.replies.map(node => node.comment.id)).toEqual(['reply']);
+    expect(get.mock.calls.filter(([url]) => url.endsWith('/comments'))).toHaveLength(2);
+  });
+
+  it('mantém a primeira página e tenta a mesma página depois de uma falha', () => {
+    let failed = false;
+    const { component } = openReview('own', {
+      '/api/v1/diary/own/comments': (page: number) => {
+        if (page === 1) return of(firstPage);
+        if (failed) return of(secondPage);
+        failed = true;
+        return throwError(() => new HttpErrorResponse({ status: 503 }));
+      },
+    });
+
+    component['loadMoreComments']();
+    expect(component['comments']().map(item => item.id)).toEqual(['parent']);
+    component['loadMoreComments']();
+    expect(component['comments']().map(item => item.id)).toEqual(['parent', 'reply']);
+  });
+
+  it('ignora a página pendente da resenha anterior após navegar para outro registro', () => {
+    const delayedPage = new Subject<typeof secondPage>();
+    const { component, paramMap } = openReview('own', {
+      '/api/v1/diary/own/comments': (page: number) => page === 1 ? of(firstPage) : delayedPage,
+      '/api/v1/diary/other/comments': of({ page: 1, content: [{ ...parent, id: 'other-parent' }], hasNext: false }),
+    });
+
+    component['loadMoreComments']();
+    paramMap.next(convertToParamMap({ entryId: 'other' }));
+    delayedPage.next(secondPage);
+
+    expect(component['comments']().map(item => item.id)).toEqual(['other-parent']);
+  });
+
+  it('não duplica a publicação que chega primeiro numa página do servidor', () => {
+    const delayedPage = new Subject<typeof secondPage>();
+    const publication = new Subject<typeof reply>();
+    const { component, post } = openReview('own', {
+      '/api/v1/diary/own': of({ ...review, commentsCount: 1 }),
+      '/api/v1/diary/own/comments': (page: number) => page === 1 ? of(firstPage) : delayedPage,
+    });
+    post.mockReturnValue(publication);
+    component['commentDraft'].set('Nova resposta');
+    component['submitComment']({ preventDefault: () => undefined } as SubmitEvent);
+    component['loadMoreComments']();
+    delayedPage.next(secondPage);
+    publication.next(reply);
+
+    expect(component['comments']().map(item => item.id)).toEqual(['parent', 'reply']);
+    expect(component['entry']()?.commentsCount).toBe(2);
+  });
+});
 
 describe('Fundo de review e registro de filme', () => {
   it.each([['own', false], ['own', true], ['other', false]] as const)(
