@@ -7,7 +7,7 @@
     <p class="ww-page-hero-description">{{ isReviewsPage ? copy.reviewsDescription : copy.description }}</p>
   </header>
 
-  @if (status() === 'loading') {
+  @if (summaryLoading()) {
     <section class="diary-stats diary-stats--loading" role="status" aria-live="polite" aria-busy="true" [attr.aria-label]="homeCopy.loadingTitle">
       <div class="diary-stats-track" aria-hidden="true">
         @for (card of [1, 2]; track card) {

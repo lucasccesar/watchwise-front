@@ -1,8 +1,8 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, type ParamMap } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, combineLatest, of } from 'rxjs';
-import { catchError, map, startWith, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import {
   ContentApiService,
   ContentPageResult,
@@ -26,12 +26,15 @@ type ConnectionsMode = 'followers' | 'following';
 export class ConnectionsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router, { optional: true });
   private readonly contentApi = inject(ContentApiService);
   private readonly profileApi = inject(ProfileApiService);
   private readonly searchApi = inject(SearchApiService);
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
   private readonly pageRequests = new Subject<number>();
+  private routeKey: string | null = null;
+  private requestedPage = 1;
 
   protected readonly mode = signal<ConnectionsMode>('followers');
   protected readonly username = signal('');
@@ -45,22 +48,13 @@ export class ConnectionsComponent {
   );
 
   constructor() {
-    combineLatest([this.route.paramMap, this.route.data])
+    this.pageRequests
       .pipe(
-        switchMap(([params, data]) => {
-          const username = params.get('username') ?? '';
-          const mode: ConnectionsMode = data['connectionsMode'] === 'following' ? 'following' : 'followers';
-          this.username.set(username);
-          this.mode.set(mode);
-          this.page.set(null);
-          return this.pageRequests.pipe(
-            startWith(1),
-            switchMap((pageNumber) => {
-              this.status.set('loading');
-              this.errorMessage.set('');
-              return this.loadForUsername(username, mode, pageNumber);
-            }),
-          );
+        switchMap((pageNumber) => {
+          this.requestedPage = pageNumber;
+          this.status.set('loading');
+          this.errorMessage.set('');
+          return this.loadForUsername(this.username(), this.mode(), pageNumber);
         }),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -71,6 +65,26 @@ export class ConnectionsComponent {
         }
         this.page.set(result);
         this.status.set('ready');
+      });
+
+    const queryParamMap = this.route.queryParamMap ?? of(this.route.snapshot?.queryParamMap ?? null);
+    combineLatest([this.route.paramMap, this.route.data, queryParamMap])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([params, data, query]) => {
+        const username = params.get('username') ?? '';
+        const mode: ConnectionsMode = data['connectionsMode'] === 'following' ? 'following' : 'followers';
+        const nextRouteKey = `${username}|${mode}`;
+        const nextPage = this.parsePage(query);
+        const routeChanged = this.routeKey !== nextRouteKey;
+        this.username.set(username);
+        this.mode.set(mode);
+        if (routeChanged) {
+          this.routeKey = nextRouteKey;
+          this.page.set(null);
+          this.requestPage(nextPage);
+          return;
+        }
+        if (nextPage !== this.requestedPage) this.requestPage(nextPage);
       });
   }
 
@@ -85,13 +99,14 @@ export class ConnectionsComponent {
   }
 
   protected retry(): void {
-    this.pageRequests.next(this.page()?.page ?? 1);
+    this.requestPage(this.page()?.page ?? this.requestedPage);
   }
 
   protected goToPage(pageNumber: number): void {
     const current = this.page();
     if (!current || pageNumber < 1 || pageNumber > current.totalPages || pageNumber === current.page) return;
-    this.pageRequests.next(pageNumber);
+    this.requestPage(pageNumber);
+    this.syncUrl(pageNumber, false);
   }
 
   protected unfollow(user: FollowingUser): void {
@@ -144,6 +159,24 @@ export class ConnectionsComponent {
         return of(null);
       }),
     );
+  }
+
+  private requestPage(pageNumber: number): void {
+    this.pageRequests.next(pageNumber);
+  }
+
+  private parsePage(query: ParamMap | null): number {
+    const page = Number(query?.get('page'));
+    return Number.isInteger(page) && page > 0 ? page : 1;
+  }
+
+  private syncUrl(pageNumber: number, replaceUrl: boolean): void {
+    if (!this.router || typeof this.router.navigate !== 'function') return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: pageNumber > 1 ? pageNumber : null },
+      replaceUrl,
+    });
   }
 
   private resolveUserId(username: string): Observable<string | null> {

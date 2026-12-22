@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { HttpClient } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { of, Subject, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -43,6 +44,7 @@ const record: DiaryRecord = {
 };
 
 function setup(reviews = true) {
+  const navigation = createQueryNavigation();
   const summaryReply = new Subject<typeof summary>();
   const reviewPage = new Subject<DiaryRecordPage>();
   const diaryApi = {
@@ -53,8 +55,9 @@ function setup(reviews = true) {
   const homeApi = { getHomeSummary: vi.fn(() => of(summary)) };
   const session = { user: vi.fn(() => ({ id: 'viewer', username: 'viewer' })) };
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } } } },
-    { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+    { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } },
+      queryParamMap: navigation.queryParamMap } },
+    { provide: Router, useValue: navigation },
     { provide: AuthSessionService, useValue: session },
     { provide: HomeApiService, useValue: homeApi },
     { provide: DiaryApiService, useValue: diaryApi },
@@ -83,8 +86,8 @@ describe('Reviews summary', () => {
       expect.objectContaining({ sortBy: 'NEWEST' }));
     reviewPage.next({ ...empty, totalElements: 16, totalPages: 2, hasNext: true, content: [record] });
     reviewPage.complete();
-    expect(component.state()).toBe('loading');
-    expect(component.cards()).toHaveLength(0);
+    expect(component.state()).toBe('ready');
+    expect(component.cards()).toHaveLength(1);
     summaryReply.next(summary);
     summaryReply.complete();
     expect(component.state()).toBe('ready');
@@ -139,7 +142,7 @@ describe('Reviews summary', () => {
     timeline.next({ ...empty, size: 30, totalElements: 31, totalPages: 2, hasNext: true,
       content: [record, episode].map(entry => ({ kind: 'PERSISTED_ENTRY' as const, entry })) });
     timeline.complete();
-    expect(component.state()).toBe('loading');
+    expect(component.state()).toBe('ready');
     summaryReply.next(summary);
     summaryReply.complete();
     expect(component.totals()).toEqual(summary);
@@ -161,14 +164,15 @@ describe('Reviews summary', () => {
     expect(homeApi.getHomeSummary).not.toHaveBeenCalled();
   });
 
-  it('preserves the History error and cancels its other pending read', () => {
+  it('lets History load even when its summary fails', () => {
     const { component, diaryApi, summaryReply } = setup(false);
     const timeline = new Subject<DiaryTimelinePage>();
     diaryApi.getDiaryTimelinePage.mockReturnValue(timeline);
     component.read();
     summaryReply.error(new Error('failed'));
-    expect(component.state()).toBe('error');
-    expect(timeline.observed).toBe(false);
+    expect(timeline.observed).toBe(true);
+    timeline.next(empty);
+    expect(component.state()).toBe('ready');
   });
 
 
@@ -249,12 +253,13 @@ describe('Reviews summary', () => {
     );
   });
 
-  it.each(['summaryReply', 'reviewPage'] as const)('keeps the existing error state on %s failure', key => {
-    const view = setup();
-    view[key].error(new Error('failed'));
-    expect(view.component.state()).toBe('error');
-    expect(view.summaryReply.observed).toBe(false);
-    expect(view.reviewPage.observed).toBe(false);
+  it('displays the summary even when the Reviews page fails', () => {
+    const { component, summaryReply, reviewPage } = setup();
+    reviewPage.error(new Error('failed'));
+    expect(component.state()).toBe('error');
+    expect(summaryReply.observed).toBe(true);
+    summaryReply.next(summary);
+    expect(component.totals()).toEqual(summary);
   });
 
   it('cancels both pending requests when the component is destroyed', () => {

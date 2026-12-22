@@ -8,7 +8,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { readViewOption, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -132,6 +133,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
   });
 
   private loadRequest?: Subscription;
+  private routeRequest?: Subscription;
   private readonly sectionRequests: Partial<Record<TrendingType, Subscription>> = {};
   private readonly cardActionRequests = new Subscription();
   private listRequests = new Subscription();
@@ -154,13 +156,20 @@ export class TrendingComponent implements OnInit, OnDestroy {
     private readonly contentApi: ContentApiService,
     private readonly session: AuthSessionService,
     private readonly router: Router,
+    private readonly route: ActivatedRoute,
   ) {}
 
   ngOnInit(): void {
-    this.load();
+    this.routeRequest = this.route.queryParamMap.subscribe(query => {
+      const period = readViewOption(query.get('period'), ['day', 'week'] as const, 'week');
+      if (this.loadRequest && period === this.period()) return;
+      this.period.set(period);
+      this.load();
+    });
   }
 
   ngOnDestroy(): void {
+    this.routeRequest?.unsubscribe();
     this.cancelRequests();
     this.cardActionRequests.unsubscribe();
     this.listRequests.unsubscribe();
@@ -203,8 +212,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
 
   protected changePeriod(period: TrendingWindow): void {
     if (period === this.period()) return;
-    this.period.set(period);
-    this.load();
+    void writeViewQuery(this.router, this.route, { period: period === 'week' ? null : period }, true);
   }
 
   protected visibleCards(type: TrendingType): TrendingCard[] {

@@ -136,17 +136,28 @@ describe('Profile overview header', () => {
     expect(page.profileOverviewLoading()).toBe(false);
   });
 
-  it('keeps loading until the existing summary and auxiliary responses are resolved', () => {
+  it('renders each independent overview response as it completes', () => {
     const { page, profileApi, diaryApi } = createProfilePage({});
+    const summary = new Subject<Record<string, unknown>>();
+    const recentMovies = new Subject<{ content: unknown[] }>();
     const reviews = new Subject<{ content: unknown[] }>();
     profileApi.getHeader.mockReturnValue(of(visible));
+    profileApi.getSummary.mockReturnValue(summary);
+    diaryApi.getDiaryPage.mockReturnValue(recentMovies);
     diaryApi.getUserReviewsPage.mockReturnValue(reviews);
     open(page);
     expect(page.profileOverviewLoading()).toBe(true);
     reviews.next({ content: [] });
-    expect(page.profileOverviewLoading()).toBe(true);
-    reviews.complete();
     expect(page.profileOverviewLoading()).toBe(false);
+    expect(page.profileShareReviews()).toEqual([]);
+    expect(page.summary()).toBeNull();
+
+    recentMovies.next({ content: [{ id: 'movie-1' }] });
+    expect(page.recentMovieEntries()).toEqual([{ id: 'movie-1' }]);
+    expect(page.summary()).toBeNull();
+
+    summary.next({ top5: [] });
+    expect(page.summary()).toEqual({ top5: [] });
   });
 
   it('uses a query parameter for the exact name and preserves the legacy identity route', () => {

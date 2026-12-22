@@ -1,7 +1,9 @@
 import '@angular/compiler';
 import { HttpClient } from '@angular/common/http';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
-import { config, of, Subject } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of, Subject } from 'rxjs';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { AppShellStateService } from '../../../../core/ui/app-shell-state.service';
@@ -33,7 +35,7 @@ const firstPage: NotificationViewPage = {
   totalNotifications: 21, unreadNotifications: 1,
 };
 
-function setup() {
+function setup(initial = {}) {
   const backdrop = new Subject<{ latestWatchedBackdropPath: string | null }>();
   const list = new Subject<NotificationViewPage>();
   const api = {
@@ -42,7 +44,10 @@ function setup() {
     markAsRead: vi.fn(() => of(undefined)),
   };
   const home = { getHomeSummary: vi.fn(() => backdrop) };
+  const navigation = createQueryNavigation(initial);
   const injector = Injector.create({ providers: [
+    { provide: ActivatedRoute, useValue: { queryParamMap: navigation.queryParamMap } },
+    { provide: Router, useValue: navigation },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: AppShellStateService, useValue: { hasUnreadNotifications: signal(false) } },
     { provide: NotificationsApiService, useValue: api },
@@ -51,7 +56,7 @@ function setup() {
   ] });
   const component = runInInjectionContext(injector, () => new TestNotifications(api as unknown as NotificationsApiService));
   component.ngOnInit();
-  return { component, list, backdrop, api, home, injector };
+  return { component, list, backdrop, api, home, injector, navigation };
 }
 
 describe('Notifications banner', () => {
@@ -96,27 +101,16 @@ describe('Notifications banner', () => {
     } finally { injector.destroy(); }
   });
 
-  it('keeps loading the list if the backdrop fails', async () => {
+  it('keeps loading the list if the backdrop fails', () => {
     const { component, list, backdrop, injector } = setup();
-    const previousHandler = config.onUnhandledError;
-    const reportError = vi.fn();
-    const failure = new Error('backdrop unavailable');
-    vi.useFakeTimers();
-    config.onUnhandledError = reportError;
     try {
-      backdrop.error(failure);
-      await vi.runAllTimersAsync();
-      expect(reportError).toHaveBeenCalledWith(failure);
-      expect(component.banner()).toBeUndefined();
+      backdrop.error(new Error('backdrop unavailable'));
+      expect(component.banner()).toBeNull();
       expect(component.state()).toBe('loading');
       list.next(firstPage);
       expect(component.state()).toBe('ready');
       expect(component.cards()).toEqual([item]);
-    } finally {
-      config.onUnhandledError = previousHandler;
-      vi.useRealTimers();
-      injector.destroy();
-    }
+    } finally { injector.destroy(); }
   });
 
   it('cancels the backdrop and list on destruction', () => {
@@ -131,23 +125,40 @@ describe('Notifications banner', () => {
   });
 
   it('preserves pagination, filtering and the mark-read refresh', () => {
-    const { component, list, backdrop, api, injector } = setup();
+    const { component, list, backdrop, api, injector, navigation } = setup();
     try {
       list.next(firstPage);
       list.complete();
       const nextPage = new Subject<NotificationViewPage>();
       api.getView.mockReturnValueOnce(nextPage);
       component.more();
+      expect(navigation.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { page: 2 }, replaceUrl: false,
+      }));
       expect(api.getView).toHaveBeenLastCalledWith({ page: 2, size: 20 });
       nextPage.next({ ...firstPage, page: 2, hasNext: false, content: [{ ...item, id: 'second' }] });
       expect(component.cards().map(card => card.id)).toEqual(['first', 'second']);
       component.changeFilter('unread');
+      expect(navigation.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { filter: 'unread' }, replaceUrl: true,
+      }));
       expect(api.getView).toHaveBeenLastCalledWith({ page: 1, size: 20, isRead: false });
       component.mark(item);
       expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith('first');
       expect(api.getView).toHaveBeenLastCalledWith({ page: 1, size: 20, isRead: false });
       expect(api.getBannerBackdrop).toHaveBeenCalledTimes(1);
       expect(backdrop.observed).toBe(true);
+    } finally { injector.destroy(); }
+  });
+
+  it('restores previously appended pages and the filter from the URL', () => {
+    const { component, list, api, injector } = setup({ page: '2', filter: 'unread' });
+    try {
+      api.getView.mockReturnValueOnce(of({ ...firstPage, page: 2, hasNext: false,
+        content: [{ ...item, id: 'second' }] }) as never);
+      list.next(firstPage);
+      expect(api.getView).toHaveBeenLastCalledWith({ page: 2, size: 20, isRead: false });
+      expect(component.cards().map(card => card.id)).toEqual(['first', 'second']);
     } finally { injector.destroy(); }
   });
 });

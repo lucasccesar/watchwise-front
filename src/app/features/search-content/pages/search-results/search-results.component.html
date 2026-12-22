@@ -21,6 +21,7 @@
       <a
         [routerLink]="['/search']"
         [queryParams]="scopeParams(scope.value)"
+          [replaceUrl]="true"
         [attr.aria-current]="scope.value === filters().scope ? 'page' : null"
       >{{ scope.label }}</a>
     }

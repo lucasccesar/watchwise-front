@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -25,7 +25,7 @@ function diary(reviews = false) {
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     ConfirmationDialogService,
     { provide: ContentApiService, useValue: contentApi },
-    { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } } } },
+    { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } }, queryParamMap: of(convertToParamMap({})) } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer', username: 'viewer' }) } },
     { provide: DiaryApiService, useValue: api },
     { provide: Router, useValue: { navigateByUrl: vi.fn(), navigate: vi.fn() } },

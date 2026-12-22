@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -38,7 +38,7 @@ describe('ListsComponent continuous reordering', () => {
       getOwnedListOrder: vi.fn().mockReturnValue(of(batch(0, 1, 'rev-1', null))),
     };
     const injector = Injector.create({ providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, queryParamMap: of(convertToParamMap({})) } },
       { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
       { provide: Router, useValue: { navigateByUrl: vi.fn() } },
       { provide: ListsApiService, useValue: api },
@@ -62,7 +62,7 @@ describe('ListsComponent continuous reordering', () => {
         .mockReturnValueOnce(of(batch(30, 30, 'rev-1', null))),
     };
     const injector = Injector.create({ providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, queryParamMap: of(convertToParamMap({})) } },
       { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
       { provide: Router, useValue: { navigateByUrl: vi.fn() } },
       { provide: ListsApiService, useValue: api },
@@ -89,7 +89,7 @@ describe('ListsComponent continuous reordering', () => {
         .mockReturnValueOnce(of(batch(30, 30, 'rev-1', null))),
     };
     const injector = Injector.create({ providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, queryParamMap: of(convertToParamMap({})) } },
       { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
       { provide: Router, useValue: { navigateByUrl: vi.fn() } },
       { provide: ListsApiService, useValue: api },
@@ -117,7 +117,7 @@ describe('ListsComponent continuous reordering', () => {
       updateOwnedListOrder: vi.fn().mockReturnValue(of({ revision: 'rev-2' })),
     };
     const injector = Injector.create({ providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, queryParamMap: of(convertToParamMap({})) } },
       { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
       { provide: Router, useValue: { navigateByUrl: vi.fn() } },
       { provide: ListsApiService, useValue: api },
@@ -141,7 +141,7 @@ describe('ListsComponent continuous reordering', () => {
       updateOwnedListOrder: vi.fn().mockReturnValue(of({ revision: 'rev-2' })),
     };
     const injector = Injector.create({ providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, queryParamMap: of(convertToParamMap({})) } },
       { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
       { provide: Router, useValue: { navigateByUrl: vi.fn() } },
       { provide: ListsApiService, useValue: api },
@@ -177,7 +177,7 @@ describe('ListsComponent continuous reordering', () => {
       updateOwnedListOrder: vi.fn().mockReturnValueOnce(of({ revision: 'rev-2' })).mockReturnValueOnce(of({ revision: 'rev-3' })),
     };
     const injector = Injector.create({ providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, queryParamMap: of(convertToParamMap({})) } },
       { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
       { provide: Router, useValue: { navigateByUrl: vi.fn() } },
       { provide: ListsApiService, useValue: api },

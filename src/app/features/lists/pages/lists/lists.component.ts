@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { CdkDrag, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { finalize, Subscription } from 'rxjs';
 import { ListsApiService, ListCardPreview, ListItemType, ListOrderItem, ListSource, UserListCard, applyOrderMoves, buildOrderMoves } from '../../data-access/lists-api.service';
@@ -54,7 +56,8 @@ export class ListsComponent implements OnDestroy {
   protected readonly copy = messageCatalog['pt-BR'].listsPage;
   protected readonly detailCopy = messageCatalog['pt-BR'].listDetailPage;
   protected readonly homeCopy = messageCatalog['pt-BR'].home;
-  protected readonly isCommunity = inject(ActivatedRoute).snapshot.data['mode'] === 'community';
+  private readonly route = inject(ActivatedRoute);
+  protected readonly isCommunity = this.route.snapshot.data['mode'] === 'community';
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly error = signal('');
   protected readonly heroBackdropPath = signal<string | null | undefined>(undefined);
@@ -108,7 +111,22 @@ export class ListsComponent implements OnDestroy {
   private previousReorderState: { source: ListsPageSource; itemType: ListItemType | null; sort: ListSort; direction: 'asc' | 'desc'; page: number } | null = null;
 
   constructor() {
-    this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
+      const defaultSort = this.isCommunity ? 'likesCount' : 'rank';
+      const source = this.isCommunity ? 'OWNED' :
+        readViewOption(query.get('source'), ['OWNED', 'LIKED'] as const, 'OWNED');
+      const sorts = source === 'OWNED' && !this.isCommunity
+        ? ['updatedAt', 'rank', 'name', 'likesCount', 'itemsCount', 'commentsCount'] as const
+        : ['name', 'likesCount', 'itemsCount', 'commentsCount'] as const;
+      this.page.set(readViewPage(query.get('page')));
+      this.source.set(source);
+      this.itemType.set(readViewOption(query.get('type'), ['MOVIE', 'SERIES', 'SEASON', 'EPISODE', 'LIST'] as const));
+      this.sort.set(readViewOption(query.get('sort'), sorts,
+        source === 'LIKED' ? 'likesCount' : defaultSort));
+      this.sortDirection.set(this.sort() === 'rank' ? 'asc' :
+        readViewOption(query.get('direction'), ['asc', 'desc'] as const, this.isCommunity || source === 'LIKED' ? 'desc' : 'asc'));
+      this.load();
+    });
   }
 
   ngOnDestroy(): void {
@@ -153,6 +171,11 @@ export class ListsComponent implements OnDestroy {
         });
     this.request = request.subscribe({
       next: (page) => {
+        const lastPage = Math.max(1, page.totalPages);
+        if (options.page > lastPage) {
+          void writeViewQuery(this.router, this.route, { page: lastPage === 1 ? null : lastPage }, true);
+          return;
+        }
         const backdropPath = page.backdropPath ?? null;
         if (!keepCurrentView || backdropPath !== this.heroBackdropPath()) {
           this.heroBackdropPath.set(backdropPath);
@@ -180,23 +203,15 @@ export class ListsComponent implements OnDestroy {
   }
 
   protected selectSource(source: ListsPageSource): void {
-    this.source.set(source);
-    if (source === 'LIKED' && (this.sort() === 'rank' || this.sort() === 'updatedAt')) {
-      this.sort.set('likesCount');
-      this.sortDirection.set('desc');
-    }
-    this.activeMenu.set(null);
-    this.resetAndLoad();
+    const needsNewSort = source === 'LIKED' && (this.sort() === 'rank' || this.sort() === 'updatedAt');
+    this.updateFilters(needsNewSort ? { source, sort: 'likesCount', direction: 'desc' } : { source });
   }
-  protected selectType(type: ListItemType | null): void { this.itemType.set(type); this.activeMenu.set(null); this.resetAndLoad(); }
+  protected selectType(type: ListItemType | null): void { this.updateFilters({ type }); }
   protected selectSort(sort: ListSort): void {
     if ((sort === 'rank' || sort === 'updatedAt') && (this.isCommunity || this.source() !== 'OWNED')) return;
-    this.sort.set(sort);
-    if (sort === 'rank') this.sortDirection.set('asc');
-    this.activeMenu.set(null);
-    this.resetAndLoad();
+    this.updateFilters(sort === 'rank' ? { sort, direction: 'asc' } : { sort });
   }
-  protected toggleDirection(): void { this.sortDirection.update((direction) => direction === 'asc' ? 'desc' : 'asc'); this.load(); }
+  protected toggleDirection(): void { this.updateFilters({ direction: this.sortDirection() === 'asc' ? 'desc' : 'asc' }); }
   protected toggleMenu(menu: Exclude<ListMenu, null>): void { this.activeMenu.update((active) => active === menu ? null : menu); }
   protected toggleCardMenu(id: string): void { this.activeCardMenu.update((active) => active === id ? null : id); }
   protected openSharePreview(list: UserListCard, event: MouseEvent): void {
@@ -323,7 +338,10 @@ export class ListsComponent implements OnDestroy {
     this.activePreviewListId.set(null);
     this.activePreviewIndex.set(null);
   }
-  protected goToPage(page: number): void { this.page.set(Math.max(1, Math.min(this.totalPages(), page))); this.load(); }
+  protected goToPage(page: number): void {
+    const next = Math.max(1, Math.min(this.totalPages(), page));
+    if (next !== this.page()) void writeViewQuery(this.router, this.route, { page: next === 1 ? null : next }, false);
+  }
 
   protected onReorderButtonClick(): void {
     if (this.reorderMode()) this.saveReorder();
@@ -649,5 +667,8 @@ export class ListsComponent implements OnDestroy {
     this.reorderDraft.set(reordered);
   }
 
-  private resetAndLoad(): void { this.page.set(1); this.load(); }
+  private updateFilters(params: Record<string, string | null>): void {
+    this.activeMenu.set(null);
+    void writeViewQuery(this.router, this.route, params, true);
+  }
 }

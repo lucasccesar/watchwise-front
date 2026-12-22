@@ -1,8 +1,8 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -52,11 +52,12 @@ const detail: ListDetailView = {
   items: { content: [], page: 1, size: 30, totalElements: 60, totalPages: 2, hasNext: true },
 };
 
-function createComponent(api: Record<string, unknown>): ListDetailComponent {
+function createComponent(api: Record<string, unknown>, query = new BehaviorSubject(convertToParamMap({})),
+  router = { navigateByUrl: vi.fn(), navigate: vi.fn() }): ListDetailComponent {
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { paramMap: of({ get: (key: string) => key === 'listId' ? 'list-1' : null }) } },
+    { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ listId: 'list-1' })), queryParamMap: query } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
-    { provide: Router, useValue: { navigateByUrl: vi.fn(), navigate: vi.fn() } },
+    { provide: Router, useValue: router },
     { provide: ListsApiService, useValue: api },
     { provide: ContentApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
@@ -65,6 +66,35 @@ function createComponent(api: Record<string, unknown>): ListDetailComponent {
 }
 
 describe('ListDetailComponent continuous item reordering', () => {
+  it('loads history entries from the URL and only replaces the entry for filters', () => {
+    const query = new BehaviorSubject(convertToParamMap({ page: '5' }));
+    const router = { navigateByUrl: vi.fn(), navigate: vi.fn().mockResolvedValue(true) };
+    const api = {
+      getDetail: vi.fn().mockReturnValue(of({ ...detail, items: { ...detail.items, totalPages: 8 } })),
+      getComments: vi.fn().mockReturnValue(of({ content: [], page: 1, hasNext: false })),
+    };
+    const component = createComponent(api, query, router) as any;
+    vi.stubGlobal('window', { scrollTo: vi.fn() });
+    try {
+      component.goToPage(6);
+      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { page: 6 }, replaceUrl: false,
+      }));
+      query.next(convertToParamMap({ page: '6' }));
+      component.selectType('SERIES');
+      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { type: 'SERIES' }, replaceUrl: true,
+      }));
+      query.next(convertToParamMap({ page: '6', type: 'SERIES' }));
+      query.next(convertToParamMap({ page: '5' }));
+      expect(api.getDetail.mock.calls.map(([, params]) => [params.page, params.type]))
+        .toEqual([[5, undefined], [6, undefined], [6, 'SERIES'], [5, undefined]]);
+      expect(api.getComments).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('converts TMDB poster paths for order rows and preserves custom URLs', () => {
     const api = {
       getDetail: vi.fn().mockReturnValue(of(detail)),

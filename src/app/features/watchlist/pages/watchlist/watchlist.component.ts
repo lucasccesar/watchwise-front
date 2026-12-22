@@ -1,7 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
@@ -121,6 +123,7 @@ export class WatchlistComponent implements OnDestroy {
   private readonly api = inject(WatchlistApiService);
   private readonly contentApi = inject(ContentApiService);
   private readonly router = inject(Router);
+  private readonly activatedRoute = inject(ActivatedRoute);
   private readonly toasts = inject(ToastNotificationsService);
   private request?: Subscription;
   private loadGeneration = 0;
@@ -130,7 +133,26 @@ export class WatchlistComponent implements OnDestroy {
   private cardActionRequests = new Subscription();
 
   constructor() {
-    this.load();
+    this.activatedRoute.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
+      this.upcomingMode.set(readViewOption(query.get('upcoming'), ['ALL', 'FADE', 'HIDE'] as const, 'ALL'));
+      this.viewMode.set(readViewOption(query.get('view'), ['AUTO', 'GRID', 'LIST'] as const, 'AUTO'));
+      const type = readViewOption(query.get('type'), ['MOVIE', 'SERIES'] as const);
+      const genre = query.get('genre')?.trim() || null;
+      const status = readViewOption(query.get('status'), ['ALL', 'NEW', 'IN_PROGRESS', 'UPCOMING'] as const, 'ALL');
+      const sort = readViewOption(query.get('sort'), ['DATE_ADDED', 'RELEASE_DATE', 'RUNTIME', 'RATING', 'TITLE'] as const, 'DATE_ADDED');
+      const direction = readViewOption(query.get('direction'), ['ASC', 'DESC'] as const, 'DESC');
+      const page = readViewPage(query.get('page'));
+      if (this.loadGeneration > 0 && type === this.type() && genre === this.genre()
+          && status === this.filterStatus() && sort === this.sort() && direction === this.direction()
+          && page === this.page()) return;
+      this.type.set(type);
+      this.genre.set(genre);
+      this.filterStatus.set(status);
+      this.sort.set(sort);
+      this.direction.set(direction);
+      this.page.set(page);
+      this.load(this.view() !== null);
+    });
   }
 
   protected onHeroBackdropLoaded(): void {
@@ -165,9 +187,7 @@ export class WatchlistComponent implements OnDestroy {
   }
 
   protected selectMobileDirection(event: Event): void {
-    this.direction.set((event.target as HTMLSelectElement).value as 'ASC' | 'DESC');
-    this.page.set(1);
-    this.load();
+    this.updateFilters({ direction: (event.target as HTMLSelectElement).value });
   }
 
   protected selectMobileStatus(event: Event): void {
@@ -179,7 +199,7 @@ export class WatchlistComponent implements OnDestroy {
   }
 
   protected selectViewMode(event: Event): void {
-    this.viewMode.set((event.target as HTMLSelectElement).value as 'GRID' | 'LIST');
+    this.updateFilters({ view: (event.target as HTMLSelectElement).value });
   }
 
   ngOnDestroy(): void {
@@ -225,6 +245,7 @@ export class WatchlistComponent implements OnDestroy {
         if (requestedPage > lastPage) {
           this.page.set(lastPage);
           if (repairPage) {
+            void writeViewQuery(this.router, this.activatedRoute, { page: lastPage === 1 ? null : lastPage }, true);
             this.load(keepCurrentView, false);
           } else {
             this.failLoad(null, keepCurrentView);
@@ -239,6 +260,7 @@ export class WatchlistComponent implements OnDestroy {
           )) {
             this.genre.set(null);
             this.page.set(1);
+            void writeViewQuery(this.router, this.activatedRoute, { genre: null, page: null }, true);
             this.load(keepCurrentView, repairPage);
             return;
           }
@@ -299,36 +321,28 @@ export class WatchlistComponent implements OnDestroy {
   }
 
   protected selectType(type: WatchlistContentType | null): void {
-    this.type.set(type);
-    this.activeMenu.set(null);
-    this.page.set(1);
-    this.load();
+    this.updateFilters({ type });
   }
 
   protected selectGenre(genre: string | null): void {
-    this.genre.set(genre);
-    this.activeMenu.set(null);
-    this.page.set(1);
-    this.load();
+    this.updateFilters({ genre });
   }
 
   protected selectStatus(status: WatchlistStatus): void {
-    this.filterStatus.set(status);
-    this.activeMenu.set(null);
-    this.page.set(1);
-    this.load();
+    this.updateFilters({ status });
   }
 
   protected selectSort(sort: WatchlistSort): void {
-    this.sort.set(sort);
-    this.activeMenu.set(null);
-    this.page.set(1);
-    this.load();
+    this.updateFilters({ sort });
   }
 
   protected toggleDirection(): void {
-    this.direction.update((direction) => direction === 'DESC' ? 'ASC' : 'DESC');
-    this.load();
+    this.updateFilters({ direction: this.direction() === 'DESC' ? 'ASC' : 'DESC' });
+  }
+
+  private updateFilters(params: Record<string, string | null>): void {
+    this.activeMenu.set(null);
+    void writeViewQuery(this.router, this.activatedRoute, params, true);
   }
 
   protected toggleMenu(menu: Exclude<WatchlistMenu, null>): void {
@@ -354,8 +368,7 @@ export class WatchlistComponent implements OnDestroy {
   protected goToPage(page: number): void {
     const target = Math.max(1, Math.min(this.totalPages(), page));
     if (target === this.page()) return;
-    this.page.set(target);
-    this.load(true);
+    void writeViewQuery(this.router, this.activatedRoute, { page: target === 1 ? null : target }, false);
   }
 
   protected title(item: WatchlistCard): string {
@@ -745,8 +758,7 @@ export class WatchlistComponent implements OnDestroy {
   }
 
   protected setUpcomingMode(mode: WatchlistUpcomingMode): void {
-    this.upcomingMode.set(mode);
-    this.activeMenu.set(null);
+    this.updateFilters({ upcoming: mode });
   }
 
   protected isUpcoming(item: WatchlistCard): boolean {

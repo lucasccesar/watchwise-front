@@ -2,7 +2,8 @@ import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription, take } from 'rxjs';
+import { combineLatest, Subscription, take } from 'rxjs';
+import { readViewOption, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
 import { ContentImageAction, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
@@ -83,7 +84,11 @@ export class ListProgressComponent implements OnDestroy {
   private writeRequest?: Subscription;
 
   constructor() {
-    this.routeRequest = this.route.paramMap.subscribe(params => this.openList(params.get('listId') ?? ''));
+    this.routeRequest = combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(([params, query]) => {
+      this.openList(params.get('listId') ?? '');
+      this.sort.set(readViewOption(query.get('sort'), ['watched', 'remaining', 'title'] as const, 'watched'));
+      this.descending.set(query.get('direction') !== 'ASC');
+    });
   }
 
   ngOnDestroy(): void {
@@ -184,8 +189,10 @@ export class ListProgressComponent implements OnDestroy {
     this.syncState.set(unresolved.size ? 'unconfirmed' : 'checked');
   }
 
-  protected chooseSort(sort: ProgressSort): void { this.sort.set(sort); }
-  protected toggleDirection(): void { this.descending.update((value) => !value); }
+  protected chooseSort(sort: ProgressSort): void { void writeViewQuery(this.router, this.route, { sort }, true); }
+  protected toggleDirection(): void {
+    void writeViewQuery(this.router, this.route, { direction: this.descending() ? 'ASC' : null }, true);
+  }
   protected toggleSeasons(itemId: string): void {
     this.expanded.update((current) => {
       const next = new Set(current);

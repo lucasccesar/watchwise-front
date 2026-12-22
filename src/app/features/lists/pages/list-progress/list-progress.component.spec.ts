@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -31,7 +32,7 @@ function testPage(items: Item[], response = of({
   const api = { getProgress: vi.fn().mockReturnValue(response) };
   const router = { navigateByUrl: vi.fn() };
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ listId: 'list-1' })), snapshot: { paramMap: convertToParamMap({ listId: 'list-1' }) } } },
+    { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ listId: 'list-1' })), queryParamMap: of(convertToParamMap({})), snapshot: { paramMap: convertToParamMap({ listId: 'list-1' }) } } },
     { provide: Router, useValue: router },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: ContentApiService, useValue: {} },
@@ -101,6 +102,7 @@ function card(position: number, next = 2): Item {
 
 function writesPage() {
   const route = new BehaviorSubject(convertToParamMap({ listId: 'list-1' }));
+  const navigation = createQueryNavigation();
   const reads: Subject<ListProgressData>[] = [];
   const writes: Subject<unknown>[] = [];
   const api = { getProgress: vi.fn(() => {
@@ -115,8 +117,8 @@ function writesPage() {
   }) };
   const toast = { error: vi.fn() };
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { paramMap: route, snapshot: { paramMap: route.value } } },
-    { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+    { provide: ActivatedRoute, useValue: { paramMap: route, queryParamMap: navigation.queryParamMap, snapshot: { paramMap: route.value } } },
+    { provide: Router, useValue: navigation },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: ContentApiService, useValue: diary },
     { provide: ToastNotificationsService, useValue: toast },

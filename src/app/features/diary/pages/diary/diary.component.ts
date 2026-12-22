@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { forkJoin, Observable, of, Subscription } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -130,6 +132,7 @@ export class DiaryComponent implements OnDestroy {
   protected readonly serverTotalElements = signal(0);
   protected readonly serverTotalPages = signal(1);
   protected readonly cursorLoading = signal(false);
+  protected readonly summaryLoading = signal(true);
   protected readonly loadingPlaceholders = Array.from({ length: 12 }, (_, index) => index);
   protected readonly reviewLoadingPlaceholders = [0, 1, 2];
   protected readonly busyReviewLikeIds = signal<ReadonlySet<string>>(new Set());
@@ -273,7 +276,34 @@ export class DiaryComponent implements OnDestroy {
 
   constructor() {
     this.restoreViewPreferences();
-    this.load();
+    let initialized = false;
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
+      const page = readViewPage(query.get('page'));
+      const type = readViewOption(query.get('type'), ['all', 'movies', 'series', 'seasons', 'episodes'] as const, 'all');
+      const sort = readViewOption(query.get('sort'), ['newest', 'oldest', 'highest', 'lowest'] as const, 'newest');
+      const minimum = Math.min(10, readViewPage(query.get('scoreFrom')));
+      const maximum = Math.max(minimum, Math.min(10, readViewPage(query.get('scoreTo') ?? '10')));
+      const dateFrom = this.queryDate(query.get('from'));
+      const dateTo = this.queryDate(query.get('to'));
+      const theater = this.isReviewsPage && query.get('theater') === 'true';
+      if (initialized && page === this.page() && type === this.typeFilter() && sort === this.sortOrder()
+          && minimum === this.ratingMin() && maximum === this.ratingMax()
+          && dateFrom === this.dateFrom() && dateTo === this.dateTo() && theater === this.theaterOnly()) return;
+      this.page.set(page);
+      this.typeFilter.set(type);
+      this.sortOrder.set(sort);
+      this.ratingMin.set(minimum);
+      this.ratingMax.set(maximum);
+      this.dateFrom.set(dateFrom);
+      this.dateTo.set(dateTo);
+      this.selectedDateShortcut.set(dateFrom || dateTo ? null : 'all');
+      this.theaterOnly.set(theater);
+      if (initialized) this.reloadServerPage(page);
+      else {
+        initialized = true;
+        this.load();
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -308,22 +338,28 @@ export class DiaryComponent implements OnDestroy {
       this.heroBackdropFailed.set(false);
       this.errorMessage.set('');
     }
-    const requestedPage = keepCurrentView ? this.page() : 1;
-    this.request = forkJoin({
-      summary: this.diaryApi.getReviewsSummary(user.id),
-      page: this.readServerPage(user.id, requestedPage),
-    }).subscribe({
-      next: ({ summary, page }) => {
+    this.summaryLoading.set(this.summary() === null);
+    this.request = this.diaryApi.getReviewsSummary(user.id).subscribe({
+      next: summary => {
         if (this.session.user()?.id !== user.id) return;
         this.summary.set(summary);
+        this.summaryLoading.set(false);
         const backdropPath = summary.latestWatchedBackdropPath;
         this.heroBackdropPath.set(backdropPath);
         this.heroBackdropLoading.set(backdropPath === null || Boolean(backdropPath.trim()));
         this.heroBackdropFailed.set(false);
-        this.diaryEntries.set(page.content.map((item) => this.toTimelineGridEntry(item)));
-        this.serverTotalElements.set(page.totalElements);
-        this.serverTotalPages.set(Math.max(1, page.totalPages));
-        this.page.set(page.page);
+      },
+      error: () => {
+        if (this.session.user()?.id === user.id) {
+          this.summaryLoading.set(false);
+          this.heroBackdropLoading.set(false);
+        }
+      },
+    });
+    this.diaryRequest = this.readServerPage(user.id, this.page()).subscribe({
+      next: page => {
+        if (this.session.user()?.id !== user.id) return;
+        this.applyServerPage(page);
         this.cursorLoading.set(false);
         this.status.set('ready');
       },
@@ -346,7 +382,7 @@ export class DiaryComponent implements OnDestroy {
     this.typeFilter.set(value);
     this.closeFilter();
     this.page.set(1);
-    this.reloadServerPage(this.page());
+    this.commitDiaryFilters();
   }
 
   protected updateRating(handle: 'min' | 'max', event: Event): void {
@@ -398,12 +434,12 @@ export class DiaryComponent implements OnDestroy {
   protected endRatingDrag(event: PointerEvent): void {
     if (this.ratingDrag?.pointerId === event.pointerId) {
       this.ratingDrag = undefined;
-      this.reloadServerPage(this.page());
+      this.commitDiaryFilters();
     }
   }
 
   protected commitRatingFilter(): void {
-    this.reloadServerPage(this.page());
+    this.commitDiaryFilters();
   }
 
   private ratingValueAtPointer(track: HTMLElement, clientX: number): number {
@@ -416,7 +452,7 @@ export class DiaryComponent implements OnDestroy {
     this.ratingMin.set(1);
     this.ratingMax.set(10);
     this.page.set(1);
-    this.reloadServerPage(this.page());
+    this.commitDiaryFilters();
   }
 
   protected toggleFilter(filter: Exclude<DiaryFilter, null>, event?: Event): void {
@@ -437,7 +473,7 @@ export class DiaryComponent implements OnDestroy {
     if (value === 'from') this.dateFrom.set(date);
     else this.dateTo.set(date);
     this.page.set(1);
-    this.reloadServerPage(this.page());
+    this.commitDiaryFilters();
   }
 
   protected setDateShortcut(shortcut: 'week' | 'month' | 'year' | 'all'): void {
@@ -450,7 +486,7 @@ export class DiaryComponent implements OnDestroy {
     this.dateTo.set(shortcut === 'all' ? '' : localDiaryDay(today.toISOString()));
     this.page.set(1);
     this.closeFilter();
-    this.reloadServerPage(this.page());
+    this.commitDiaryFilters();
   }
 
   protected ratingSummary(): string {
@@ -463,7 +499,7 @@ export class DiaryComponent implements OnDestroy {
     this.sortOrder.set(value);
     this.closeFilter();
     this.page.set(1);
-    this.reloadServerPage(this.page());
+    this.commitDiaryFilters();
   }
 
   protected typeFilterLabel(): string {
@@ -540,7 +576,7 @@ export class DiaryComponent implements OnDestroy {
   protected toggleTheaterFilter(): void {
     this.theaterOnly.update((value) => !value);
     this.page.set(1);
-    this.reloadServerPage(this.page());
+    this.commitDiaryFilters();
   }
 
   protected toggleGrouping(): void {
@@ -1403,7 +1439,7 @@ export class DiaryComponent implements OnDestroy {
   protected goToPage(page: number): void {
     const nextPage = Math.min(this.totalPages(), Math.max(1, page));
     if (nextPage === this.page() || this.cursorLoading()) return;
-    this.reloadServerPage(nextPage);
+    void writeViewQuery(this.router, this.route, { page: nextPage === 1 ? null : nextPage }, false);
   }
 
   protected formatScore(value: number): string {
@@ -1500,18 +1536,36 @@ export class DiaryComponent implements OnDestroy {
     this.diaryEntries.set(result.content.map((item) => this.toTimelineGridEntry(item)));
     this.serverTotalElements.set(result.totalElements);
     this.serverTotalPages.set(Math.max(1, result.totalPages));
-    this.page.set(result.page);
+    if (this.page() !== result.page && result.page >= 1) {
+      this.page.set(result.page);
+      void writeViewQuery(this.router, this.route, { page: result.page === 1 ? null : result.page }, true);
+    }
+  }
+
+  private queryDate(value: string | null): string {
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : '';
+  }
+
+  private commitDiaryFilters(): void {
+    void writeViewQuery(this.router, this.route, {
+      page: this.page() === 1 ? null : this.page(),
+      type: this.typeFilter() === 'all' ? null : this.typeFilter(),
+      sort: this.sortOrder() === 'newest' ? null : this.sortOrder(),
+      from: this.dateFrom() || null,
+      to: this.dateTo() || null,
+      scoreFrom: this.ratingMin() === 1 ? null : this.ratingMin(),
+      scoreTo: this.ratingMax() === 10 ? null : this.ratingMax(),
+      theater: this.theaterOnly() ? 'true' : null,
+    }, true);
+    this.reloadServerPage(this.page());
   }
 
   private reloadServerPage(pageNumber: number): void {
     const user = this.session.user();
     if (!user) return;
-    if (this.isReviewsPage) {
-      if (this.status() !== 'ready') {
-        this.load();
-        return;
-      }
-      this.request?.unsubscribe();
+    if (this.status() !== 'ready') {
+      this.load();
+      return;
     }
     this.diaryRequest?.unsubscribe();
     this.cursorLoading.set(true);

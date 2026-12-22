@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, Subscription, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -56,7 +56,7 @@ function createTrending(api: TrendingApiService, session: AuthSessionService, ro
   const injector = Injector.create({ providers: [
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
   ] });
-  return runInInjectionContext(injector, () => new TrendingComponent(api, {} as ContentApiService, session, router));
+  return runInInjectionContext(injector, () => new TrendingComponent(api, {} as ContentApiService, session, router, { queryParamMap: of(convertToParamMap({})) } as ActivatedRoute));
 }
 
 describe('TrendingComponent', () => {

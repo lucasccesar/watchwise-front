@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -25,15 +26,16 @@ const rawGenres = ['Terror', 'Ação', ' acao ', 'Drama', 'drama', '', 'Drama', 
 const previousGenres = [...new Set(rawGenres)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 function setup(mode: 'watchlist' | 'profile', response = of(view(rawGenres))) {
+  const navigation = createQueryNavigation();
   const api = {
     getView: vi.fn().mockReturnValue(response),
     getGenreOptions: vi.fn().mockReturnValue(of(previousGenres)),
   };
   const toast = { error: vi.fn() };
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { paramMap: NEVER, data: NEVER } },
+    { provide: ActivatedRoute, useValue: { paramMap: NEVER, data: NEVER, queryParamMap: navigation.queryParamMap } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
-    { provide: Router, useValue: {} },
+    { provide: Router, useValue: navigation },
     { provide: ToastNotificationsService, useValue: toast },
     { provide: ConfirmationDialogService, useValue: {} },
     { provide: WatchlistApiService, useValue: api },
@@ -65,9 +67,9 @@ describe('Watchlist genre options', () => {
     page.selectType('SERIES');
     page.selectSort('TITLE');
     page.selectGenre('Drama');
-    expect(api.getView.mock.calls.at(-1)?.[1]).toMatchObject({ page: 1, type: 'SERIES', sort: 'TITLE', genre: 'Drama' });
+    expect(api.getView.mock.calls.at(-1)?.[1]).toMatchObject({ page: 2, type: 'SERIES', sort: 'TITLE', genre: 'Drama' });
     page.selectGenre(null);
-    expect(api.getView.mock.calls.at(-1)?.[1]).toMatchObject({ genre: null, page: 1 });
+    expect(api.getView.mock.calls.at(-1)?.[1]).toMatchObject({ genre: null, page: 2 });
     expect(page.genreOptions()).toEqual(previousGenres);
     expect(api.getGenreOptions).not.toHaveBeenCalled();
     api.getView.mockReturnValue(of(view([], 0)));

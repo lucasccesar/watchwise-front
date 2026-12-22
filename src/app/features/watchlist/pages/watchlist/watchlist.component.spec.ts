@@ -1,7 +1,8 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -19,12 +20,14 @@ function view(rows = [item], page = 1, totalPages = 1): WatchlistView {
 const fail = (status: number) => throwError(() => new HttpErrorResponse({ status }));
 
 function harness() {
+  const navigation = createQueryNavigation();
   const api = { getView: vi.fn().mockReturnValue(of(view())) };
   const content = { removeFromWatchlist: vi.fn().mockReturnValue(of(undefined)),
     createDiaryEntry: vi.fn().mockReturnValue(of({})), createBulkSeriesDiaryEntry: vi.fn().mockReturnValue(of({})) };
   const toast = { error: vi.fn(), success: vi.fn() };
   const injector = Injector.create({ providers: [
-    { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+    { provide: ActivatedRoute, useValue: { queryParamMap: navigation.queryParamMap } },
+    { provide: Router, useValue: navigation },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'owner' }) } },
     { provide: ContentApiService, useValue: content },
     { provide: ToastNotificationsService, useValue: toast },

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, forkJoin, of } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { EMPTY, Observable, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, expand, reduce, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppShellStateService } from '../../../../core/ui/app-shell-state.service';
@@ -16,6 +16,7 @@ import { episodeContentNavigationState, episodeContentRoute } from '../../../../
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 
 type NotificationFilter = 'all' | 'unread' | 'read';
 type LoadStatus = 'loading' | 'ready' | 'error';
@@ -56,6 +57,10 @@ export class NotificationsComponent {
   private readonly shellState = inject(AppShellStateService);
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private pageRequest?: Subscription;
+  private requestedPage = 1;
 
   constructor(private readonly api: NotificationsApiService) {}
 
@@ -63,15 +68,22 @@ export class NotificationsComponent {
     if (this.session.user()) {
       this.api.getBannerBackdrop()
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({ next: (summary) => this.heroBackdropPath.set(summary.latestWatchedBackdropPath) });
+        .subscribe({ next: (summary) => this.heroBackdropPath.set(summary.latestWatchedBackdropPath),
+          error: () => this.heroBackdropPath.set(null) });
     }
-    this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(query => {
+      const filter = readViewOption(query.get('filter'), ['all', 'read', 'unread'] as const, 'all');
+      const page = readViewPage(query.get('page'));
+      const append = filter === this.filter() && this.status() === 'ready' && page === this.page() + 1;
+      this.filter.set(filter);
+      this.requestedPage = page;
+      this.load(append, append);
+    });
   }
 
   protected setFilter(filter: NotificationFilter): void {
     if (this.filter() === filter) return;
-    this.filter.set(filter);
-    this.load();
+    void writeViewQuery(this.router, this.route, { filter: filter === 'all' ? null : filter }, true);
   }
 
   protected retry(): void {
@@ -80,17 +92,7 @@ export class NotificationsComponent {
 
   protected loadMore(): void {
     if (!this.hasNext() || this.loadingMore()) return;
-    const page = this.page() + 1;
-    this.loadingMore.set(true);
-    this.api.getView({ page, size: 20, ...this.readFilter() })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => this.applyPage(result, false),
-        error: () => {
-          this.loadingMore.set(false);
-          this.toasts.error(this.copy.loadError);
-        },
-      });
+    void writeViewQuery(this.router, this.route, { page: this.page() + 1 }, false);
   }
 
   protected markRead(item: NotificationView): void {
@@ -288,7 +290,8 @@ export class NotificationsComponent {
     return null;
   }
 
-  private load(preserveExisting = false): void {
+  private load(preserveExisting = false, append = false): void {
+    this.pageRequest?.unsubscribe();
     const keepCurrentView = preserveExisting && this.status() === 'ready';
     if (!keepCurrentView) {
       this.page.set(1);
@@ -296,11 +299,28 @@ export class NotificationsComponent {
       this.notifications.set([]);
       this.loadError.set('');
     }
-    this.api.getView({ page: keepCurrentView ? this.page() : 1, size: 20, ...this.readFilter() })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    const criteria = this.readFilter();
+    const size = 20;
+    const end = this.requestedPage;
+    let first = !append;
+    this.loadingMore.set(append);
+    this.pageRequest = this.api.getView({ page: append ? end : 1, size, ...criteria })
+      .pipe(
+        expand(result => result.hasNext && result.page < end
+          ? this.api.getView({ page: result.page + 1, size, ...criteria }) : EMPTY),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: (result) => this.applyPage(result, true),
+        next: (result) => {
+          this.applyPage(result, first);
+          first = false;
+          this.loadingMore.set(result.hasNext && result.page < end);
+          if (!result.hasNext && result.page < end) {
+            void writeViewQuery(this.router, this.route, { page: result.page > 1 ? result.page : null }, true);
+          }
+        },
         error: () => {
+          this.loadingMore.set(false);
           if (keepCurrentView) {
             this.toasts.error(this.copy.loadError);
             return;

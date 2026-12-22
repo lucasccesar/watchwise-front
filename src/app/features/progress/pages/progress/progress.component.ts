@@ -1,7 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { Subscription } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentApiService, type SeriesDiaryRequest } from '../../../content/data-access/content-api.service';
@@ -75,10 +77,17 @@ export class ProgressComponent {
   private readonly contentApi = inject(ContentApiService);
   private readonly session = inject(AuthSessionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
 
   constructor() {
-    this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
+      this.currentPage.set(readViewPage(query.get('page')));
+      this.sort.set(readViewOption(query.get('sort'), ['watched', 'remaining'] as const, 'watched'));
+      this.descending.set(query.get('direction') !== 'ASC');
+      this.load();
+    });
   }
 
   protected load(preserveExisting = false): void {
@@ -99,8 +108,13 @@ export class ProgressComponent {
       size: this.pageSize,
       sortBy: this.sortParameter(),
       direction: this.descending() ? 'DESC' : 'ASC',
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (summary) => {
+        const lastPage = Math.max(1, summary.totalPages);
+        if (this.currentPage() > lastPage) {
+          void writeViewQuery(this.router, this.route, { page: lastPage === 1 ? null : lastPage }, true);
+          return;
+        }
         this.summary.set(summary);
         const currentIds = new Set(summary.content.map((series) => series.seriesTmdbId));
         const retainedIds = keepCurrentView ? [...expandedSeries].filter((id) => currentIds.has(id)) : [];
@@ -123,19 +137,17 @@ export class ProgressComponent {
 
   protected showPage(page: number): void {
     const selected = Math.max(1, Math.min(this.totalPages(), page));
-    this.currentPage.set(selected);
-    this.load();
+    if (selected !== this.currentPage()) {
+      void writeViewQuery(this.router, this.route, { page: selected === 1 ? null : selected }, false);
+    }
   }
 
   protected chooseSort(value: ProgressSort): void {
-    this.sort.set(value);
-    this.currentPage.set(1);
-    this.load();
+    void writeViewQuery(this.router, this.route, { sort: value }, true);
   }
 
   protected toggleDirection(): void {
-    this.descending.update((value) => !value);
-    this.load();
+    void writeViewQuery(this.router, this.route, { direction: this.descending() ? 'ASC' : null }, true);
   }
 
   protected toggleExpanded(seriesTmdbId: string): void {

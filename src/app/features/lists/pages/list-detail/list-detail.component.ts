@@ -16,7 +16,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDrag, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
-import { distinctUntilChanged, map, of, Subscription, switchMap, throwError, type Observable } from 'rxjs';
+import { combineLatest, map, of, Subscription, switchMap, throwError, type Observable } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentApiService, type ContentPageResult, type UserListPickerOption } from '../../../content/data-access/content-api.service';
 import { contentPickerRightOffset } from '../../../../shared/components/content-image-actions/content-picker-position';
@@ -25,6 +25,7 @@ import { ShareCardModel, SharePreviewComponent } from '../../../../shared/compon
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { applyOrderMoves, buildOrderMoves, ListComment, ListContentReference, ListDetailItem, ListDetailView, ListOrderItem, ListOwner, ListsApiService, ListVisibility } from '../../data-access/lists-api.service';
@@ -165,19 +166,37 @@ export class ListDetailComponent implements OnDestroy {
   private listPickerRequests = new Subscription();
 
   constructor() {
-    this.route.paramMap.pipe(
-      map((params) => params.get('listId') ?? ''),
-      distinctUntilChanged(),
+    combineLatest([this.route.paramMap, this.route.queryParamMap]).pipe(
       takeUntilDestroyed(),
-    ).subscribe((listId) => {
+    ).subscribe(([path, query]) => {
+      const listId = path.get('listId') ?? '';
       if (!listId) {
         void this.router.navigateByUrl('/lists');
         return;
       }
-      this.listId.set(listId);
-      this.resetForListChange();
+      const listChanged = this.listId() !== listId;
+      if (listChanged) {
+        this.listId.set(listId);
+        this.resetForListChange();
+      }
+      const page = readViewPage(query.get('page'));
+      const type = readViewOption(query.get('type'), ['MOVIE', 'SERIES', 'SEASON', 'EPISODE'] as const);
+      const genre = query.get('genre')?.trim() || null;
+      const status = readViewOption(query.get('status'), ['WATCHED', 'PARTIALLY_WATCHED', 'UNWATCHED', 'UNKNOWN'] as const);
+      const sort = readViewOption(query.get('sort'), [
+        'position', 'dateAdded', 'duration', 'episodeAvgRating', 'globalEpisodeAvgRating', 'contentAvgRating',
+      ] as const, 'position');
+      const direction = readViewOption(query.get('direction'), ['asc', 'desc'] as const, 'asc');
+      if (!listChanged && page === this.page() && type === this.type() && genre === this.genre()
+          && status === this.watchStatus() && sort === this.sort() && direction === this.sortDirection()) return;
+      this.page.set(page);
+      this.type.set(type);
+      this.genre.set(genre);
+      this.watchStatus.set(status);
+      this.sort.set(sort);
+      this.sortDirection.set(direction);
       this.load();
-      this.loadComments(true);
+      if (listChanged) this.loadComments(true);
     });
   }
 
@@ -207,6 +226,11 @@ export class ListDetailComponent implements OnDestroy {
     const listId = this.listId();
     this.request = this.api.getDetail(listId, params).subscribe({
       next: (detail) => {
+        const lastPage = Math.max(1, detail.items.totalPages);
+        if (params.page > lastPage) {
+          void writeViewQuery(this.router, this.route, { page: lastPage === 1 ? null : lastPage }, true);
+          return;
+        }
         this.detail.set(detail);
         const owner = detail.owner ?? null;
         this.owner.set(owner);
@@ -243,13 +267,18 @@ export class ListDetailComponent implements OnDestroy {
     });
   }
 
-  protected selectType(type: ListContentType): void { this.type.set(type); this.activeMenu.set(null); this.resetFilters(); }
-  protected selectGenre(genre: string | null): void { this.genre.set(genre); this.activeMenu.set(null); this.resetFilters(); }
-  protected selectWatchStatus(status: ListWatchStatus): void { this.watchStatus.set(status); this.activeMenu.set(null); this.resetFilters(); }
-  protected selectSort(sort: ListDetailSort): void { this.sort.set(sort); this.activeMenu.set(null); this.resetFilters(); }
-  protected toggleDirection(): void { this.sortDirection.update((direction) => direction === 'asc' ? 'desc' : 'asc'); this.load(); }
+  protected selectType(type: ListContentType): void { this.updateFilters({ type }); }
+  protected selectGenre(genre: string | null): void { this.updateFilters({ genre }); }
+  protected selectWatchStatus(status: ListWatchStatus): void { this.updateFilters({ status }); }
+  protected selectSort(sort: ListDetailSort): void { this.updateFilters({ sort }); }
+  protected toggleDirection(): void { this.updateFilters({ direction: this.sortDirection() === 'asc' ? 'desc' : null }); }
   protected toggleMenu(menu: Exclude<DetailMenu, null>): void { this.activeMenu.update((active) => active === menu ? null : menu); }
-  protected goToPage(page: number): void { this.page.set(Math.max(1, Math.min(this.totalPages(), page))); this.load(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  protected goToPage(page: number): void {
+    const next = Math.max(1, Math.min(this.totalPages(), page));
+    if (next === this.page()) return;
+    void writeViewQuery(this.router, this.route, { page: next === 1 ? null : next }, false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   protected scrollToComments(): void { document.getElementById('list-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   protected toggleReorder(): void {
     if (this.savingItemOrder() || this.reorderMode()) return;
@@ -1178,7 +1207,10 @@ export class ListDetailComponent implements OnDestroy {
     this.commentDeleteTarget.set(null);
   }
 
-  private resetFilters(): void { this.page.set(1); this.load(); }
+  private updateFilters(params: Record<string, string | null>): void {
+    this.activeMenu.set(null);
+    void writeViewQuery(this.router, this.route, params, true);
+  }
 
   private finishReorderMode(): void {
     this.clearOrderSession();

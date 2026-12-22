@@ -1,6 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { GamesApiService, DailyGameType, DailyGameRankingEntry, DailyGameRankingView } from '../../data-access/games-api.service';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
@@ -36,18 +39,44 @@ export class GameRankingComponent {
   ];
 
   private readonly api = inject(GamesApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
-  constructor() { this.load(); }
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
+      this.page.set(readViewPage(query.get('page')));
+      this.gameType.set(readViewOption(query.get('game'), this.gameOptions.map(option => option.value)));
+      this.load();
+    });
+  }
 
   protected load(): void {
+    this.request?.unsubscribe();
     this.status.set('loading'); this.error.set('');
-    this.api.getRanking({ gameType: this.gameType(), page: this.page(), size: 20 }).subscribe({
-      next: (view) => { this.view.set(view); this.status.set('ready'); },
+    this.request = this.api.getRanking({ gameType: this.gameType(), page: this.page(), size: 20 }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: (view) => {
+        const lastPage = Math.max(1, view.totalPages);
+        if (this.page() > lastPage) {
+          void writeViewQuery(this.router, this.route, { page: lastPage === 1 ? null : lastPage }, true);
+          return;
+        }
+        this.view.set(view);
+        this.status.set('ready');
+      },
       error: (error: unknown) => { this.status.set('error'); this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError); },
     });
   }
-  protected selectGame(event: Event): void { const value = (event.target as HTMLSelectElement).value as DailyGameType | ''; this.gameType.set(value || null); this.page.set(1); this.load(); }
-  protected goToPage(page: number): void { this.page.set(Math.max(1, Math.min(this.totalPages(), page))); this.load(); }
+  protected selectGame(event: Event): void {
+    void writeViewQuery(this.router, this.route, { game: (event.target as HTMLSelectElement).value || null }, true);
+  }
+  protected goToPage(page: number): void {
+    const next = Math.max(1, Math.min(this.totalPages(), page));
+    if (next !== this.page()) void writeViewQuery(this.router, this.route, { page: next === 1 ? null : next }, false);
+  }
   protected rankLabel(value: number | null): string { return value === null ? this.copy.unranked : `#${new Intl.NumberFormat('pt-BR').format(value)}`; }
   protected number(value: number): string { return new Intl.NumberFormat('pt-BR').format(value); }
   protected percent(value: number): string { return `${new Intl.NumberFormat('pt-BR').format(value)}%`; }
