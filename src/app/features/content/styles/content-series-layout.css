@@ -1,0 +1,565 @@
+/* Series page layout */
+
+:where(app-content-shell) .series-page {
+  display: block;
+}
+
+:where(app-content-shell) .series-page .movie-action-mark-watched small {
+  display: block;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  line-height: var(--line-height-xs);
+}
+
+:where(app-content-shell) .series-page .series-action-mark-watched--complete small {
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .series-page .movie-action-mark-watched {
+  align-items: center;
+}
+
+:where(app-content-shell) .series-page .series-action-mark-watched {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+:where(app-content-shell) .series-page .series-action-watch-row--menu-only {
+  min-height: 60px;
+}
+
+:where(app-content-shell) .series-page .movie-following-heading {
+  align-items: center;
+}
+
+:where(app-content-shell) .series-page .series-following-tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-content-shell) .series-page .series-following-tabs button {
+  min-height: 32px;
+  flex: 0 1 auto;
+  padding: 0 var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+:where(app-content-shell) .series-page .series-following-tabs button[aria-selected=true] {
+  background: var(--color-primary);
+}
+
+:where(app-content-shell) .series-page .series-following-tabs button span {
+  color: inherit;
+  opacity: .72;
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .series-page .series-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:where(app-content-shell) .series-page .series-section-link:hover {
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .series-page .series-card-scroll {
+  min-width: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0,1fr);
+  gap: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-secondary) transparent;
+}
+
+:where(app-content-shell) .series-page .series-episode-scroll {
+  grid-auto-columns: calc((100% - 32px)/3);
+}
+
+:where(app-content-shell) .series-page .series-episode-card {
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-content-shell) .series-page .series-episode-image {
+  position: relative;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: var(--color-secondary);
+}
+
+:where(app-content-shell) .series-page .series-episode-rating {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  padding: 4px 7px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-sm);
+  background: rgb(24 24 24 / 88%);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .series-page .series-episode-copy {
+  min-height: 82px;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+:where(app-content-shell) .series-page .series-episode-copy>span {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .series-page .series-episode-copy>.series-episode-state,
+:where(app-content-shell) .series-page .series-season-state {
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .series-page .series-episode-copy strong {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-content-shell) .series-page .series-season-scroll {
+  grid-auto-columns: calc((100% - 64px)/5);
+}
+
+:where(app-content-shell) .series-page .series-season-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-content-shell) .series-page .series-season-poster {
+  position: relative;
+  aspect-ratio: 2/3;
+  overflow: hidden;
+  background: var(--color-secondary);
+}
+
+:where(app-content-shell) .series-page .series-season-details {
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .series-page .series-season-details>strong {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-content-shell) .series-page .series-season-details>span {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .series-page .series-season-progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
+}
+
+:where(app-content-shell) .series-page .series-season-progress span {
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: var(--color-primary);
+}
+
+:where(app-content-shell) .series-page .series-view-comments {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .series-page .series-modal-backdrop {
+  z-index: 100;
+}
+
+:where(app-content-shell) .series-page .series-bulk-dialog {
+  position: relative;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(100%,560px);
+  max-height: min(90dvh,760px);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+  box-shadow: var(--shadow-xl);
+  color: var(--color-text);
+  outline: none;
+}
+
+:where(app-content-shell) .series-page .series-bulk-dialog>.movie-dialog-header {
+  min-height: 40px;
+  margin: 0;
+  align-items: flex-start;
+}
+
+:where(app-content-shell) .series-page .series-bulk-dialog .movie-dialog-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+:where(app-content-shell) .series-page .series-bulk-dialog h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: var(--line-height-lg);
+}
+
+:where(app-content-shell) .series-page .series-bulk-dialog .movie-watch-subtitle {
+  margin-top: var(--space-1);
+}
+
+:where(app-content-shell) .series-page .series-bulk-dialog .movie-icon-button {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 0;
+  background: transparent;
+}
+
+:where(app-content-shell) .series-page .series-bulk-content {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+}
+
+:where(app-content-shell) .series-page .series-bulk-note {
+  min-height: 48px;
+  padding: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+:where(app-content-shell) .series-page .series-bulk-note svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:where(app-content-shell) .series-page .series-bulk-note span {
+  min-width: 0;
+}
+
+:where(app-content-shell) .series-page .series-bulk-content fieldset {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 0;
+}
+
+:where(app-content-shell) .series-page .series-bulk-content legend {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .series-page .series-date-option {
+  min-height: 68px;
+  padding: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+:where(app-content-shell) .series-page .series-date-option--selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+:where(app-content-shell) .series-page .series-date-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+:where(app-content-shell) .series-page .series-date-option span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+:where(app-content-shell) .series-page .series-date-option strong {
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .series-page .series-date-option small {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .series-page .series-specific-date {
+  padding: 0 var(--space-3) var(--space-2) 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .series-page .series-specific-date input {
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+  font: inherit;
+}
+
+:where(app-content-shell) .series-page .series-bulk-dialog>footer {
+  flex: 0 0 auto;
+  margin: var(--space-4) calc(-1 * var(--space-6)) calc(-1 * var(--space-6));
+  padding: var(--space-4) var(--space-6);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .series-page .series-rating-dialog {
+  width: min(100%,520px);
+}
+
+:where(app-content-shell) .series-page .series-rating-options {
+  display: grid;
+  grid-template-columns: repeat(10,minmax(0,1fr));
+  gap: var(--space-1);
+}
+
+:where(app-content-shell) .series-page .series-rating-options button {
+  min-height: 64px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-tertiary);
+  cursor: pointer;
+}
+
+:where(app-content-shell) .series-page .series-rating-options button svg {
+  width: 20px;
+  height: 20px;
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .series-page .series-rating-options button small {
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .series-page .series-rating-options button.series-rating-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .series-page .series-lists-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+:where(app-content-shell) .series-page .series-lists-dialog .movie-dialog-header {
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .series-page .series-lists-dialog .movie-dialog-header h2 {
+  flex: 1;
+}
+
+:where(app-content-shell) .series-page .series-lists-dialog>footer {
+  margin-top: auto;
+}
+
+:where(app-content-shell) .series-page .series-list-empty {
+  padding-block: var(--space-4);
+}
+
+@media (max-width:800px) {
+  :where(app-content-shell) .series-page .series-card-scroll {
+    display: flex;
+    grid-auto-columns: unset;
+    margin-inline: calc(-1 * var(--space-4));
+    padding: 0 var(--space-4) var(--space-2);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+
+  :where(app-content-shell) .series-page .series-episode-card {
+    width: min(82vw,320px);
+    flex: 0 0 min(82vw,320px);
+    scroll-snap-align: start;
+  }
+
+  :where(app-content-shell) .series-page .series-season-card {
+    width: 148px;
+    flex: 0 0 148px;
+    scroll-snap-align: start;
+  }
+
+  :where(app-content-shell) .series-page .series-season-scroll {
+    gap: var(--space-3);
+  }
+
+  :where(app-content-shell) .series-page .series-episode-scroll {
+    gap: var(--space-3);
+  }
+
+  :where(app-content-shell) .series-page .series-following-tabs {
+    width: auto;
+    align-self: auto;
+  }
+
+  :where(app-content-shell) .series-page .series-bulk-dialog {
+    width: min(100%,560px);
+    max-height: calc(100dvh - 32px);
+  }
+
+  :where(app-content-shell) .series-page .series-bulk-content {
+    width: auto;
+    margin: 0;
+    overflow-y: auto;
+  }
+
+  :where(app-content-shell) .series-page .series-bulk-dialog>footer {
+    padding-bottom: max(var(--space-4),env(safe-area-inset-bottom,0px));
+  }
+
+  :where(app-content-shell) .series-page .series-bulk-dialog>footer .movie-button {
+    flex: 1;
+  }
+
+  :where(app-content-shell) .series-page .series-action-watch-row--partial {
+    padding-right: 52px;
+  }
+
+  :where(app-content-shell) .series-page .series-rating-options {
+    grid-template-columns: repeat(5,minmax(0,1fr));
+  }
+
+  :where(app-content-shell) .series-page .series-lists-dialog {
+    min-height: min(560px,80dvh);
+  }
+}
+
+@media (max-width:560px) {
+  :where(app-content-shell) .series-page .series-episode-card {
+    width: calc(100vw - 64px);
+    flex-basis: calc(100vw - 64px);
+  }
+
+  :where(app-content-shell) .series-page .series-episode-copy {
+    min-height: 74px;
+  }
+
+  :where(app-content-shell) .series-page .series-season-card {
+    width: 132px;
+    flex-basis: 132px;
+  }
+
+  :where(app-content-shell) .series-page .series-rating-dialog {
+    width: 100%;
+    max-height: none;
+  }
+
+  :where(app-content-shell) .series-page .series-lists-dialog {
+    width: 100%;
+    max-height: 100dvh;
+    min-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: var(--space-4);
+  }
+
+  :where(app-content-shell) .series-page .series-lists-dialog .movie-dialog-header {
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+    padding: var(--space-2) var(--space-3);
+  }
+}

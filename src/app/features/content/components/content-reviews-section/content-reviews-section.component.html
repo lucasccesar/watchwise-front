@@ -1,0 +1,74 @@
+<div class="movie-section-heading movie-section-heading--split">
+  <div class="movie-heading-count">
+    <h2 [id]="kind() + '-reviews-title'">{{ copy.reviews }}</h2>
+    <span>{{ isEpisode() ? count() : formatNumber(count()) }}</span>
+  </div>
+  <div class="movie-review-sort ww-segmented-control" role="group" [attr.aria-label]="copy.reviewSort">
+    @for (option of sortOptions(); track option.value) {
+      <button type="button" [attr.aria-pressed]="sort() === option.value" (click)="sortChanged.emit(option.value)">{{ option.label }}</button>
+    }
+  </div>
+</div>
+
+@if (loadingWithoutRows()) {
+  <app-page-skeleton variant="rows" [compact]="true" [label]="copy.reviewLoading" />
+} @else if (error() && (!isEpisode() || !reviews().length)) {
+  <div class="movie-section-state" role="alert">
+    <p>{{ error() }}</p>
+    @if (!isEpisode()) {
+      <button class="movie-text-button" type="button" (click)="retry.emit()">{{ copy.retrySection }}</button>
+    }
+  </div>
+} @else if (reviews().length) {
+  <div class="movie-review-list">
+    @for (review of reviews(); track review.id) {
+      <article class="movie-review-card">
+        <div class="movie-review-header">
+          <ng-template #avatar><img [src]="review.reviewer.profilePicture || '/default-user-avatar.png'" alt="" loading="lazy" /></ng-template>
+          @if (isEpisode()) {
+            <a class="movie-review-avatar" [routerLink]="['/users', review.reviewer.username]" [attr.aria-label]="reviewCopy.openProfile.replace('{name}', review.reviewer.name || review.reviewer.username)">
+              <ng-container [ngTemplateOutlet]="avatar" />
+            </a>
+          } @else {
+            <div class="movie-review-avatar"><ng-container [ngTemplateOutlet]="avatar" /></div>
+          }
+          <div class="movie-review-body">
+            <div class="movie-review-topline">
+              <div>
+                <h3>
+                  @if (isEpisode()) {
+                    <a [routerLink]="['/users', review.reviewer.username]">{{ reviewerName(review) }}</a>
+                  } @else { {{ reviewerName(review) }} }
+                </h3>
+                <p>{{ '@' + review.reviewer.username }} @if (review.watchedDate; as date) { <span aria-hidden="true">·</span> {{ dateLabel(date) }} }</p>
+              </div>
+              @if (review.score !== null) {
+                <span class="movie-review-score"><ng-container [ngTemplateOutlet]="ratingStar()" />{{ isEpisode() ? formatNumber(review.score) : review.score }}<span>/10</span></span>
+              }
+            </div>
+          </div>
+        </div>
+        @if (review.comment) { <p class="movie-review-text">{{ review.comment }}</p> }
+        <div class="movie-review-actions">
+          <button class="movie-review-like" type="button" [attr.aria-label]="likeLabel(review.likedByMe)" [attr.aria-pressed]="review.likedByMe" (click)="like.emit(review)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg>
+            <span>{{ isEpisode() ? review.likesCount : formatNumber(review.likesCount) }}</span>
+          </button>
+          <span class="movie-review-comments">
+            @if (kind() === 'movie' || isEpisode()) {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5C21 16.2 17.2 20 12.5 20c-1.1 0-2.1-.2-3.1-.6L3 20l1.4-5.4A8.5 8.5 0 1 1 21 11.5Z" /></svg>
+            }
+            {{ copy.commentsCount.replace('{count}', isEpisode() ? '' + review.commentsCount : formatNumber(review.commentsCount)) }}
+          </span>
+        </div>
+      </article>
+    }
+  </div>
+  @if (hasNext()) {
+    <button class="movie-button movie-button--secondary movie-load-more" type="button" data-ww-button="secondary" [disabled]="loading()" (click)="loadMore.emit()">
+      {{ loading() ? copy.loading : copy.moreReviews }}
+    </button>
+  }
+} @else {
+  <p class="movie-section-state ww-empty-message">{{ emptyText() }}</p>
+}

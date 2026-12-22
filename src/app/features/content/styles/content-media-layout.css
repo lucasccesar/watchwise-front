@@ -1,0 +1,1055 @@
+:where(app-content-shell) .movie-action-secondary--dropped[aria-pressed=true]:hover:not(:disabled) {
+  background: color-mix(in srgb,var(--color-error-soft) 78%,var(--color-error) 22%);
+}
+
+:where(app-content-shell) .movie-action-secondary:hover:not(:disabled):not([aria-pressed=true]) {
+  border-color: var(--color-tertiary);
+}
+
+:where(app-content-shell) .movie-action-secondary:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+:where(app-content-shell) .movie-action-quiet {
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+:where(app-content-shell) .movie-action-quiet:hover {
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .movie-ratings-divider {
+  margin-top: var(--space-1);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-ratings-card {
+  gap: var(--space-4);
+}
+
+:where(app-content-shell) .movie-ratings-heading {
+  padding-bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-ratings-heading h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: var(--line-height-sm);
+}
+
+:where(app-content-shell) .movie-ratings-heading span {
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+:where(app-content-shell) .movie-rating-chart {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+:where(app-content-shell) .movie-rating-chart-bars {
+  height: 56px;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-rating-chart-bar {
+  min-width: 0;
+  flex: 1 1 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-rating-chart-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+}
+
+:where(app-content-shell) .movie-rating-chart-labels svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .movie-rating-average {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-rating-average-star {
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .movie-rating-average-star svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+:where(app-content-shell) .movie-rating-average strong {
+  color: var(--color-text);
+  font-size: var(--font-size-display-xs);
+  font-weight: 600;
+  line-height: var(--line-height-display-xs);
+}
+
+:where(app-content-shell) .movie-page-section {
+  padding: var(--space-12) 15%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+:where(app-content-shell) .movie-cast-section,
+:where(app-content-shell) .movie-comments {
+  background: var(--color-surface-secondary);
+}
+
+:where(app-content-shell) .movie-reviews {
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-cast-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+:where(app-content-shell) .movie-people-tabs {
+  width: max-content;
+  margin-bottom: 0;
+  padding: var(--space-1);
+  display: flex;
+  gap: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-people-tab {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-people-tab span {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+}
+
+:where(app-content-shell) .movie-people-tab[aria-selected=true] {
+  background: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-people-tab[aria-selected=true] span {
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-people-tab:focus-visible,
+:where(app-content-shell) .movie-video-card:focus-visible,
+:where(app-content-shell) .movie-video-feature-play:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+:where(app-content-shell) .movie-people-scroll {
+  min-width: 0;
+  padding-bottom: var(--space-3);
+  display: flex;
+  gap: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+:where(app-content-shell) .movie-person-card {
+  width: 112px;
+  flex: 0 0 112px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-person-card {
+  gap: 10px;
+}
+
+:where(app-content-shell) .movie-person-card>img,
+:where(app-content-shell) .movie-person-fallback {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2/3;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-secondary);
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-person-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-display-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-person-fallback {
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-person-card>div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:where(app-content-shell) .movie-person-card strong {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: var(--line-height-sm);
+}
+
+:where(app-content-shell) .movie-person-card>div span {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+}
+
+:where(app-content-shell) .movie-modal-backdrop:has(.movie-video-feature) {
+  padding: 48px 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  background: color-mix(in srgb,var(--color-surface) 80%,transparent);
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-video-feature) {
+  width: min(100%,960px);
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow: visible;
+}
+
+@media (min-width:801px) {
+  :where(app-content-shell) .movie-modal-backdrop:has(.movie-video-feature) {
+    width: calc(100% - 15px);
+    right: auto;
+  }
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-share-layout) {
+  width: min(100%,820px);
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-share-layout) .movie-dialog-header {
+  margin-bottom: 0;
+}
+
+:where(app-content-shell) .movie-share-description {
+  margin: 0 0 var(--space-5);
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+:where(app-content-shell) .movie-share-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+
+:where(app-content-shell) .movie-share-layout .movie-share-card {
+  width: 324px;
+  min-width: 324px;
+  height: 576px;
+  min-height: 0;
+  padding: var(--space-6);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  isolation: isolate;
+}
+
+:where(app-content-shell) .movie-share-layout .movie-share-card>img.movie-share-background {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: center;
+}
+
+:where(app-content-shell) .movie-share-layout .movie-share-card::before {
+  background: linear-gradient(180deg,color-mix(in srgb,var(--color-surface) 30%,transparent),color-mix(in srgb,var(--color-surface) 85%,transparent));
+}
+
+:where(app-content-shell) .movie-share-card-content {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+:where(app-content-shell) .movie-share-layout .movie-share-card img.movie-share-poster {
+  position: static;
+  width: 144px;
+  height: 216px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2xl);
+}
+
+:where(app-content-shell) .movie-share-layout .movie-share-card h3 {
+  font-size: var(--font-size-xl);
+  line-height: 1.2;
+}
+
+:where(app-content-shell) .movie-share-layout .movie-share-card h3 small {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+:where(app-content-shell) .movie-share-rating {
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+}
+
+:where(app-content-shell) .movie-share-rating span {
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .movie-share-rating svg {
+  width: 20px;
+  height: 20px;
+  vertical-align: -2px;
+}
+
+:where(app-content-shell) .movie-share-rating small {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+:where(app-content-shell) .movie-share-layout .movie-share-card p {
+  max-height: 120px;
+  overflow: hidden;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb,var(--color-surface-secondary) 75%,transparent);
+  font-size: var(--font-size-sm);
+  text-align: left;
+}
+
+:where(app-content-shell) .movie-share-brand {
+  margin-top: var(--space-4);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: .12em;
+}
+
+:where(app-content-shell) .movie-share-brand strong {
+  letter-spacing: 0;
+  font-size: var(--font-size-md);
+}
+
+:where(app-content-shell) .movie-share-side-controls {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+:where(app-content-shell) .movie-share-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-share-image-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-share-image-actions .movie-button {
+  min-width: 0;
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+}
+
+:where(app-content-shell) .movie-share-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-share-zoom button {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(app-content-shell) .movie-share-zoom input {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-share-zoom span {
+  width: 48px;
+  text-align: right;
+}
+
+:where(app-content-shell) .movie-share-review-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-share-review-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-share-side-controls .movie-share-controls {
+  margin-top: auto;
+}
+
+@media (max-width:700px) {
+  :where(app-content-shell) .movie-share-layout .movie-share-card {
+    width: min(324px,100%);
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 9/16;
+  }
+}
+
+:where(app-content-shell) .movie-modal-backdrop:has(.movie-share-layout) {
+  padding: 48px 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  background: color-mix(in srgb,var(--color-surface) 80%,transparent);
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-share-layout) {
+  width: min(100%,820px);
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: var(--space-6);
+  border-radius: 12px;
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-share-layout) .movie-dialog-header {
+  margin: 0;
+  align-items: flex-start;
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-share-layout) .movie-icon-button {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 0;
+  background: transparent;
+}
+
+:where(app-content-shell) .movie-share-description {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+:where(app-content-shell) .movie-share-layout {
+  gap: var(--space-8);
+}
+
+:where(app-content-shell) .movie-share-preview {
+  width: 324px;
+  height: 576px;
+  flex: 0 0 324px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+:where(app-content-shell) .movie-share-preview:active {
+  cursor: grabbing;
+}
+
+:where(app-content-shell) .movie-share-canvas {
+  position: relative;
+  width: 540px;
+  height: 960px;
+  overflow: hidden;
+  transform: scale(.6);
+  transform-origin: 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+:where(app-content-shell) .movie-share-backdrop {
+  position: absolute;
+  inset: -24px;
+  background-repeat: no-repeat;
+  filter: blur(3px);
+}
+
+:where(app-content-shell) .movie-share-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg,color-mix(in srgb,var(--color-surface) 45%,transparent) 0%,color-mix(in srgb,var(--color-surface) 35%,transparent) 30%,color-mix(in srgb,var(--color-surface) 80%,transparent) 55%,color-mix(in srgb,var(--color-surface) 96%,transparent) 75%,var(--color-surface) 100%);
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-card-content {
+  position: relative;
+  box-sizing: border-box;
+  width: 540px;
+  height: 960px;
+  padding: 64px 48px 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  text-align: center;
+}
+
+:where(app-content-shell) .movie-share-author {
+  margin-bottom: 20px;
+  padding: 4px 12px 4px 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb,var(--color-surface) 72%,transparent);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-share-author img {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-poster {
+  width: 240px;
+  height: 360px;
+  display: block;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: var(--shadow-2xl);
+}
+
+:where(app-content-shell) .movie-share-canvas h3 {
+  margin: 28px 0 0;
+  max-width: 444px;
+  color: var(--color-text);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 38px;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+
+:where(app-content-shell) .movie-share-canvas h3 small {
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: .7;
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-rating {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 30px;
+  line-height: 38px;
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-rating svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-rating small {
+  align-self: flex-end;
+  margin-bottom: 5px;
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 24px;
+  opacity: .7;
+}
+
+:where(app-content-shell) .movie-share-canvas p {
+  box-sizing: border-box;
+  max-width: 444px;
+  max-height: 190px;
+  overflow: hidden;
+  margin: 20px 0 0;
+  padding: 16px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: color-mix(in srgb,var(--color-surface-secondary) 72%,transparent);
+  font-size: 16px;
+  line-height: 24px;
+  text-align: left;
+  white-space: pre-line;
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-brand {
+  margin-top: 32px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .16em;
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-brand strong {
+  font-size: 24px;
+  letter-spacing: 0;
+}
+
+:where(app-content-shell) .movie-share-canvas .movie-share-brand img {
+  width: 126px;
+  height: 24px;
+  display: block;
+}
+
+:where(app-content-shell) .movie-share-side-controls {
+  gap: var(--space-6);
+}
+
+:where(app-content-shell) .movie-share-control-group {
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-share-control-group>strong,
+:where(app-content-shell) .movie-share-control-group>label:first-child {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+:where(app-content-shell) .movie-share-image-actions .movie-button {
+  height: 40px;
+  flex: 1;
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-share-image-actions svg,
+:where(app-content-shell) .movie-share-controls svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+:where(app-content-shell) .movie-share-reset-link {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+:where(app-content-shell) .movie-share-zoom button {
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-share-zoom input,
+:where(app-content-shell) .movie-share-position input {
+  accent-color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-share-position {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-share-position input {
+  min-width: 0;
+  flex: 1;
+}
+
+:where(app-content-shell) .movie-share-control-group small {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-share-reset {
+  align-self: flex-start;
+  height: 40px;
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-share-review-toggle {
+  padding-top: var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-share-review-toggle>span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:where(app-content-shell) .movie-share-review-toggle strong {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+:where(app-content-shell) .movie-share-review-toggle small {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-share-review-toggle button {
+  width: 44px;
+  height: 24px;
+  flex: none;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
+  cursor: pointer;
+}
+
+:where(app-content-shell) .movie-share-review-toggle button.movie-share-switch--on {
+  justify-content: flex-end;
+  background: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-share-review-toggle button span {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}
+
+:where(app-content-shell) .movie-share-controls {
+  margin-top: 0;
+  padding-top: var(--space-6);
+  justify-content: flex-end;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-share-controls .movie-button--secondary {
+  background: var(--color-surface);
+}
+
+@media (max-width:700px) {
+  :where(app-content-shell) .movie-share-layout {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  :where(app-content-shell) .movie-share-preview {
+    width: min(324px,100%);
+    max-width: 324px;
+    flex: 0 0 auto;
+    aspect-ratio: 9/16;
+    height: auto;
+  }
+
+  :where(app-content-shell) .movie-share-side-controls {
+    width: 100%;
+  }
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-video-feature) .movie-dialog-header {
+  margin: 0;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-video-feature) .movie-dialog-header h2 {
+  font-size: var(--font-size-lg);
+  line-height: 28px;
+}
+
+:where(app-content-shell) .movie-dialog:has(.movie-video-feature) .movie-icon-button {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+}
+
+:where(app-content-shell) .movie-videos-subtitle {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+}
+
+:where(app-content-shell) .movie-video-feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-video-player {
+  position: relative;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-video-player>img,
+:where(app-content-shell) .movie-video-player>iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border: 0;
+}
+
+:where(app-content-shell) .movie-video-player>img {
+  filter: brightness(.7);
+}
+
+:where(app-content-shell) .movie-video-feature-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%,-50%);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 28px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:where(app-content-shell) .movie-video-feature-caption {
+  min-height: 28px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+:where(app-content-shell) .movie-video-feature-caption h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  line-height: 28px;
+}
+
+:where(app-content-shell) .movie-video-feature-caption span {
+  flex: 0 0 auto;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+}
+
+:where(app-content-shell) .movie-video-more {
+  padding-top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-video-more h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+}
+
+:where(app-content-shell) .movie-video-thumbnails {
+  display: flex;
+  gap: var(--space-4);
+  overflow-x: auto;
+  padding-bottom: var(--space-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+:where(app-content-shell) .movie-video-card {
+  width: 216px;
+  flex: 0 0 216px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:where(app-content-shell) .movie-video-card-image {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 16/9;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-video-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-video-card-image>span {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb,var(--color-surface) 80%,transparent);
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-video-card-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+:where(app-content-shell) .movie-video-card strong {
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+}
+
+:where(app-content-shell) .movie-video-card small {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+@media (max-width:560px) {
+  :where(app-content-shell) .movie-video-feature-caption {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  :where(app-content-shell) .movie-video-feature-play {
+    width: 56px;
+    height: 56px;
+  }
+
+  :where(app-content-shell) .movie-video-card {
+    width: 168px;
+    flex-basis: 168px;
+  }
+}

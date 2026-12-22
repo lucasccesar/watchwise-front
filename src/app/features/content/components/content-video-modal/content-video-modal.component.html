@@ -1,0 +1,53 @@
+<div class="movie-modal-backdrop" appModalScrollLock (click)="dismissed.emit()">
+  <section class="movie-dialog" role="dialog" aria-modal="true" aria-labelledby="content-video-modal-title" tabindex="-1"
+    appModalFocus [modalReturnFocus]="returnFocus()" (modalDismiss)="dismissed.emit()" (click)="$event.stopPropagation()">
+    <header class="movie-dialog-header">
+      <div class="movie-dialog-heading">
+        <h2 id="content-video-modal-title">{{ copy.videos }}</h2>
+        <p class="movie-videos-subtitle">{{ title() }} · {{ countLabel() }}</p>
+      </div>
+      <button class="movie-icon-button" type="button" [attr.aria-label]="copy.close" (click)="dismissed.emit()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+    </header>
+    @if (current(); as video) {
+      <div class="movie-video-feature">
+        <div class="movie-video-player">
+          @if (playing() && embedUrl(); as embed) {
+            <iframe [src]="embed" [title]="copy.playVideo.replace('{video}', video.name)"
+              referrerpolicy="strict-origin-when-cross-origin" loading="lazy"
+              allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          } @else {
+            @if (thumbnail(video); as image) { <img [src]="image" alt="" /> }
+            @if (embedUrl()) {
+              <button class="movie-video-feature-play" type="button" [attr.aria-label]="copy.playVideo.replace('{video}', video.name)" (click)="playing.set(true)">&#9654;</button>
+            } @else if (externalUrl(); as url) {
+              <a class="movie-video-feature-play" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="copy.playVideo.replace('{video}', video.name)">&#9654;</a>
+            }
+          }
+        </div>
+        <div class="movie-video-feature-caption"><h3>{{ video.name }}</h3><span>{{ video.type }}@if (video.official) { · {{ copy.official }} }</span></div>
+      </div>
+      <section class="movie-video-more" [attr.aria-label]="copy.moreVideos">
+        <h3>{{ copy.moreVideos }}</h3>
+        <div class="movie-video-thumbnails" role="group" [attr.aria-label]="copy.moreVideos" tabindex="0">
+          @for (item of videos(); track item.url + ':' + item.key + ':' + $index) {
+            <button class="movie-video-card" type="button" [class.movie-video-card--active]="item === video" [attr.aria-pressed]="item === video"
+              [attr.aria-label]="copy.playVideo.replace('{video}', item.name)" (click)="choose(item)">
+              <span class="movie-video-card-image">
+                @if (thumbnail(item); as image) { <img [src]="image" alt="" loading="lazy" /> }
+                <span aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5V19.5L19 12L7 4.5Z" /></svg></span>
+              </span>
+              <span class="movie-video-card-copy"><strong>{{ item.name }}</strong>
+                @if (platform(item); as label) { <span class="movie-video-platform">{{ label }}</span> }
+                <small>{{ item.type }}</small>
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+    } @else {
+      <p class="movie-empty-inline">{{ copy.videosEmpty }}</p>
+    }
+  </section>
+</div>

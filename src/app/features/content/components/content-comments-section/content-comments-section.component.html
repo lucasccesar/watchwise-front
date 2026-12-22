@@ -1,0 +1,104 @@
+<div class="movie-section-heading movie-heading-count">
+  <h2 [id]="sectionId() + '-title'">{{ copy.comments }}</h2>
+  <span>{{ countLabel() }}</span>
+</div>
+@if (error() && !failed()) {
+  <p class="movie-field-error" role="alert">{{ error() }}</p>
+}
+
+<ng-template #commentNode let-node let-depth="depth" let-parentName="parentName">
+  @let comment = node.comment;
+  <app-comment-item
+    [authorName]="authorName(comment)"
+    [authorUsername]="comment.user.username"
+    [authorPicture]="comment.user.profilePicture"
+    [createdAt]="comment.createdAt"
+    [timeLabel]="dateLabel(comment.createdAt)"
+    [depth]="depth"
+    [replyingTo]="kind() === 'movie' ? null : parentName"
+    [hasReplies]="node.replies.length > 0"
+    [commentId]="'comment-' + comment.id"
+  >
+    <div comment-body>
+      @if (comment.containsSpoiler) {
+        <details class="movie-spoiler"><summary>{{ copy.commentSpoiler }}</summary><p>{{ comment.text }}</p></details>
+      } @else {
+        <p>{{ comment.text }}</p>
+      }
+    </div>
+    <div comment-actions>
+      <button type="button" class="ww-comment-like" [class.is-liked]="comment.likedByMe" [attr.aria-pressed]="comment.likedByMe" (click)="like.emit(comment)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.4-8.8 10.2-8.8 10.2S3.2 13 3.2 8.6A4.4 4.4 0 0 1 12 6.1a4.4 4.4 0 0 1 8.8 2.5Z" /></svg>
+        <span>{{ formatCount(comment.likesCount) }}</span>
+      </button>
+      <button type="button" (click)="startReply(comment)">{{ copy.reply }}</button>
+      @if (kind() !== 'episode' && comment.user.id === viewerId()) {
+        <button type="button" (click)="remove.emit(comment)">{{ copy.commentDelete }}</button>
+      }
+    </div>
+    @if (node.replies.length) {
+      <div comment-replies>
+        @for (reply of node.replies; track reply.comment.id) {
+          <ng-container [ngTemplateOutlet]="commentNode" [ngTemplateOutletContext]="{$implicit: reply, depth: depth + 1, parentName: authorName(comment)}" />
+        }
+      </div>
+    }
+  </app-comment-item>
+</ng-template>
+
+<form class="movie-comment-form" [class.series-comment-form]="compact()" (submit)="submit($event)">
+  <div class="movie-comment-composer-avatar" aria-hidden="true">
+    <img [src]="avatar() || '/default-user-avatar.png'" alt="" />
+  </div>
+  <div class="movie-comment-composer-body">
+    @if (replyTo(); as reply) {
+      <div class="movie-reply-context">
+        <span>{{ copy.replyTo.replace('{name}', authorName(reply)) }}</span>
+        <button type="button" class="movie-text-button" (click)="replyChange.emit(null)">{{ copy.cancel }}</button>
+      </div>
+    }
+    <label class="visually-hidden" [for]="inputId()">{{ placeholder() }}</label>
+    <div class="movie-comment-input-wrap">
+      <textarea #field [id]="inputId()" [maxLength]="maxLength" [rows]="compact() ? 2 : 3" [value]="draft()"
+        [placeholder]="placeholder()"
+        (input)="draftChange.emit(field.value)"
+      ></textarea>
+      <span class="movie-character-count" aria-live="polite">{{ draft().length }}/{{ maxLength }}</span>
+    </div>
+    <div class="movie-comment-form-footer">
+      @if (kind() === 'movie') {
+        <label class="movie-checkbox-label">
+          <input #spoilerField type="checkbox" [checked]="spoiler()" (change)="spoilerChange.emit(spoilerField.checked)" />
+          <span>{{ copy.commentSpoiler }}</span>
+        </label>
+      } @else if (kind() === 'episode') {
+        <span></span>
+      }
+      <button class="movie-button movie-button--primary" type="submit" [disabled]="!canSubmit()" data-ww-button="primary">
+        {{ pending() ? copy.commentSending : copy.commentSubmit }}
+      </button>
+    </div>
+  </div>
+</form>
+
+@if (showSkeleton()) {
+  <app-page-skeleton variant="rows" [compact]="true" [label]="copy.commentsLoading" />
+} @else if (failed()) {
+  <div class="movie-section-state" role="alert">
+    <p>{{ error() }}</p>
+    <button class="movie-text-button" type="button" (click)="retry.emit()">{{ copy.retrySection }}</button>
+  </div>
+} @else if (threads().length) {
+  <div class="movie-comment-list ww-comment-list">
+    @for (thread of threads(); track thread.comment.id) {
+      <ng-container [ngTemplateOutlet]="commentNode" [ngTemplateOutletContext]="{$implicit: thread, depth: 0, parentName: null}" />
+    }
+  </div>
+  @if (hasNext()) {
+    <button class="movie-button movie-button--secondary movie-load-more" type="button" [disabled]="loading()" (click)="loadMore.emit()" data-ww-button="secondary">
+      {{ loading() ? copy.commentsLoading : copy.moreComments }}
+    </button>
+  }
+} @else if (!error()) {
+  <p class="movie-section-state ww-empty-message">{{ kind() === 'episode' ? copy.episodeCommentsEmpty : copy.commentsEmpty }}</p>
+}

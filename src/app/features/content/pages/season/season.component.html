@@ -39,6 +39,12 @@
               @else { <div class="movie-poster movie-poster--empty" role="img" [attr.aria-label]="'Pôster indisponível: ' + seasonName()"><span aria-hidden="true">WW</span></div> }
             </div>
           </div>
+          @if (seasonPage.details.videos?.length) {
+            <button class="movie-side-video" type="button" (click)="openVideos($event)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5V19.5L19 12L7 4.5Z" /></svg>
+              <span>{{ copy.videos }}</span><span class="movie-video-count">{{ seasonPage.details.videos?.length }}</span>
+            </button>
+          }
           @if (providers().length) {
             <section class="movie-providers" aria-labelledby="season-providers-title">
               <h2 id="season-providers-title">Onde assistir</h2>
@@ -269,45 +275,34 @@
     </section>
 
     <section id="season-reviews" class="movie-page-section movie-reviews series-section season-section" aria-labelledby="season-reviews-title">
-      <div class="movie-section-heading movie-section-heading--split"><div class="movie-heading-count"><h2 id="season-reviews-title">Avaliações</h2><span>{{ formatNumber(reviewCount(), 0) }}</span></div><div class="movie-review-sort ww-segmented-control" role="group" aria-label="Ordenar avaliações"><button type="button" [attr.aria-pressed]="reviewSort() === 'POPULAR'" (click)="changeReviewSort('POPULAR')">Mais populares</button><button type="button" [attr.aria-pressed]="reviewSort() === 'RECENT'" (click)="changeReviewSort('RECENT')">Mais recentes</button><button type="button" [attr.aria-pressed]="reviewSort() === 'FOLLOWING'" (click)="changeReviewSort('FOLLOWING')">Seguindo</button></div></div>
-      @if (reviewStatus() === 'loading') { <app-page-skeleton variant="rows" [compact]="true" label="Carregando avaliações…" /> }
-      @else if (reviewStatus() === 'error') { <div class="movie-section-state" role="alert"><p>{{ reviewError() }}</p><button class="movie-text-button" type="button" (click)="loadReviews(1)">Tentar novamente</button></div> }
-      @else if (reviews().length) {
-        <div class="movie-review-list">@for (review of reviews(); track review.id) { <article class="movie-review-card">
-          <div class="movie-review-header"><div class="movie-review-avatar">@if (review.reviewer.profilePicture) { <img [src]="review.reviewer.profilePicture" alt="" loading="lazy" /> } @else { <img src="/default-user-avatar.png" alt="" loading="lazy" /> }</div><div class="movie-review-body"><div class="movie-review-topline"><div><h3>{{ reviewerName(review) }}</h3><p>{{ '@' + review.reviewer.username }} @if (review.watchedDate) { <span aria-hidden="true">·</span> {{ formatDate(review.watchedDate) }} }</p></div>@if (review.score !== null) { <span class="movie-review-score"><ng-container [ngTemplateOutlet]="ratingStar" />{{ review.score }}<span>/10</span></span> }</div></div></div>
-          @if (review.comment) { <p class="movie-review-text">{{ review.comment }}</p> }
-          <div class="movie-review-actions"><button class="movie-review-like" type="button" [attr.aria-label]="review.likedByMe ? 'Descurtir avaliação' : 'Curtir avaliação'" [attr.aria-pressed]="review.likedByMe" (click)="toggleReviewLike(review)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg><span>{{ formatNumber(review.likesCount, 0) }}</span></button><span class="movie-review-comments">{{ formatNumber(review.commentsCount, 0) }} comentários</span></div>
-        </article> }</div>
-        @if (reviewPage()?.hasNext) { <button class="movie-button movie-button--secondary movie-load-more" type="button" (click)="loadMoreReviews()" data-ww-button="secondary">Carregar mais avaliações</button> }
-      } @else { <p class="movie-section-state ww-empty-message">Ainda não há avaliações para esta temporada.</p> }
+      <app-content-reviews-section
+        kind="season"
+        [count]="reviewCount()"
+        [reviews]="reviews()"
+        [sort]="reviewSort()"
+        [loading]="reviewStatus() === 'loading'"
+        [error]="reviewStatus() === 'error' ? reviewError() : ''"
+        [hasNext]="reviewPage()?.hasNext ?? false"
+        [ratingStar]="ratingStar"
+        (sortChanged)="changeReviewSort($event)"
+        (retry)="loadReviews(1)"
+        (loadMore)="loadMoreReviews()"
+        (like)="toggleReviewLike($event)"
+      />
     </section>
 
-    <section id="season-comments" class="movie-page-section movie-comments series-section season-section" aria-labelledby="season-comments-title">
-      <div class="movie-section-heading movie-heading-count"><h2 id="season-comments-title">Comentários</h2><span>{{ formatNumber(seasonPage.stats.commentsCount, 0) }}</span></div>
-      @if (commentError()) { <p class="movie-field-error" role="alert">{{ commentError() }}</p> }
-      <ng-template #seasonCommentNode let-node let-depth="depth" let-parentName="parentName">
-        @let comment = node.comment;
-        <app-comment-item [authorName]="commentAuthorName(comment)" [authorUsername]="comment.user.username" [authorPicture]="comment.user.profilePicture" [createdAt]="comment.createdAt" [timeLabel]="formatDate(comment.createdAt)" [depth]="depth" [replyingTo]="depth > 0 ? parentName : null" [hasReplies]="node.replies.length > 0" [commentId]="'comment-' + comment.id">
-          <div comment-body>@if (comment.containsSpoiler) { <details class="movie-spoiler"><summary>Spoiler</summary><p>{{ comment.text }}</p></details> } @else { <p>{{ comment.text }}</p> }</div>
-          <div comment-actions><button type="button" class="ww-comment-like" [class.is-liked]="comment.likedByMe" [attr.aria-pressed]="comment.likedByMe" (click)="toggleCommentLike(comment)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.4-8.8 10.2-8.8 10.2S3.2 13 3.2 8.6A4.4 4.4 0 0 1 12 6.1a4.4 4.4 0 0 1 8.8 2.5Z" /></svg><span>{{ formatNumber(comment.likesCount, 0) }}</span></button><button type="button" (click)="setReplyTo(comment)">Responder</button>@if (comment.user.id === session.user()?.id) { <button type="button" (click)="deleteComment(comment)">Excluir</button> }</div>
-          @if (node.replies.length) { <div comment-replies>@for (reply of node.replies; track reply.comment.id) { <ng-container [ngTemplateOutlet]="seasonCommentNode" [ngTemplateOutletContext]="{$implicit: reply, depth: depth + 1, parentName: commentAuthorName(comment)}"></ng-container> }</div> }
-        </app-comment-item>
-      </ng-template>
-      <form class="movie-comment-form series-comment-form" (submit)="$event.preventDefault(); submitComment()">
-        <div class="movie-comment-composer-avatar" aria-hidden="true">@if (session.user()?.profilePicture; as avatar) { <img [src]="avatar" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }</div>
-        <div class="movie-comment-composer-body">
-          @if (replyTo(); as reply) { <div class="movie-reply-context"><span>Respondendo a {{ commentAuthorName(reply) }}</span><button type="button" class="movie-text-button" (click)="replyTo.set(null)">Cancelar</button></div> }
-          <label class="visually-hidden" for="season-comment-input">Escreva um comentário</label><div class="movie-comment-input-wrap"><textarea id="season-comment-input" maxlength="280" rows="2" [value]="commentDraft()" placeholder="Escreva um comentário…" (input)="onCommentInput($event)"></textarea><span class="movie-character-count">{{ commentDraft().length }}/280</span></div>
-          <div class="movie-comment-form-footer"><button class="movie-button movie-button--primary" type="submit" [disabled]="!canSubmitComment()" data-ww-button="primary">{{ commentPending() ? 'Enviando…' : 'Comentar' }}</button></div>
-        </div>
-      </form>
-      @if (commentStatus() === 'loading') { <app-page-skeleton variant="rows" [compact]="true" label="Carregando comentários…" /> }
-      @else if (commentStatus() === 'error') { <div class="movie-section-state" role="alert"><p>{{ commentError() }}</p><button class="movie-text-button" type="button" (click)="loadComments(1)">Tentar novamente</button></div> }
-      @else if (comments().length) {
-        <div class="movie-comment-list ww-comment-list">@for (thread of commentThreads(); track thread.comment.id) { <ng-container [ngTemplateOutlet]="seasonCommentNode" [ngTemplateOutletContext]="{$implicit: thread, depth: 0, parentName: null}"></ng-container> }</div>
-        @if (commentPage()?.hasNext) { <button class="movie-button movie-button--secondary movie-load-more" type="button" (click)="loadMoreComments()" data-ww-button="secondary">Carregar mais comentários</button> }
-      } @else { <p class="movie-section-state ww-empty-message">Seja a primeira pessoa a comentar.</p> }
-    </section>
+    <section appContentComments
+      class="movie-page-section movie-comments series-section season-section" kind="season"
+      [count]="seasonPage.stats.commentsCount" [comments]="comments()"
+      [draft]="commentDraft()" [replyTo]="replyTo()"
+      [avatar]="session.user()?.profilePicture ?? null"
+      [pending]="commentPending()" [loading]="commentStatus() === 'loading'" [error]="commentError()"
+      [hasNext]="commentPage()?.hasNext ?? false"
+      [viewerId]="session.user()?.id ?? null"
+      [failed]="commentStatus() === 'error'" (retry)="loadComments(1)" (remove)="deleteComment($event)"
+      (draftChange)="commentDraft.set($event)" (replyChange)="replyTo.set($event)"
+      (commentSubmit)="submitComment()" (like)="toggleCommentLike($event)" (loadMore)="loadMoreComments()"
+    ></section>
   }
 @if (episodeWatchTarget(); as target) {
   <app-watch-log-dialog
@@ -396,3 +391,7 @@
   }
 }
 </main>
+
+@if (videoOpener(); as opener) {
+  <app-content-video-modal [videos]="page()?.details?.videos ?? []" [title]="seasonName()" [returnFocus]="opener" (dismissed)="videoOpener.set(null)" />
+}

@@ -1,0 +1,467 @@
+:where(app-content-shell) .movie-page {
+  min-height: calc(100vh - 64px);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-state {
+  width: min(70%,760px);
+  min-height: 340px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+:where(app-content-shell) .movie-state h1 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+}
+
+:where(app-content-shell) .movie-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--color-secondary);
+  border-top-color: var(--color-primary);
+  border-radius: var(--radius-full);
+  animation: movie-spin .8s linear infinite;
+}
+
+@keyframes movie-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:where(app-content-shell) .movie-overview {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: var(--space-12);
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-backdrop,
+:where(app-content-shell) .movie-backdrop-shade {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: min(620px,70vw);
+  min-height: 420px;
+}
+
+:where(app-content-shell) .movie-backdrop {
+  object-fit: cover;
+  object-position: center 28%;
+  opacity: .36;
+}
+
+:where(app-content-shell) .movie-backdrop-shade {
+  background: linear-gradient(180deg,color-mix(in srgb,var(--color-surface) 34%,transparent),var(--color-surface) 92%);
+}
+
+:where(app-content-shell) .movie-overview-content {
+  position: relative;
+  z-index: 1;
+  width: var(--content-width);
+  margin: auto;
+  padding-top: var(--space-12);
+  display: grid;
+  grid-template-columns: minmax(150px,210px) minmax(0,1fr) minmax(230px,280px);
+  align-items: end;
+  gap: var(--space-6);
+}
+
+:where(app-content-shell) .movie-poster-wrap {
+  overflow: hidden;
+  aspect-ratio: 2/3;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+:where(app-content-shell) .movie-heading {
+  min-width: 0;
+  padding-bottom: var(--space-1);
+}
+
+:where(app-content-shell) .movie-heading-eyebrow,
+:where(app-content-shell) .movie-subtitle,
+:where(app-content-shell) .movie-links,
+:where(app-content-shell) .movie-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-heading-eyebrow {
+  margin-bottom: var(--space-3);
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-certification {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-heading h1 {
+  max-width: 800px;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-display-sm);
+  font-weight: 600;
+  line-height: var(--line-height-display-sm);
+  letter-spacing: -.02em;
+}
+
+:where(app-content-shell) .movie-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-subtitle span+span:before {
+  content: '·';
+  margin-right: var(--space-2);
+  color: var(--color-tertiary);
+}
+
+:where(app-content-shell) .movie-overview-copy {
+  display: -webkit-box;
+  max-width: 720px;
+  margin: var(--space-4) 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-md);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+:where(app-content-shell) .movie-links {
+  margin-bottom: var(--space-4);
+}
+
+:where(app-content-shell) .movie-links a,
+:where(app-content-shell) .movie-text-button {
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:where(app-content-shell) .movie-links a:hover,
+:where(app-content-shell) .movie-text-button:hover {
+  text-decoration: underline;
+}
+
+:where(app-content-shell) .movie-actions {
+  align-items: stretch;
+}
+
+:where(app-content-shell) .movie-button {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: var(--line-height-sm);
+  text-decoration: none;
+  transition: background-color 120ms ease,border-color 120ms ease;
+}
+
+:where(app-content-shell) .movie-button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+:where(app-content-shell) .movie-button--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-button--secondary {
+  border-color: var(--color-border);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-content-shell) .movie-button--secondary:hover:not(:disabled),
+:where(app-content-shell) .movie-button--quiet:hover:not(:disabled) {
+  border-color: var(--color-tertiary);
+  background: var(--color-secondary);
+}
+
+:where(app-content-shell) .movie-button--quiet {
+  border-color: var(--color-border);
+  background: color-mix(in srgb,var(--color-surface-secondary) 78%,transparent);
+}
+
+:where(app-content-shell) .movie-summary-card,
+:where(app-content-shell) .panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+}
+
+:where(app-content-shell) .movie-summary-card {
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+
+:where(app-content-shell) .movie-score-block {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-score-star,
+:where(app-content-shell) .movie-review-score span {
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .movie-score-star {
+  font-size: var(--font-size-display-sm);
+}
+
+:where(app-content-shell) .movie-score-label,
+:where(app-content-shell) .movie-score-count {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+}
+
+:where(app-content-shell) .movie-score-value {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-display-sm);
+  font-weight: 600;
+  line-height: var(--line-height-display-sm);
+}
+
+:where(app-content-shell) .movie-score-value span {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+:where(app-content-shell) .movie-score-count {
+  margin-top: var(--space-1);
+}
+
+:where(app-content-shell) .movie-rating-distribution {
+  margin-top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+:where(app-content-shell) .movie-rating-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0,1fr) 30px;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-rating-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
+}
+
+:where(app-content-shell) .movie-rating-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-rating-count {
+  text-align: right;
+}
+
+:where(app-content-shell) .movie-stat-list {
+  margin-top: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-stat-list p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-stat-list strong {
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+
+:where(app-content-shell) .movie-content {
+  width: var(--content-width);
+  margin: 0 auto var(--space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+:where(app-content-shell) .movie-section-state,
+:where(app-content-shell) .movie-partial-note,
+:where(app-content-shell) .movie-empty-inline,
+:where(app-content-shell) .movie-unavailable-note {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-md);
+}
+
+:where(app-content-shell) .movie-section-state {
+  padding: var(--space-6) 0;
+  text-align: center;
+}
+
+:where(app-content-shell) .movie-partial-note {
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .panel {
+  padding: var(--space-5);
+}
+
+:where(app-content-shell) .movie-section-heading {
+  margin-bottom: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-section-heading h2,
+:where(app-content-shell) .movie-section-heading h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+}
+
+:where(app-content-shell) .movie-section-heading h3 {
+  font-size: var(--font-size-md);
+}
+
+:where(app-content-shell) .movie-section-heading--split {
+  align-items: center;
+}
+
+:where(app-content-shell) .movie-heading-count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1.5fr) minmax(260px,1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+:where(app-content-shell) .movie-cast-grid,
+:where(app-content-shell) .movie-crew-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-person-card {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0,1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-person-card img,
+:where(app-content-shell) .movie-person-fallback {
+  width: 40px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-secondary);
+  color: var(--color-text);
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-person-card div,
+:where(app-content-shell) .movie-crew-grid p {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+:where(app-content-shell) .movie-person-card strong,
+:where(app-content-shell) .movie-crew-grid strong {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-content-shell) .movie-person-card span,
+:where(app-content-shell) .movie-crew-grid span {
+  overflow: hidden;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+}
+
+:where(app-content-shell) .movie-crew-list,
+:where(app-content-shell) .movie-production {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-crew-list h3,
+:where(app-content-shell) .movie-production h3 {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+
+:where(app-content-shell) .movie-crew-grid p {
+  margin: 0;
+}
+
+:where(app-content-shell) .movie-production p {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-sm);
+}

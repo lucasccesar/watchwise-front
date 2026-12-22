@@ -1,3 +1,4 @@
+import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
@@ -6,13 +7,12 @@ import {
   HostListener,
   OnDestroy,
   OnInit,
-  Renderer2,
   computed,
   inject,
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DomSanitizer, Title } from '@angular/platform-browser';
+import { Title } from '@angular/platform-browser';
 import { combineLatest, forkJoin, Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -25,7 +25,6 @@ import {
   ContentPageStats,
   ContentPageResult,
   ContentReview,
-  MovieVideo,
   ReviewSort,
   SeriesDiaryBulkRequest,
   SeriesEpisodeSummary,
@@ -34,16 +33,15 @@ import {
   UserListPickerOption,
 } from '../../data-access/content-api.service';
 import { movieMessages } from '../../i18n/movie.messages';
-import { getVideoPlatformLabel } from '../../utils/content-video.utils';
 import { sortCrewByRole } from '../../utils/crew-order';
 import { formatSeriesNumber, getReportedSeriesWatchProgress, getSeriesWatchProgress } from './series-page.utils';
 import { canAddContentToWatchlist } from '../../../../shared/utils/content-watch-status';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ContentReviewsSectionComponent } from '../../components/content-reviews-section/content-reviews-section.component';
 import { PostWatchRatingPromptComponent } from '../../../../shared/components/post-watch-rating-prompt/post-watch-rating-prompt.component';
 import { ContentListSkeletonComponent } from '../../../../shared/components/content-list-skeleton/content-list-skeleton.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
-import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
-import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
+import { ContentCommentsSectionComponent } from '../../components/content-comments-section/content-comments-section.component';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService, ToastNotificationType } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
@@ -69,7 +67,7 @@ type EpisodeWatchTarget = { episode: SeriesEpisodeSummary; isRewatch: boolean };
 @Component({
   selector: 'app-series-content',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, ContentImageActionsComponent, PageSkeletonComponent, ContentListSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, CommentItemComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, WatchLogDialogComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, ContentImageActionsComponent, PageSkeletonComponent, ContentListSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ContentCommentsSectionComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, WatchLogDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './series.component.html',
 })
@@ -89,7 +87,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
   protected readonly comments = signal<ContentComment[]>([]);
   protected readonly reviewPage = signal<ContentPageResult<ContentReview> | null>(null);
   protected readonly commentPage = signal<ContentPageResult<ContentComment> | null>(null);
-  protected readonly commentThreads = computed(() => buildCommentTree(this.comments()));
   protected readonly reviewStatus = signal<PageStatus>('loading');
   protected readonly commentStatus = signal<PageStatus>('loading');
   protected readonly reviewError = signal('');
@@ -98,12 +95,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
   protected readonly reviewCount = computed(() => this.page()?.visibleReviewsCount ?? 0);
   protected readonly remainingEpisodes = computed(() => this.calculateRemainingEpisodes());
   protected readonly dialog = signal<DialogState>(null);
-  protected readonly selectedVideoKey = signal<string | null>(null);
-  protected readonly videoPlaying = signal(false);
-  protected readonly selectedVideo = computed(() => {
-    const videos = this.page()?.details.videos ?? [];
-    return videos.find((video) => video.key === this.selectedVideoKey()) ?? videos[0] ?? null;
-  });
   protected readonly shareReviewOpen = signal(false);
   protected readonly shareModel = computed<ShareReviewDialogModel | null>(() => {
     const page = this.page();
@@ -121,11 +112,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
       selectionType: 'SERIES',
       tmdbId: page.details.tmdbId || this.tmdbId() || null,
     };
-  });
-  protected readonly videoEmbedUrl = computed(() => {
-    const video = this.selectedVideo();
-    if (!video || !this.isYoutubeVideo(video)) return null;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(`https://www.youtube-nocookie.com/embed/${video.key}?autoplay=1`);
   });
   protected readonly actionPending = signal(false);
   protected readonly commentPending = signal(false);
@@ -182,8 +168,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
   });
 
   private readonly document = inject(DOCUMENT);
-  private readonly sanitizer = inject(DomSanitizer);
-  private readonly renderer = inject(Renderer2);
   private readonly title = inject(Title);
   private readonly subscriptions = new Subscription();
   private requests = new Subscription();
@@ -191,7 +175,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
   private commentsRequest?: Subscription;
   private listsRequest?: Subscription;
   protected modalOpener: HTMLElement | null = null;
-  private stylesheet: HTMLLinkElement | null = null;
   private openShareReviewAfterLoad = false;
   private profileContentActionAfterLoad: 'rate' | 'rewatch' | null = null;
   private profileActionReturnUrl: string | null = null;
@@ -218,7 +201,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
         : null;
     const openShareReview = navigationState?.['openShareReview'] === true;
     this.openShareReviewAfterLoad = openShareReview;
-    this.loadStylesheet();
     this.subscriptions.add(combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(([params, query]) => {
       this.loadSeries(params.get('tmdbId')?.trim() ?? '', query.get('contentId') ?? '');
     }));
@@ -228,7 +210,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.subscriptions.unsubscribe();
     this.requests.unsubscribe();
     this.cancelSectionRequests();
-    if (this.stylesheet) this.renderer.removeChild(this.document.head, this.stylesheet);
   }
 
   protected loadSeries(tmdbId: string, knownContentId = '', preserveExisting = false): void {
@@ -520,36 +501,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   protected openVideos(event?: Event): void {
     this.captureDialogOpener(event);
-    this.selectedVideoKey.set(this.page()?.details.videos[0]?.key ?? null);
-    this.videoPlaying.set(false);
     this.dialog.set('videos');
-  }
-
-  protected selectVideo(video: MovieVideo): void {
-    this.videoPlaying.set(false);
-    this.selectedVideoKey.set(video.key);
-  }
-
-  protected playVideo(): void {
-    if (this.videoEmbedUrl()) this.videoPlaying.set(true);
-  }
-
-  protected videoThumbnail(video: MovieVideo): string | null {
-    return this.isYoutubeVideo(video) ? `https://i.ytimg.com/vi/${video.key}/hqdefault.jpg` : null;
-  }
-
-  protected videoPlatform(video: MovieVideo): string {
-    return getVideoPlatformLabel(video);
-  }
-
-  private isYoutubeVideo(video: MovieVideo): boolean {
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(video.key)) return false;
-    try {
-      const hostname = new URL(video.url).hostname.toLowerCase();
-      return hostname === 'youtube.com' || hostname === 'www.youtube.com' || hostname === 'youtu.be';
-    } catch {
-      return false;
-    }
   }
 
   protected openSeasonWatch(season: SeriesSeasonSummary, event?: Event): void {
@@ -1180,27 +1132,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     this.runAction(this.api.deleteComment(comment.id), () => this.loadComments(1));
   }
 
-  protected setReplyTo(comment: ContentComment): void {
-    this.replyTo.set(comment);
-    this.document.getElementById('series-comment-input')?.focus();
-  }
-
-  protected clearReply(): void {
-    this.replyTo.set(null);
-  }
-
-  protected commentAuthorName(comment: ContentComment): string {
-    return comment.user.name || `@${comment.user.username}`;
-  }
-
-  protected reviewerName(review: ContentReview): string {
-    return review.reviewer.name || `@${review.reviewer.username}`;
-  }
-
-  protected onCommentInput(event: Event): void {
-    this.commentDraft.set((event.target as HTMLTextAreaElement).value);
-  }
-
   protected loadMoreReviews(): void {
     const current = this.reviewPage();
     if (this.reviewStatus() !== 'loading' && current?.hasNext) this.loadReviews(current.page + 1);
@@ -1239,7 +1170,6 @@ export class SeriesComponent implements OnInit, OnDestroy {
     const returnUrl = this.profileActionReturnUrl;
     this.profileActionReturnUrl = null;
     this.dialog.set(null);
-    this.videoPlaying.set(false);
     this.ratingTarget.set(null);
     this.ratingReviewId.set(null);
     this.ratingReviewLoading.set(false);
@@ -1745,13 +1675,5 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
   private localDate(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  }
-
-  private loadStylesheet(): void {
-    const stylesheet = this.renderer.createElement('link') as HTMLLinkElement;
-    this.renderer.setAttribute(stylesheet, 'rel', 'stylesheet');
-    this.renderer.setAttribute(stylesheet, 'href', '/styles/movie-content.css');
-    this.renderer.appendChild(this.document.head, stylesheet);
-    this.stylesheet = stylesheet;
   }
 }

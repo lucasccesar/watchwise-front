@@ -329,36 +329,46 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'content/movie/:tmdbId',
-        title: movieMessages['pt-BR'].pageTitle,
+        path: 'content',
+        canMatch: [(_route, segments) => segments.length > 1],
         loadComponent: () =>
-          import('./features/content/pages/movie/movie.component').then(
-            (module) => module.MovieComponent,
+          import('./features/content/components/content-shell/content-shell.component').then(
+            (module) => module.ContentShellComponent,
           ),
-      },
-      {
-        path: 'content/series/:tmdbId/season/:seasonNumber/episode/:episodeNumber',
-        title: 'Episódio | Watchwise',
-        loadComponent: () =>
-          import('./features/content/pages/episode/episode.component').then(
-            (module) => module.EpisodeComponent,
-          ),
-      },
-      {
-        path: 'content/series/:tmdbId/season/:seasonNumber',
-        title: 'Temporada | Watchwise',
-        loadComponent: () =>
-          import('./features/content/pages/season/season.component').then(
-            (module) => module.SeasonComponent,
-          ),
-      },
-      {
-        path: 'content/series/:tmdbId',
-        title: 'Série | Watchwise',
-        loadComponent: () =>
-          import('./features/content/pages/series/series.component').then(
-            (module) => module.SeriesComponent,
-          ),
+        children: [
+          {
+            path: 'movie/:tmdbId',
+            title: movieMessages['pt-BR'].pageTitle,
+            loadComponent: () =>
+              import('./features/content/pages/movie/movie.component').then(
+                (module) => module.MovieComponent,
+              ),
+          },
+          {
+            path: 'series/:tmdbId/season/:seasonNumber/episode/:episodeNumber',
+            title: 'Episódio | Watchwise',
+            loadComponent: () =>
+              import('./features/content/pages/episode/episode.component').then(
+                (module) => module.EpisodeComponent,
+              ),
+          },
+          {
+            path: 'series/:tmdbId/season/:seasonNumber',
+            title: 'Temporada | Watchwise',
+            loadComponent: () =>
+              import('./features/content/pages/season/season.component').then(
+                (module) => module.SeasonComponent,
+              ),
+          },
+          {
+            path: 'series/:tmdbId',
+            title: 'Série | Watchwise',
+            loadComponent: () =>
+              import('./features/content/pages/series/series.component').then(
+                (module) => module.SeriesComponent,
+              ),
+          },
+        ],
       },
     ],
   },

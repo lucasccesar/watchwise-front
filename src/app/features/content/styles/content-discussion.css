@@ -1,0 +1,911 @@
+:where(app-content-shell) .movie-side-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+:where(app-content-shell) .movie-facts dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-facts dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-facts dt {
+  color: var(--color-tertiary);
+}
+
+:where(app-content-shell) .movie-facts dd {
+  margin: 0;
+  color: var(--color-text);
+  text-align: right;
+}
+
+:where(app-content-shell) .movie-reviews {
+  padding-top: var(--space-4);
+}
+
+:where(app-content-shell) .movie-sort-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-sort-label select,
+:where(app-content-shell) .movie-watch-form select,
+:where(app-content-shell) .movie-watch-form input[type=date] {
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+:where(app-content-shell) .movie-review-avatar {
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-review-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-review-body {
+  min-width: 0;
+}
+
+:where(app-content-shell) .movie-review-topline,
+:where(app-content-shell) .movie-comment-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-review-topline h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-comment-heading time {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-review-score {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+:where(app-content-shell) .movie-review-text,
+:where(app-content-shell) .movie-comment-body>p {
+  margin: var(--space-3) 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-md);
+  white-space: pre-line;
+}
+
+:where(app-content-shell) .movie-spoiler {
+  margin: var(--space-3) 0;
+}
+
+:where(app-content-shell) .movie-spoiler summary {
+  color: var(--color-accent);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-spoiler p {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  white-space: pre-line;
+}
+
+:where(app-content-shell) .movie-review-actions {
+  margin-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-review-actions button,
+:where(app-content-shell) .movie-text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+:where(app-content-shell) .movie-review-actions button {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: inherit;
+  font: inherit;
+}
+
+:where(app-content-shell) .movie-review-actions button:hover,
+:where(app-content-shell) .movie-review-actions button[aria-pressed=true] {
+  color: var(--color-accent);
+}
+
+:where(app-content-shell) .movie-load-more {
+  margin: var(--space-4) auto 0;
+  display: flex;
+}
+
+:where(app-content-shell) .movie-comments {
+  padding: var(--space-5);
+}
+
+:where(app-content-shell) .movie-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-comment-form textarea,
+:where(app-content-shell) .movie-watch-form textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  resize: none;
+}
+
+:where(app-content-shell) .movie-watch-form textarea {
+  min-height: 140px;
+}
+
+:where(app-content-shell) .movie-comment-form textarea::placeholder,
+:where(app-content-shell) .movie-watch-form textarea::placeholder {
+  color: var(--color-tertiary);
+}
+
+:where(app-content-shell) .movie-comment-form-footer,
+:where(app-content-shell) .movie-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-comment-form-footer {
+  flex-wrap: wrap;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-comment-form-footer .movie-button {
+  margin-left: auto;
+}
+
+:where(app-content-shell) .movie-checkbox-label {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-checkbox-label input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-character-count {
+  margin-left: auto;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-comment {
+  padding: var(--space-4) 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0,1fr);
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-comment--reply {
+  margin-left: var(--space-8);
+}
+
+:where(app-content-shell) .movie-comment-avatar {
+  width: 40px;
+  height: 40px;
+}
+
+:where(app-content-shell) .movie-comment-body {
+  min-width: 0;
+}
+
+:where(app-content-shell) .movie-comment-heading strong {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-reply-context {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-spoiler summary {
+  padding: var(--space-2) 0;
+}
+
+:where(app-content-shell) .movie-modal-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  padding: var(--space-4);
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb,var(--color-surface) 78%,transparent);
+}
+
+:where(app-content-shell) .movie-dialog {
+  width: min(100%,560px);
+  max-height: min(90vh,860px);
+  overflow-y: auto;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-secondary);
+  box-shadow: var(--shadow-xl);
+}
+
+:where(app-content-shell) .movie-page .movie-dialog:focus {
+  outline: none;
+}
+
+:where(app-content-shell) .movie-dialog-header {
+  margin-bottom: var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+:where(app-content-shell) .movie-dialog-header h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-icon-button {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 24px;
+}
+
+:where(app-content-shell) .movie-watch-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-watch-form>label:not(.movie-checkbox-label) {
+  margin-top: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-watch-form select,
+:where(app-content-shell) .movie-watch-form input[type=date] {
+  width: 100%;
+}
+
+:where(app-content-shell) .movie-field-hint,
+:where(app-content-shell) .movie-field-error {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-field-error {
+  color: var(--color-error);
+}
+
+:where(app-content-shell) .movie-dialog-actions {
+  margin-top: var(--space-4);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-remove-watch {
+  margin-right: auto;
+  color: var(--color-error);
+}
+
+:where(app-content-shell) .movie-list-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-list-options li {
+  min-width: 0;
+}
+
+:where(app-content-shell) .movie-list-option {
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-3);
+  display: grid;
+  grid-template-columns: 24px minmax(0,1fr) minmax(0,auto);
+  align-items: center;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+:where(app-content-shell) .movie-list-option:hover:not(:disabled),
+:where(app-content-shell) .movie-list-option[aria-pressed=true] {
+  border-color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-list-option:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+:where(app-content-shell) .movie-list-check {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-list-option[aria-pressed=true] .movie-list-check {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-list-name {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(app-content-shell) .movie-list-status {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+  text-align: right;
+}
+
+:where(app-content-shell) .movie-video-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-video-list li {
+  padding: var(--space-3);
+  display: grid;
+  grid-template-columns: 36px minmax(0,1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+:where(app-content-shell) .movie-video-play {
+  color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-video-list li div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+:where(app-content-shell) .movie-video-list strong {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+:where(app-content-shell) .movie-video-list li div span {
+  color: var(--color-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+:where(app-content-shell) .movie-video-list a {
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-text-button {
+  min-height: 48px;
+}
+
+:where(app-content-shell) .movie-page :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+:where(app-content-shell) .movie-people-tabs {
+  margin-bottom: var(--space-4);
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-people-tab {
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-tertiary);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+:where(app-content-shell) .movie-people-tab[aria-selected=true] {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-following-options {
+  max-height: 240px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+:where(app-content-shell) .movie-following-option {
+  min-height: 48px;
+  padding: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-following-option img,
+:where(app-content-shell) .movie-following-avatar {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-links a {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+}
+
+:where(app-content-shell) .movie-sort-label select,
+:where(app-content-shell) .movie-watch-form select,
+:where(app-content-shell) .movie-watch-form input[type=date] {
+  min-height: 48px;
+}
+
+:where(app-content-shell) .movie-share-card {
+  position: relative;
+  min-height: 340px;
+  overflow: hidden;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg,color-mix(in srgb,var(--color-surface) 8%,transparent),color-mix(in srgb,var(--color-surface) 96%,transparent)),var(--color-surface);
+  background-position: center;
+  background-size: cover;
+}
+
+:where(app-content-shell) .movie-share-card h3,
+:where(app-content-shell) .movie-share-card p {
+  position: relative;
+  margin: 0;
+  color: var(--color-text);
+}
+
+:where(app-content-shell) .movie-share-card h3 {
+  font-size: var(--font-size-lg);
+}
+
+:where(app-content-shell) .movie-share-card p {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-md);
+  white-space: pre-line;
+}
+
+:where(app-content-shell) .movie-share-card img {
+  position: absolute;
+  top: var(--space-5);
+  left: var(--space-5);
+  width: 100px;
+  height: 150px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-share-controls {
+  margin-top: var(--space-4);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-share-image-picker {
+  position: relative;
+  overflow: hidden;
+}
+
+:where(app-content-shell) .movie-share-image-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+:where(app-content-shell) .movie-share-image-picker:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+@media (max-width:1200px) {
+  :where(app-content-shell) .movie-overview-content,
+  :where(app-content-shell) .movie-content {
+    width: min(84%,1000px);
+  }
+
+  :where(app-content-shell) .movie-overview-content {
+    grid-template-columns: minmax(140px,180px) minmax(0,1fr);
+    align-items: start;
+  }
+
+  :where(app-content-shell) .movie-summary-card {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+
+  :where(app-content-shell) .movie-rating-distribution {
+    grid-row: span 2;
+    grid-column: 2;
+    margin: 0;
+  }
+
+  :where(app-content-shell) .movie-stat-list {
+    grid-column: 1;
+  }
+}
+
+@media (max-width:800px) {
+  :where(app-content-shell) .movie-overview {
+    padding-bottom: var(--space-8);
+  }
+
+  :where(app-content-shell) .movie-overview-content,
+  :where(app-content-shell) .movie-content {
+    width: auto;
+    margin-inline: var(--space-4);
+  }
+
+  :where(app-content-shell) .movie-overview-content {
+    grid-template-columns: 112px minmax(0,1fr);
+    gap: var(--space-4);
+    padding-top: var(--space-8);
+  }
+
+  :where(app-content-shell) .movie-poster-wrap {
+    grid-row: span 2;
+  }
+
+  :where(app-content-shell) .movie-heading h1 {
+    font-size: var(--font-size-display-xs);
+    line-height: var(--line-height-display-xs);
+  }
+
+  :where(app-content-shell) .movie-overview-copy {
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-sm);
+    -webkit-line-clamp: 4;
+  }
+
+  :where(app-content-shell) .movie-summary-card {
+    grid-column: 1/-1;
+  }
+
+  :where(app-content-shell) .movie-detail-grid {
+    grid-template-columns: minmax(0,1fr);
+  }
+
+  :where(app-content-shell) .movie-side-column {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: start;
+  }
+
+  :where(app-content-shell) .movie-content {
+    gap: var(--space-6);
+  }
+}
+
+:where(app-content-shell) .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (max-width:560px) {
+  :where(app-content-shell) .movie-overview-content {
+    grid-template-columns: 88px minmax(0,1fr);
+    gap: var(--space-3);
+    padding-top: var(--space-6);
+  }
+
+  :where(app-content-shell) .movie-backdrop,
+  :where(app-content-shell) .movie-backdrop-shade {
+    height: 420px;
+    min-height: 360px;
+  }
+
+  :where(app-content-shell) .movie-heading-eyebrow {
+    margin-bottom: var(--space-1);
+    font-size: var(--font-size-xs);
+  }
+
+  :where(app-content-shell) .movie-heading h1 {
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-lg);
+  }
+
+  :where(app-content-shell) .movie-subtitle {
+    margin-top: var(--space-1);
+    font-size: var(--font-size-xs);
+  }
+
+  :where(app-content-shell) .movie-overview-copy,
+  :where(app-content-shell) .movie-links,
+  :where(app-content-shell) .movie-actions {
+    grid-column: 1/-1;
+  }
+
+  :where(app-content-shell) .movie-overview-copy {
+    margin-block: var(--space-3);
+    -webkit-line-clamp: 5;
+  }
+
+  :where(app-content-shell) .movie-actions {
+    gap: var(--space-2);
+  }
+
+  :where(app-content-shell) .movie-actions .movie-button {
+    flex: 1 1 calc(50% - var(--space-2));
+  }
+
+  :where(app-content-shell) .movie-summary-card {
+    grid-column: 1/-1;
+    padding: var(--space-4);
+  }
+
+  :where(app-content-shell) .movie-content {
+    gap: var(--space-4);
+  }
+
+  :where(app-content-shell) .panel,
+  :where(app-content-shell) .movie-comments {
+    padding: var(--space-4);
+  }
+
+  :where(app-content-shell) .movie-section-heading--split {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  :where(app-content-shell) .movie-sort-label {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  :where(app-content-shell) .movie-sort-label select {
+    max-width: 58%;
+  }
+
+  :where(app-content-shell) .movie-cast-grid,
+  :where(app-content-shell) .movie-crew-grid,
+  :where(app-content-shell) .movie-side-column {
+    grid-template-columns: minmax(0,1fr);
+  }
+
+  :where(app-content-shell) .movie-comment-form-footer {
+    flex-wrap: wrap;
+  }
+
+  :where(app-content-shell) .movie-comment-form-footer .movie-button {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+
+  :where(app-content-shell) .movie-dialog {
+    padding: var(--space-4);
+  }
+
+  :where(app-content-shell) .movie-video-list li {
+    grid-template-columns: 24px minmax(0,1fr);
+  }
+
+  :where(app-content-shell) .movie-video-list a {
+    grid-column: 2;
+  }
+
+  :where(app-content-shell) .movie-list-option {
+    grid-template-columns: 24px minmax(0,1fr);
+  }
+
+  :where(app-content-shell) .movie-list-status {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  :where(app-content-shell) .movie-spinner,
+  :where(app-content-shell) .movie-button {
+    animation: none;
+    transition: none;
+  }
+}
+
+:where(app-content-shell) .movie-watch-fields,
+:where(app-content-shell) .movie-watched-with {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(app-content-shell) .movie-watch-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+:where(app-content-shell) .movie-watch-fields>label:not(.movie-checkbox-label) span {
+  color: var(--color-tertiary);
+  font-weight: 400;
+}
+
+:where(app-content-shell) .movie-watched-with {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+:where(app-content-shell) .movie-watched-with legend {
+  margin-bottom: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: var(--line-height-sm);
+}
+
+:where(app-content-shell) .movie-watched-with input[type=checkbox] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-primary);
+}
+
+:where(app-content-shell) .movie-share-card {
+  isolation: isolate;
+}
+
+:where(app-content-shell) .movie-share-card img.movie-share-background {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: none;
+  object-fit: cover;
+}
+
+:where(app-content-shell) .movie-share-card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg,color-mix(in srgb,var(--color-surface) 8%,transparent),color-mix(in srgb,var(--color-surface) 96%,transparent));
+  content: '';
+}
+
+@media (max-width:560px) {
+  :where(app-content-shell) .movie-share-card {
+    min-height: 280px;
+    padding: var(--space-4);
+  }
+
+  :where(app-content-shell) .movie-share-card img {
+    top: var(--space-4);
+    left: var(--space-4);
+    width: 80px;
+    height: 120px;
+  }
+
+  :where(app-content-shell) .movie-share-controls {
+    flex-direction: column;
+  }
+
+  :where(app-content-shell) .movie-share-controls .movie-button {
+    width: 100%;
+  }
+}

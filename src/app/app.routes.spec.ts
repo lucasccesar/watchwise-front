@@ -63,8 +63,17 @@ describe('authenticated routing', () => {
     expect(shell.path).toBe('');
     expect(shell.canActivateChild).toContain(authenticatedGuard);
     expect(shell.children?.map((route) => route.path)).toEqual(expect.arrayContaining([
-      'home', 'diary', 'lists/:listId', 'users/:username', 'content/movie/:tmdbId',
+      'home', 'diary', 'lists/:listId', 'users/:username', 'content',
     ]));
+
+    const content = shell.children?.find((route) => route.path === 'content');
+    expect(content?.loadComponent).toBeTypeOf('function');
+    expect(content?.children?.map((route) => route.path)).toEqual([
+      'movie/:tmdbId',
+      'series/:tmdbId/season/:seasonNumber/episode/:episodeNumber',
+      'series/:tmdbId/season/:seasonNumber',
+      'series/:tmdbId',
+    ]);
   });
 
   it('keeps profile tab and list route parameters on their intended routes', () => {

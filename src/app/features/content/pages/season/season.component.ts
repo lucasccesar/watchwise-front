@@ -1,3 +1,4 @@
+import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -7,7 +8,6 @@ import {
   HostListener,
   Injector,
   OnDestroy,
-  Renderer2,
   ViewChild,
   afterNextRender,
   computed,
@@ -22,12 +22,12 @@ import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
-import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
-import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
+import { ContentCommentsSectionComponent } from '../../components/content-comments-section/content-comments-section.component';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ContentListSkeletonComponent } from '../../../../shared/components/content-list-skeleton/content-list-skeleton.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ContentReviewsSectionComponent } from '../../components/content-reviews-section/content-reviews-section.component';
 import { PostWatchRatingPromptComponent } from '../../../../shared/components/post-watch-rating-prompt/post-watch-rating-prompt.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
@@ -59,7 +59,7 @@ type EpisodeWatchTarget = { episode: SeasonEpisodeCard; isRewatch: boolean };
 @Component({
   selector: 'app-season-content',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, DialogBackdropComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, CommentItemComponent, ContentImageActionsComponent, ContentListSkeletonComponent, PageSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, WatchLogDialogComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, DialogBackdropComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ContentCommentsSectionComponent, ContentImageActionsComponent, ContentListSkeletonComponent, PageSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, WatchLogDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './season.component.html',
   styleUrl: './season.component.css',
@@ -79,7 +79,6 @@ export class SeasonComponent implements OnDestroy {
   protected readonly castTab = signal<'cast' | 'crew'>('cast');
   protected readonly peoplePane = signal<'watched' | 'watching'>('watched');
   protected readonly comments = signal<ContentComment[]>([]);
-  protected readonly commentThreads = computed(() => buildCommentTree(this.comments()));
   protected readonly reviews = signal<ContentReview[]>([]);
   protected readonly latestOwnSeasonReview = signal<ContentReview | null>(null);
   protected readonly reviewPage = signal<ContentPageResult<ContentReview> | null>(null);
@@ -195,7 +194,6 @@ export class SeasonComponent implements OnDestroy {
   protected readonly genres = computed(() => this.page()?.details.genres ?? []);
   protected readonly countries = computed(() => this.page()?.details.countries ?? []);
   protected readonly commentMaxLength = 280;
-  protected readonly canSubmitComment = computed(() => !!this.commentDraft().trim() && this.commentDraft().trim().length <= this.commentMaxLength && !this.commentPending());
 
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -204,7 +202,6 @@ export class SeasonComponent implements OnDestroy {
   private readonly api = inject(ContentApiService);
   private readonly diaryApi = inject(DiaryApiService);
   private readonly title = inject(Title);
-  private readonly renderer = inject(Renderer2);
   protected readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -213,7 +210,6 @@ export class SeasonComponent implements OnDestroy {
   private requests = new Subscription();
   private reviewsRequest?: Subscription;
   private commentsRequest?: Subscription;
-  private stylesheet: HTMLLinkElement | null = null;
   private openShareReviewAfterLoad = false;
   private shareReturnUrl: string | null = null;
 
@@ -229,7 +225,6 @@ export class SeasonComponent implements OnDestroy {
     this.shareReturnUrl = typeof navigationState?.['shareReturnUrl'] === 'string'
       ? navigationState['shareReturnUrl']
       : null;
-    this.loadStylesheet();
     this.routeRequest = this.route.paramMap.subscribe((params) => {
       const tmdbId = params.get('tmdbId')?.trim() ?? '';
       const season = Number(params.get('seasonNumber'));
@@ -243,7 +238,6 @@ export class SeasonComponent implements OnDestroy {
     this.requests.unsubscribe();
     this.reviewsRequest?.unsubscribe();
     this.commentsRequest?.unsubscribe();
-    if (this.stylesheet) this.renderer.removeChild(this.document.head, this.stylesheet);
   }
 
   protected reload(): void {
@@ -1125,20 +1119,8 @@ export class SeasonComponent implements OnDestroy {
     if (current?.hasNext && this.commentStatus() !== 'loading') this.loadComments(current.page + 1);
   }
 
-  protected reviewerName(review: ContentReview): string {
-    return review.reviewer.name || `@${review.reviewer.username}`;
-  }
-
-  protected commentAuthorName(comment: ContentComment): string {
-    return comment.user.name || `@${comment.user.username}`;
-  }
-
   protected initials(value: string | null | undefined): string {
     return (value ?? '').trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toLocaleUpperCase('pt-BR') || 'W';
-  }
-
-  protected onCommentInput(event: Event): void {
-    this.commentDraft.set((event.target as HTMLTextAreaElement).value);
   }
 
   protected submitComment(): void {
@@ -1159,11 +1141,6 @@ export class SeasonComponent implements OnDestroy {
     }));
   }
 
-  protected setReplyTo(comment: ContentComment): void {
-    this.replyTo.set(comment);
-    this.document.getElementById('season-comment-input')?.focus();
-  }
-
   protected toggleCommentLike(comment: ContentComment): void {
     this.runAction(this.api.setCommentLike(comment.id, !comment.likedByMe), () => this.loadComments(1));
   }
@@ -1180,6 +1157,12 @@ export class SeasonComponent implements OnDestroy {
     });
     if (!confirmed || comment.user.id !== this.session.user()?.id) return;
     this.runAction(this.api.deleteComment(comment.id), () => this.loadComments(1));
+  }
+
+  protected readonly videoOpener = signal<HTMLElement | null>(null);
+
+  protected openVideos(event: Event): void {
+    if (event.currentTarget instanceof HTMLElement) this.videoOpener.set(event.currentTarget);
   }
 
   protected closeDialog(): void {
@@ -1203,6 +1186,7 @@ export class SeasonComponent implements OnDestroy {
   }
 
   private loadSeason(tmdbId: string, seasonNumber: number, preserveExisting = false): void {
+    if (!preserveExisting) this.videoOpener.set(null);
     this.completedSeasonPassNumber.set(null);
     if (this.ratingPromptSeason()?.seriesTmdbId !== tmdbId) {
       this.ratingPromptSeason.set(null);
@@ -1343,13 +1327,5 @@ export class SeasonComponent implements OnDestroy {
 
   private localDate(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  }
-
-  private loadStylesheet(): void {
-    const stylesheet = this.renderer.createElement('link') as HTMLLinkElement;
-    this.renderer.setAttribute(stylesheet, 'rel', 'stylesheet');
-    this.renderer.setAttribute(stylesheet, 'href', '/styles/movie-content.css');
-    this.renderer.appendChild(this.document.head, stylesheet);
-    this.stylesheet = stylesheet;
   }
 }

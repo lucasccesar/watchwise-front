@@ -1,3 +1,4 @@
+import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { NgTemplateOutlet } from '@angular/common';
@@ -7,7 +8,6 @@ import {
   HostListener,
   OnDestroy,
   OnInit,
-  Renderer2,
   computed,
   inject,
   signal,
@@ -20,7 +20,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DomSanitizer, Title } from '@angular/platform-browser';
+import { Title } from '@angular/platform-browser';
 import { catchError, combineLatest, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import {
@@ -32,19 +32,17 @@ import {
   ContentPage,
   ContentPageResult,
   ContentReview,
-  MovieVideo,
   ContentPageStats,
   ReviewSort,
   UserListPickerOption,
 } from '../../data-access/content-api.service';
 import { movieMessages } from '../../i18n/movie.messages';
-import { getVideoPlatformLabel } from '../../utils/content-video.utils';
 import { sortCrewByRole } from '../../utils/crew-order';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ContentReviewsSectionComponent } from '../../components/content-reviews-section/content-reviews-section.component';
 import { ContentListSkeletonComponent } from '../../../../shared/components/content-list-skeleton/content-list-skeleton.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
-import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
-import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
+import { ContentCommentsSectionComponent } from '../../components/content-comments-section/content-comments-section.component';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ContentPosterPickerComponent } from '../../../../shared/components/content-poster-picker/content-poster-picker.component';
@@ -70,7 +68,7 @@ type WatchForm = FormGroup<{
   selector: 'app-movie-content',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgTemplateOutlet, PageSkeletonComponent, ContentListSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, CommentItemComponent, ModalFocusDirective, CheckIconComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, ReactiveFormsModule, NgTemplateOutlet, PageSkeletonComponent, ContentListSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, ContentCommentsSectionComponent, ModalFocusDirective, CheckIconComponent],
   templateUrl: './movie.component.html',
   styleUrl: './movie.component.css',
 })
@@ -84,7 +82,6 @@ export class MovieComponent implements OnInit, OnDestroy {
   protected readonly tmdbId = signal('');
   protected readonly reviews = signal<ContentReview[]>([]);
   protected readonly comments = signal<ContentComment[]>([]);
-  protected readonly commentThreads = computed(() => buildCommentTree(this.comments()));
   protected readonly reviewPage = signal<ContentPageResult<ContentReview> | null>(null);
   protected readonly commentPage = signal<ContentPageResult<ContentComment> | null>(null);
   protected readonly reviewStatus = signal<PageStatus>('loading');
@@ -141,17 +138,6 @@ export class MovieComponent implements OnInit, OnDestroy {
   protected readonly watchDetailsError = signal('');
   protected readonly editingDiaryEntry = signal<DiaryEntryRecord | null>(null);
   protected readonly peopleTab = signal<'cast' | 'crew'>('cast');
-  protected readonly selectedVideoKey = signal<string | null>(null);
-  protected readonly videoPlaying = signal(false);
-  protected readonly selectedVideo = computed(() => {
-    const videos = this.page()?.details.videos ?? [];
-    return videos.find((video) => video.key === this.selectedVideoKey()) ?? videos[0] ?? null;
-  });
-  protected readonly videoEmbedUrl = computed(() => {
-    const video = this.selectedVideo();
-    if (!video || !this.isYoutubeVideo(video)) return null;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(`https://www.youtube-nocookie.com/embed/${video.key}?autoplay=1`);
-  });
   protected readonly detailsExpanded = signal(false);
   protected readonly ratingOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   protected readonly maxWatchedDate: string;
@@ -182,13 +168,10 @@ export class MovieComponent implements OnInit, OnDestroy {
   private listsRequest?: Subscription;
   private followingRequest?: Subscription;
   protected modalOpener: HTMLElement | null = null;
-  private movieStylesheet: HTMLLinkElement | null = null;
   private openShareReviewAfterLoad = false;
   private profileContentActionAfterLoad: 'rate' | 'rewatch' | null = null;
   private shareReturnUrl: string | null = null;
   private readonly document = inject(DOCUMENT);
-  private readonly renderer = inject(Renderer2);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly title = inject(Title);
   private readonly toasts = inject(ToastNotificationsService);
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -213,7 +196,6 @@ export class MovieComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.loadMovieStylesheet();
     this.subscriptions.add(
       combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(
         ([params, queryParams]) => {
@@ -234,9 +216,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.commentsRequest?.unsubscribe();
     this.listsRequest?.unsubscribe();
     this.followingRequest?.unsubscribe();
-    if (this.movieStylesheet) {
-      this.renderer.removeChild(this.document.head, this.movieStylesheet);
-    }
   }
 
   private readNavigationState(): void {
@@ -547,36 +526,7 @@ export class MovieComponent implements OnInit, OnDestroy {
 
   protected openVideos(event?: Event): void {
     this.modalOpener = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    this.selectedVideoKey.set(this.page()?.details.videos[0]?.key ?? null);
-    this.videoPlaying.set(false);
     this.dialog.set('videos');
-  }
-
-  protected selectVideo(video: MovieVideo): void {
-    this.videoPlaying.set(false);
-    this.selectedVideoKey.set(video.key);
-  }
-
-  protected playVideo(): void {
-    if (this.videoEmbedUrl()) this.videoPlaying.set(true);
-  }
-
-  protected videoThumbnail(video: MovieVideo): string | null {
-    return this.isYoutubeVideo(video) ? `https://i.ytimg.com/vi/${video.key}/hqdefault.jpg` : null;
-  }
-
-  protected videoPlatform(video: MovieVideo): string {
-    return getVideoPlatformLabel(video);
-  }
-
-  private isYoutubeVideo(video: MovieVideo): boolean {
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(video.key)) return false;
-    try {
-      const hostname = new URL(video.url).hostname.toLowerCase();
-      return hostname === 'youtube.com' || hostname === 'www.youtube.com' || hostname === 'youtu.be';
-    } catch {
-      return false;
-    }
   }
 
   protected openShareDialog(event?: Event): void {
@@ -702,7 +652,6 @@ export class MovieComponent implements OnInit, OnDestroy {
 
   private resetDialog(): void {
     this.watchCalendarOpen.set(false);
-    this.videoPlaying.set(false);
     this.watchHydrationSubscription.unsubscribe();
     this.followingRequest?.unsubscribe();
     this.watchDetailsLoading.set(false);
@@ -843,14 +792,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     );
   }
 
-  protected onCommentInput(event: Event): void {
-    this.commentDraft.set((event.target as HTMLTextAreaElement).value);
-  }
-
-  protected setCommentSpoiler(event: Event): void {
-    this.commentHasSpoiler.set((event.target as HTMLInputElement).checked);
-  }
-
   protected async deleteComment(comment: ContentComment): Promise<void> {
     if (!this.isOwnComment(comment)) return;
     const confirmed = await this.confirmation.requestConfirmation({
@@ -870,15 +811,6 @@ export class MovieComponent implements OnInit, OnDestroy {
       this.api.setReviewLike(review.id, review.source, !review.likedByMe),
       () => this.loadReviews(1),
     );
-  }
-
-  protected setReplyTo(comment: ContentComment): void {
-    this.replyTo.set(comment);
-    document.getElementById('movie-comment-input')?.focus();
-  }
-
-  protected clearReply(): void {
-    this.replyTo.set(null);
   }
 
   protected imageUrl(path: string | null | undefined, size: TmdbImageSize = 'w500'): string | null {
@@ -996,14 +928,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     return template.replace('{date}', this.formatDate(value) || '—');
   }
 
-  protected reviewerName(review: ContentReview): string {
-    return review.reviewer.name?.trim() || `@${review.reviewer.username}`;
-  }
-
-  protected commentAuthorName(comment: ContentComment): string {
-    return comment.user.name?.trim() || `@${comment.user.username}`;
-  }
-
   protected isScoreClearUnsupported(): boolean {
     const originalScore = this.editingDiaryEntry()?.score;
     return this.watchMode() === 'edit' && originalScore !== null && originalScore !== undefined && this.watchForm.controls.score.value === 0;
@@ -1013,11 +937,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     if (type === 'rent') return this.copy.rent;
     if (type === 'buy') return this.copy.buy;
     return this.copy.subscription;
-  }
-
-  protected reviewSortChanged(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as ReviewSort;
-    this.changeReviewSort(value);
   }
 
   protected nextReviews(): void {
@@ -1034,11 +953,6 @@ export class MovieComponent implements OnInit, OnDestroy {
 
   protected isOwnComment(comment: ContentComment): boolean {
     return this.session.user()?.id === comment.user.id;
-  }
-
-  protected canSubmitComment(): boolean {
-    const text = this.commentDraft().trim();
-    return Boolean(text) && text.length <= 280 && !this.commentPending();
   }
 
   protected retriesReviews(): void {
@@ -1177,17 +1091,5 @@ export class MovieComponent implements OnInit, OnDestroy {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
-  }
-
-  private loadMovieStylesheet(): void {
-    const stylesheet = this.renderer.createElement('link') as HTMLLinkElement;
-    this.renderer.setAttribute(stylesheet, 'rel', 'stylesheet');
-    this.renderer.setAttribute(
-      stylesheet,
-      'href',
-      new URL('styles/movie-content.css', this.document.baseURI).href,
-    );
-    this.renderer.appendChild(this.document.head, stylesheet);
-    this.movieStylesheet = stylesheet;
   }
 }
