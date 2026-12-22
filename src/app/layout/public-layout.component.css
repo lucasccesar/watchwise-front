@@ -120,6 +120,10 @@
     padding-inline: var(--space-8);
   }
 
+  .public-header:not(:has(.public-document-tabs)) {
+    column-gap: var(--space-4);
+  }
+
   .public-main {
     padding: var(--space-8);
   }
