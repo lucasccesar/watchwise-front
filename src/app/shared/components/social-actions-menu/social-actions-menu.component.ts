@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, HostListener, Input, Output, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, HostListener, Input, Output, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthSessionService } from '../../../core/session/session.service';
 import { ProfileApiService } from '../../../features/profile/data-access/profile-api.service';
 import { SettingsApiService } from '../../../features/settings/data-access/settings-api.service';
@@ -59,6 +60,7 @@ export class SocialActionsMenuComponent {
   ];
 
   private readonly session = inject(AuthSessionService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly profileApi = inject(ProfileApiService);
   private readonly settingsApi = inject(SettingsApiService);
   private readonly reportApi = inject(ReportApiService);
@@ -174,7 +176,7 @@ export class SocialActionsMenuComponent {
     const request = action === 'unfollow'
       ? this.profileApi.setFollow(userId, false)
       : this.settingsApi.blockUser(userId);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (action === 'unfollow') this.followState.set('not-following');
         else this.followState.set('not-following');
@@ -240,7 +242,8 @@ export class SocialActionsMenuComponent {
       : target === 'user' ? 'USER' : this.reviewTargetType;
     const details = this.reportDetails().trim();
     this.busy.set(true);
-    this.reportApi.createReport({ targetType, targetId, reason, ...(details ? { details } : {}) }).subscribe({
+    this.reportApi.createReport({ targetType, targetId, reason, ...(details ? { details } : {}) })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.reportTarget.set(null);
         this.busy.set(false);
@@ -279,7 +282,7 @@ export class SocialActionsMenuComponent {
     if (!userId || userId === this.session.user()?.id || this.followState() === 'loading') return;
     if (this.followState() === 'following' || this.followState() === 'not-following') return;
     this.followState.set('loading');
-    this.profileApi.getUser(userId).subscribe({
+    this.profileApi.getUser(userId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (profile) => this.followState.set(profile.viewerRelation === 'FOLLOWING' ? 'following' : 'not-following'),
       error: () => this.followState.set('error'),
     });
@@ -289,7 +292,7 @@ export class SocialActionsMenuComponent {
     const userId = this.author?.id;
     if (!userId || this.busy()) return;
     this.busy.set(true);
-    this.profileApi.setFollow(userId, following).subscribe({
+    this.profileApi.setFollow(userId, following).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.followState.set(following ? 'following' : 'not-following');
         this.busy.set(false);
