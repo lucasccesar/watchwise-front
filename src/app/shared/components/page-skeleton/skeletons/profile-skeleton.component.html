@@ -3,17 +3,19 @@
   @switch (variant()) {
     @case ('profile') {
       <div class="ww-profile-skeleton">
-        <section class="ww-profile-skeleton-hero" aria-hidden="true">
-          <span class="ww-skeleton-shape ww-profile-skeleton-banner"></span>
-          <span class="ww-skeleton-shape ww-profile-skeleton-options"></span>
-          <div class="ww-profile-skeleton-identity">
-            <span class="ww-skeleton-shape ww-profile-skeleton-avatar"></span>
-            <span class="ww-skeleton-shape ww-profile-skeleton-name"></span>
-            <span class="ww-skeleton-shape ww-profile-skeleton-handle"></span>
-            <span class="ww-skeleton-shape ww-profile-skeleton-description"></span>
-            <div class="ww-profile-skeleton-follow-counts"><span class="ww-skeleton-shape"></span><span class="ww-skeleton-shape"></span></div>
-          </div>
-        </section>
+        @if (showHero()) {
+          <section class="ww-profile-skeleton-hero" aria-hidden="true">
+            <span class="ww-skeleton-shape ww-profile-skeleton-banner"></span>
+            <span class="ww-skeleton-shape ww-profile-skeleton-options"></span>
+            <div class="ww-profile-skeleton-identity">
+              <span class="ww-skeleton-shape ww-profile-skeleton-avatar"></span>
+              <span class="ww-skeleton-shape ww-profile-skeleton-name"></span>
+              <span class="ww-skeleton-shape ww-profile-skeleton-handle"></span>
+              <span class="ww-skeleton-shape ww-profile-skeleton-description"></span>
+              <div class="ww-profile-skeleton-follow-counts"><span class="ww-skeleton-shape"></span><span class="ww-skeleton-shape"></span></div>
+            </div>
+          </section>
+        }
         <ng-content select="[profile-skeleton-type-switch]"></ng-content>
         <div class="ww-profile-skeleton-content">
           <section class="ww-profile-skeleton-summary" aria-hidden="true">

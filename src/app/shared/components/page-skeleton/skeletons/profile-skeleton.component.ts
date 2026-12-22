@@ -11,6 +11,7 @@ export class ProfileSkeletonComponent {
   readonly variant = input<'profile' | 'profile-progress' | 'profile-episode-ratings-map'>('profile');
   readonly label = input<string>(layoutMessages.loading);
   readonly compact = input(false);
+  readonly showHero = input(true);
 
   protected readonly profileSummaryCards = [1, 2];
   protected readonly profileProgressMetrics = [1, 2, 3];

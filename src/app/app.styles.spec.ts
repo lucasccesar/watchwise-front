@@ -15,4 +15,13 @@ describe('initial stylesheet', () => {
     const styles = readFileSync('src/styles.css', 'utf8');
     expect(styles.includes('.lists-order-row.cdk-drag-preview')).toBe(false);
   });
+
+  it('keeps the profile overview switch usable and substitutes only the loading body', () => {
+    const template = readFileSync('src/app/features/profile/pages/profile-overview/profile-overview.component.html', 'utf8');
+    const switchIndex = template.indexOf('class="profile-type-switch ');
+    const loadingIndex = template.indexOf('@if (profileOverviewLoading() && !summary())');
+    expect(switchIndex).toBeGreaterThan(0);
+    expect(loadingIndex).toBeGreaterThan(switchIndex);
+    expect(template).toContain('<app-profile-skeleton variant="profile" [showHero]="false"');
+  });
 });
