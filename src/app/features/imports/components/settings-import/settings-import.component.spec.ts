@@ -44,6 +44,7 @@ function componentWithApi(api: Partial<ImportsApiService>) {
     changes: NEVER,
     track: vi.fn(),
     clear: vi.fn(),
+    hasSourceAccount: vi.fn(() => false),
   };
   const injector = Injector.create({ providers: [
     { provide: DOCUMENT, useValue: document },

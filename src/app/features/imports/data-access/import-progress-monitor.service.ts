@@ -8,6 +8,7 @@ import { ImportJob, ImportJobState, ImportsApiService } from './imports-api.serv
 interface PersistedImport {
   userId: string;
   importId: string;
+  accountProvided?: true;
 }
 
 const STORAGE_KEY = 'watchwise.active-import';
@@ -21,7 +22,7 @@ const TERMINAL_STATES: readonly ImportJobState[] = [
 
 /**
  * Keeps the current import alive independently of the Settings route.
- * Only the owner and server-side job id are persisted; all job data is read
+ * Only the owner, server-side job id and existence of an account id are persisted; all job data is read
  * back from the owner-scoped API after a reload.
  */
 @Injectable({ providedIn: 'root' })
@@ -37,6 +38,7 @@ export class ImportProgressMonitorService {
   };
   private started = false;
   private ownerId: string | null = null;
+  private accountProvidedFor: string | null = null;
   private restoreRequestId: string | null = null;
   private polling: Subscription | null = null;
   private pollingId: string | null = null;
@@ -67,10 +69,11 @@ export class ImportProgressMonitorService {
   }
 
   /** Registers a server response from the Settings workflow. */
-  track(job: ImportJob): void {
+  track(job: ImportJob, accountProvided = false): void {
     const currentUserId = this.session.user()?.id;
     if (!currentUserId || (this.ownerId && this.ownerId !== currentUserId)) return;
     this.ownerId = currentUserId;
+    if (accountProvided) this.accountProvidedFor = job.id;
     this.jobState.set(job);
     this.jobUpdates.next(job);
     if (this.isTerminal(job.state)) {
@@ -82,9 +85,14 @@ export class ImportProgressMonitorService {
     this.resumePolling();
   }
 
+  hasSourceAccount(importId: string): boolean {
+    return this.accountProvidedFor === importId && this.ownerId === this.session.user()?.id;
+  }
+
   clear(): void {
     this.stopPolling();
     this.jobState.set(null);
+    this.accountProvidedFor = null;
     this.jobUpdates.next(null);
     this.removePersistedImport();
   }
@@ -112,7 +120,7 @@ export class ImportProgressMonitorService {
     this.importsApi.getImport(persisted.importId).subscribe({
       next: (job) => {
         this.restoreRequestId = null;
-        this.track(job);
+        if (this.session.user()?.id === userId) this.track(job, persisted.accountProvided === true);
       },
       error: (error: unknown) => {
         this.restoreRequestId = null;
@@ -125,6 +133,7 @@ export class ImportProgressMonitorService {
     const user = this.session.user();
     if (!user) {
       this.ownerId = null;
+      this.accountProvidedFor = null;
       this.stopPolling();
       this.jobState.set(null);
       this.jobUpdates.next(null);
@@ -132,6 +141,7 @@ export class ImportProgressMonitorService {
     }
     if (this.ownerId === user.id) return;
     this.ownerId = user.id;
+    this.accountProvidedFor = null;
     this.jobState.set(null);
     this.stopPolling();
     this.restoreForUser(user.id);
@@ -183,7 +193,10 @@ export class ImportProgressMonitorService {
         this.removePersistedImport();
         return null;
       }
-      return { userId: value['userId'], importId: value['importId'] };
+      return {
+        userId: value['userId'], importId: value['importId'],
+        ...(value['accountProvided'] === true ? { accountProvided: true } as const : {}),
+      };
     } catch {
       return null;
     }
@@ -192,7 +205,8 @@ export class ImportProgressMonitorService {
   private persistImport(importId: string, userId: string): void {
     try {
       if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ userId, importId } satisfies PersistedImport));
+        const account = this.accountProvidedFor === importId ? { accountProvided: true } as const : {};
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ userId, importId, ...account } satisfies PersistedImport));
       }
     } catch {
       // A storage restriction must not interrupt a running server-side import.

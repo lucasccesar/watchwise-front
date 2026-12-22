@@ -179,16 +179,17 @@ export class SettingsImportComponent {
     this.error.set('');
     this.preview.set(null);
     this.result.set(null);
+    const sourceAccountId = this.sourceAccountId().trim() || null;
     this.importsApi.createImport(file, {
       inputKind: this.inputKind(),
       sourceFormat: this.sourceFormat(),
       platform: this.platform(),
-      sourceAccountId: this.sourceAccountId().trim() || null,
+      sourceAccountId,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (job) => {
         this.busy.set(false);
-        this.handleJob(job);
+        this.handleJob(job, sourceAccountId !== null);
       },
       error: (error: unknown) => {
         this.busy.set(false);
@@ -206,7 +207,8 @@ export class SettingsImportComponent {
       return;
     }
     const account = this.sourceAccountId().trim() || this.selectionSourceAccount().trim();
-    if (!account) {
+    const storedAccount = this.importMonitor.hasSourceAccount(job.id) || Boolean(this.sourceAccountId().trim());
+    if (!account && !storedAccount) {
       this.error.set(this.copy.errors.missingAccountId);
       return;
     }
@@ -218,7 +220,7 @@ export class SettingsImportComponent {
       history: this.historySelected(),
       watchlist: this.watchlistSelected(),
       listIds: this.selectedListIds(),
-      ...(!this.sourceAccountId().trim() ? { metadata: { sourceAccount: account } } : {}),
+      ...(!storedAccount ? { metadata: { sourceAccount: account } } : {}),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updatedJob) => {
         this.busy.set(false);
@@ -548,11 +550,12 @@ export class SettingsImportComponent {
   }
 
   protected canCancel(state: ImportJobState): boolean {
-    return ['ANALYZING', 'AWAITING_SELECTION', 'RESOLVING', 'READY'].includes(state);
+    return ['ANALYZING', 'AWAITING_SELECTION', 'RESOLVING', 'READY', 'IMPORTING'].includes(state);
   }
 
   protected hasSelectionAccount(): boolean {
-    return !this.sourceAccountId().trim();
+    const job = this.job();
+    return !this.sourceAccountId().trim() && !(job && this.importMonitor.hasSourceAccount(job.id));
   }
 
   protected historyCount(inventory: ImportInventory): number {
@@ -690,8 +693,8 @@ export class SettingsImportComponent {
       });
   }
 
-  private handleJob(job: ImportJob): void {
-    this.importMonitor.track(job);
+  private handleJob(job: ImportJob, accountProvided = false): void {
+    this.importMonitor.track(job, accountProvided);
     this.job.set(job);
     if (job.state === 'RESOLVING' && job.resolutionProgress) this.syncReviewQueue(job);
     if (this.shouldPollJob(job)) {

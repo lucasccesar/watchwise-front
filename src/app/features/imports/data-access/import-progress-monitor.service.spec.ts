@@ -82,6 +82,21 @@ describe('ImportProgressMonitorService', () => {
     expect(service.job()?.id).toBe('import-1');
   });
 
+  it('remembers that an account was provided when restoring the selection prompt', () => {
+    const awaiting = job('AWAITING_SELECTION');
+    setup().service.track(awaiting, true);
+
+    const { service, api } = setup({ getImport: vi.fn(() => of(awaiting)) });
+    service.start();
+
+    expect(api.getImport).toHaveBeenCalledWith(awaiting.id);
+    expect(service.hasSourceAccount(awaiting.id)).toBe(true);
+    expect(service.hasSourceAccount('another-import')).toBe(false);
+    expect(JSON.parse(sessionStorage.getItem('watchwise.active-import') ?? '{}')).toEqual({
+      userId: user.id, importId: awaiting.id, accountProvided: true,
+    });
+  });
+
   it('does not request a persisted import for a different signed-in user', async () => {
     sessionStorage.setItem('watchwise.active-import', JSON.stringify({ userId: 'another-user', importId: 'import-1' }));
     const getImport = vi.fn(() => of(job()));
