@@ -98,9 +98,10 @@ Quando o menu de usuário/denúncia é exibido (por exemplo, em itens do feed e 
 - `POST /api/v1/lists/{listId}/items` e `DELETE /api/v1/lists/{listId}/items/{itemId}` — adiciona/remove conteúdo de uma lista.
 - `POST /api/v1/users/me/lists/bulk` — cria uma lista com o conteúdo selecionado.
 
-### Busca no cabeçalho
+### `/search` — resultados de busca
 
-Não há rota independente `/search` no roteador. A busca disponível no cabeçalho usa `GET /api/v1/search/view` conforme a seção [Busca do cabeçalho e seletores](#busca-do-cabeçalho-e-seletores).
+- `GET /api/v1/search/view?q={texto}&scope={escopo}&page={página}&size=18` — carrega a página do escopo ativo.
+- O cabeçalho abre a rota completa preservando termo e escopo. As sugestões do cabeçalho usam o mesmo endpoint com `page=1&size=5`.
 
 ### `/calendar` — calendário
 
@@ -441,7 +442,7 @@ O componente contém chamadas para estas telas, mas os caminhos atualmente redir
 
 ### Outras telas dos requisitos
 
-- Não há rota `/person/{tmdbId}` nem tela independente `/explore` ou `/search` no roteador atual.
+- As rotas `/person/{tmdbId}` e `/explore` ainda não estão no roteador.
 - O fluxo de confirmação de e-mail não tem rota/componente ligado nesta cópia.
 - Consulte [`telas-reqs-definitivo.md`](telas-reqs-definitivo.md) para a lista de telas previstas no produto; esta seção não inventa chamadas para telas ainda sem implementação/rota.
 

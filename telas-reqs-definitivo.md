@@ -2326,9 +2326,10 @@ mantêm o contrato atual.
 
 ## Tela
 
-A tela Search permite procurar filmes, séries e pessoas autenticados pelo TMDB, com cards prontos para
-exibição e estado do viewer. O resultado é um read model (modelo de leitura) separado da busca raw
-`GET /search`, que continua disponível para os fluxos que dependem de seus arrays legados.
+A rota autenticada `/search` pesquisa filmes, séries e pessoas do catálogo, além de usuários, listas
+e modelos de Picks do WatchWise. A URL preserva termo, escopo e página. O cabeçalho solicita até cinco
+sugestões e abre a página completa ao enviar o formulário ou selecionar o link de resultados.
+Os fluxos que usam os arrays legados continuam disponíveis em `GET /search`.
 
 ## Requisição principal
 
@@ -2341,15 +2342,20 @@ caracteres após o trim. `scope` é obrigatório e aceita:
 
 | Controle da tela | `scope` | Array preenchido | Uso |
 | --- | --- | --- | --- |
-| All | `CONTENT` | `contents` | Filmes e séries em uma página mista. |
-| Movies | `MOVIE` | `contents` | Somente filmes. |
-| Series | `SERIES` | `contents` | Somente séries. |
-| People | `PERSON` | `people` | Somente pessoas; `contents` fica vazio. |
+| Conteúdo | `CONTENT` | `contents` | Filmes e séries em uma página mista. |
+| Filmes | `MOVIE` | `contents` | Somente filmes. |
+| Séries | `SERIES` | `contents` | Somente séries. |
+| Pessoas | `PERSON` | `people` | Somente pessoas. |
+| Usuários | `USER` | `users` | Perfis conforme a visibilidade e as relações do viewer. |
+| Listas | `LIST` | `lists` | Listas visíveis conforme privacidade, bloqueios e relação com o proprietário. |
+| Modelos de escolhas | `PICKS_TEMPLATE` | `templates` | Modelos disponíveis para o viewer. |
 
-`page` é 1-based, assume `1` quando omitida e aceita de `1` a `500`. `size` assume `18` quando omitido
-e aceita de `1` a `20`. Quando o total externo ultrapassa a capacidade de 500 páginas, `totalResults`
-continua exato, mas `totalPages` e `hasNext` param na última página acessível. A resposta sempre contém `scope`, `query`, `page`, `size`, `totalPages`,
-`totalResults`, `hasNext`, `contents` e `people`; nos escopos `MOVIE` e `SERIES`, `people` fica vazio.
+`page` começa em `1` e tem teto de `500` nos escopos que consultam o catálogo externo. `size` assume
+`18` quando omitido e aceita de `1` a `20`. Quando o total externo ultrapassa a capacidade de 500
+páginas, `totalResults` continua exato e `totalPages` e `hasNext` indicam o limite acessível.
+A resposta contém `scope`, `query`, `page`, `size`, `totalPages`, `totalResults`, `hasNext` e os arrays
+`contents`, `people`, `users`, `lists` e `templates`. A página consulta o escopo selecionado e segue
+a ordem da API.
 
 Na busca visual, filmes recebem `preferredLanguage` e `preferredRegion` do usuário no pedido ao TMDB.
 As buscas de séries e pessoas recebem apenas `preferredLanguage`, pois esses endpoints não expõem parâmetro

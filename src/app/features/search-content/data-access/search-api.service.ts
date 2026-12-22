@@ -126,12 +126,12 @@ export interface SearchView {
 export class SearchApiService {
   constructor(private readonly http: HttpClient) {}
 
-  search(query: string, scope: SearchScope): Observable<SearchView> {
+  search(query: string, scope: SearchScope, page = 1, size = 5): Observable<SearchView> {
     const params = new HttpParams()
       .set('q', query)
       .set('scope', scope)
-      .set('page', '1')
-      .set('size', '5');
+      .set('page', page)
+      .set('size', size);
 
     return this.http.get<SearchView>('/api/v1/search/view', { params });
   }

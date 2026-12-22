@@ -223,6 +223,10 @@ export class HeaderSearchComponent {
 
   protected onSubmit(event: SubmitEvent): void {
     event.preventDefault();
+    const queryParams = this.resultQueryParams();
+    if (queryParams.q.length < 3 || queryParams.q.length > 100) return;
+    this.closeSearch(false);
+    void this.router.navigate(['/search'], { queryParams });
   }
 
   protected onEscape(event: Event): void {

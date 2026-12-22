@@ -91,6 +91,24 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'search',
+    canActivate: [authenticatedGuard],
+    loadComponent: () =>
+      import('./layout/authenticated-layout.component').then(
+        (module) => module.AuthenticatedLayoutComponent,
+      ),
+    children: [
+      {
+        path: '',
+        title: 'Busca | Watchwise',
+        loadComponent: () =>
+          import('./features/search-content/pages/search-results/search-results.component').then(
+            (module) => module.SearchResultsComponent,
+          ),
+      },
+    ],
+  },
+  {
     path: 'users/:username',
     canActivate: [authenticatedGuard],
     title: 'Perfil | Watchwise',

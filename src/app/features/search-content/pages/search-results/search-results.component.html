@@ -1,0 +1,97 @@
+<section class="result-page" aria-labelledby="search-results-heading">
+  <h1 id="search-results-heading">{{ copy.heading }}</h1>
+
+  <form class="result-form" (submit)="submit($event)">
+    <div class="result-input">
+      <label for="search-results-query">{{ copy.query }}</label>
+      <input
+        id="search-results-query"
+        type="search"
+        inputmode="search"
+        autocomplete="off"
+        maxlength="100"
+        [formControl]="queryInput"
+      />
+    </div>
+    <button type="submit" data-ww-button="primary">{{ copy.submit }}</button>
+  </form>
+
+  <nav class="result-scopes" [attr.aria-label]="copy.scopes">
+    @for (scope of scopes; track scope.value) {
+      <a
+        [routerLink]="['/search']"
+        [queryParams]="scopeParams(scope.value)"
+        [attr.aria-current]="scope.value === filters().scope ? 'page' : null"
+      >{{ scope.label }}</a>
+    }
+  </nav>
+
+  @let current = state();
+  <div class="result-area" [attr.aria-busy]="current.kind === 'loading'">
+    @if (current.kind === 'idle' || current.kind === 'invalid') {
+      <p class="result-feedback" role="status">{{ copy.queryLength }}</p>
+    } @else if (current.kind === 'loading') {
+      <app-page-skeleton [variant]="filters().scope === 'LIST' || filters().scope === 'PICKS_TEMPLATE' ? 'rows' : 'cards'"
+        [label]="common.searching" [compact]="true" />
+    } @else if (current.kind === 'error') {
+      <div class="result-feedback" role="alert">
+        <p>{{ current.message }}</p>
+        <button type="button" data-ww-button="secondary" (click)="retry()">{{ copy.retry }}</button>
+      </div>
+    } @else if (page(); as result) {
+      @if (rows().length === 0) {
+        <p class="result-feedback" role="status">{{ common.searchNoResults.replace('{query}', filters().q) }}</p>
+      } @else {
+        <p class="result-count" role="status">{{ copy.total.replace('{total}', result.totalResults.toString()) }}</p>
+        <ul class="result-grid"
+          [class.result-grid--person]="result.scope === 'PERSON'"
+          [class.result-grid--user]="result.scope === 'USER'"
+          [class.result-grid--list]="result.scope === 'LIST'"
+          [class.result-grid--template]="result.scope === 'PICKS_TEMPLATE'">
+          @for (item of rows(); track item.key) {
+            <li>
+              <ng-template #card>
+                <span class="result-media" aria-hidden="true">
+                  @for (src of item.images; track $index) {
+                    <img [src]="src" alt="" loading="lazy" decoding="async" />
+                  }
+                </span>
+                <span class="result-copy">
+                  <span class="result-title">{{ item.title }}</span>
+                  <span class="result-caption">{{ item.caption }}</span>
+                  @if (item.privateProfile) {
+                    <span class="result-caption">{{ common.searchPrivateUser }}</span>
+                  }
+                </span>
+              </ng-template>
+              @if (item.link; as link) {
+                <a class="result-card" [routerLink]="link"><ng-container [ngTemplateOutlet]="card" /></a>
+              } @else {
+                <article class="result-card"><ng-container [ngTemplateOutlet]="card" /></article>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (result.hasNext || result.page > 1 && result.totalPages > 0) {
+        <nav class="result-pagination" [attr.aria-label]="copy.pagination">
+          @if (result.page > 1) {
+            <a data-ww-button="secondary" [routerLink]="['/search']"
+              [queryParams]="pageParams(result.page > result.totalPages ? result.totalPages : result.page - 1)">
+              {{ copy.previousPage }}
+            </a>
+          }
+          @if (result.page <= result.totalPages) {
+            <span>{{ copy.page.replace('{page}', result.page.toString()).replace('{total}', result.totalPages.toString()) }}</span>
+          }
+          @if (result.hasNext) {
+            <a data-ww-button="secondary" [routerLink]="['/search']" [queryParams]="pageParams(result.page + 1)">
+              {{ copy.nextPage }}
+            </a>
+          }
+        </nav>
+      }
+    }
+  </div>
+</section>
