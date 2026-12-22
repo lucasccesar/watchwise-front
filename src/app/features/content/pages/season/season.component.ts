@@ -16,6 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { concatMap, forkJoin, from, map, Observable, Subscription, of, switchMap, throwError, toArray } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
@@ -642,7 +643,10 @@ export class SeasonComponent implements OnDestroy {
     if (returnUrl) void this.router.navigateByUrl(returnUrl, { replaceUrl: true });
   }
 
+  private bulkWatchRetryKey?: RequestRetryKey;
+
   protected openBulkWatch(season?: SeasonListItem): void {
+    this.bulkWatchRetryKey = undefined;
     this.bulkWatchSeason.set(season ?? null);
     if (!this.bulkWatchEpisodeCount()) {
       this.bulkWatchSeason.set(null);
@@ -723,10 +727,10 @@ export class SeasonComponent implements OnDestroy {
     if (!page || this.actionPending() || !this.bulkWatchEpisodeCount()) return;
     const watchedDate = this.watchDateMode() === 'release' ? null : this.watchDate();
     const seasonNumber = targetSeason?.seasonNumber ?? this.seasonNumber();
-    this.runAction(this.api.createBulkSeriesDiaryEntry({
-      content: { type: 'SEASON', seriesTmdbId: this.tmdbId(), seasonNumber },
-      watchedDate,
-    }, crypto.randomUUID()), (result) => {
+    const request = { content: { type: 'SEASON' as const, seriesTmdbId: this.tmdbId(), seasonNumber }, watchedDate };
+    this.bulkWatchRetryKey = retryKeyFor(request, this.bulkWatchRetryKey);
+    this.runAction(this.api.createBulkSeriesDiaryEntry(request, this.bulkWatchRetryKey.key), (result) => {
+      this.bulkWatchRetryKey = undefined;
       this.watchDialogOpen.set(false);
       this.bulkWatchSeason.set(null);
       const completion = result.completions.find((candidate) =>
@@ -1173,6 +1177,7 @@ export class SeasonComponent implements OnDestroy {
   }
 
   protected closeDialog(): void {
+    this.bulkWatchRetryKey = undefined;
     this.watchDialogOpen.set(false);
     this.bulkWatchSeason.set(null);
     this.seasonHistoryConfirmOpen.set(false);

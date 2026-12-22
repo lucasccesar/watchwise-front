@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
+import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import {
@@ -133,6 +134,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
   private readonly sectionRequests: Partial<Record<TrendingType, Subscription>> = {};
   private readonly cardActionRequests = new Subscription();
   private listRequests = new Subscription();
+  private bulkWatchRetryKey?: RequestRetryKey;
 
   protected posterImage(path: string | null | undefined): string | null {
     return buildTmdbImageUrl(path, 'w500');
@@ -452,6 +454,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
     const action = event?.currentTarget as HTMLElement | null;
     this.listDialogOpener.set(action?.closest('.content-menu-anchor')
       ?.querySelector<HTMLElement>('.content-menu-trigger') ?? null);
+    this.bulkWatchRetryKey = undefined;
     this.watchDialogCard.set(card);
     this.watchDialogDate.set(this.todayDate());
     this.watchDialogScore.set(null);
@@ -465,6 +468,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
 
   protected closeWatchedDialog(): void {
     if (this.watchDialogSaving()) return;
+    this.bulkWatchRetryKey = undefined;
     this.watchDialogCard.set(null);
     this.watchDialogCalendarOpen.set(false);
     this.listDialogOpener()?.focus();
@@ -539,10 +543,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
           comment: submission?.comment.trim() || this.watchDialogReview().trim() || null,
           watchedWith: submission?.watchedWith ?? [],
         })
-      : this.contentApi.createBulkSeriesDiaryEntry({
-          content: { type: 'SERIES', tmdbId: card.tmdbId },
-          watchedDate,
-        }, crypto.randomUUID());
+      : this.requestSeriesWatch(card.tmdbId, watchedDate);
     this.watchDialogSaving.set(true);
     this.cardActionRequests.add(request.subscribe({
       next: () => {
@@ -565,10 +566,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
     if (!card || card.type !== 'SERIES' || !tmdbId || this.watchDialogSaving()) return;
     const isRewatch = this.watchDialogRewatch();
     this.watchDialogSaving.set(true);
-    this.cardActionRequests.add(this.contentApi.createBulkSeriesDiaryEntry({
-      content: { type: 'SERIES', tmdbId },
-      watchedDate: submission.watchedDate,
-    }, crypto.randomUUID()).subscribe({
+    this.cardActionRequests.add(this.requestSeriesWatch(tmdbId, submission.watchedDate).subscribe({
       next: (result) => {
         this.watchDialogSaving.set(false);
         this.updateCardViewerState(card, { watchStatus: 'WATCHED', lastWatchedDate: submission.watchedDate });
@@ -591,6 +589,12 @@ export class TrendingComponent implements OnInit, OnDestroy {
         this.toasts.error(this.copy.actionError);
       },
     }));
+  }
+
+  private requestSeriesWatch(tmdbId: string, watchedDate: string | null) {
+    const request = { content: { type: 'SERIES' as const, tmdbId }, watchedDate };
+    this.bulkWatchRetryKey = retryKeyFor(request, this.bulkWatchRetryKey);
+    return this.contentApi.createBulkSeriesDiaryEntry(request, this.bulkWatchRetryKey.key);
   }
 
   protected handlePostWatchRatingSaved(_event: PostWatchRatingSaved): void {

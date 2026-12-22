@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -20,17 +20,18 @@ function diary(reviews = false) {
     getReviewsPage: vi.fn(() => of(emptyPage)),
     getDiaryTimelinePage: vi.fn(() => of(timelinePage())),
   };
+  const contentApi = { createBulkSeriesDiaryEntry: vi.fn() };
   const injector = Injector.create({ providers: [
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     ConfirmationDialogService,
-    { provide: ContentApiService, useValue: {} },
+    { provide: ContentApiService, useValue: contentApi },
     { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } } } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer', username: 'viewer' }) } },
     { provide: DiaryApiService, useValue: api },
     { provide: Router, useValue: { navigateByUrl: vi.fn(), navigate: vi.fn() } },
   ] });
   const page = runInInjectionContext(injector, () => new DiaryComponent()) as any;
-  return { page, api };
+  return { page, api, contentApi };
 }
 const input = (value: string) => ({ target: { value } }) as unknown as Event;
 const records = [
@@ -48,6 +49,30 @@ function timelinePage(...items: typeof records) {
 
 describe('Diary control state', () => {
   afterEach(() => vi.useRealTimers());
+  it.each([
+    { type: 'SERIES', tmdbId: '447301' },
+    { type: 'SEASON', seriesTmdbId: '447301', seasonNumber: 1 },
+  ])('rewatches a derived $type through a single bulk request and resumes rating after retry', content => {
+    const { page, contentApi } = diary();
+    const entry = {
+      id: 'derived-pass', derivedCompletion: true, sourceEntries: [], watchNumber: 1,
+      content: { ...content, id: 'rating-content' }, card: { title: 'Série' }, watchedDate: '2026-10-20',
+    };
+    contentApi.createBulkSeriesDiaryEntry.mockReturnValueOnce(throwError(() => new Error('Response lost')))
+      .mockReturnValueOnce(of({}));
+
+    page.handlePosterAction(entry, { action: { id: 'watch-again' }, event: { currentTarget: null } });
+    expect(page.watchAgainTarget()).toBe(entry);
+    page.saveWatchAgainBulk({ dateMode: 'release', watchedDate: null });
+    expect(page.watchAgainTarget()).toBe(entry);
+    page.saveWatchAgainBulk({ dateMode: 'release', watchedDate: null });
+
+    const [first, retry] = contentApi.createBulkSeriesDiaryEntry.mock.calls;
+    expect(first).toEqual([{ content, watchedDate: null }, expect.any(String)]);
+    expect(retry).toEqual(first);
+    expect(page.watchAgainTarget()).toBeNull();
+    expect(page.postWatchRatingTarget()).toEqual(expect.objectContaining({ type: content.type, contentId: 'rating-content' }));
+  });
   it.each([false, true])('loads the first page with reviews=%s', reviews => {
     const { api } = diary(reviews);
     expect(api.getReviewsSummary).toHaveBeenCalledExactlyOnceWith('viewer');

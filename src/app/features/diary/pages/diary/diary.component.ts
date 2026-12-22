@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, Observable, of, Subscription } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import {
   DiaryApiService,
   DiaryRecord,
@@ -12,7 +13,7 @@ import {
   DiaryTimelineItem,
   DiaryTimelinePage,
 } from '../../data-access/diary-api.service';
-import { ContentApiService } from '../../../content/data-access/content-api.service';
+import { ContentApiService, type SeriesDiaryBulkRequest } from '../../../content/data-access/content-api.service';
 import {
   HomeRecentlyWatched,
 } from '../../../home/data-access/home-api.service';
@@ -193,6 +194,7 @@ export class DiaryComponent implements OnDestroy {
   protected readonly watchAgainTarget = signal<DiaryTimelineEntry | null>(null);
   protected readonly watchAgainOpener = signal<HTMLElement | null>(null);
   protected readonly watchAgainSaving = signal(false);
+  private bulkRewatchRetryKey?: RequestRetryKey;
   protected readonly postWatchRatingTarget = signal<PostWatchRatingTarget | null>(null);
   protected readonly ratingDialogEntry = signal<DiaryGridEntry | null>(null);
   protected readonly ratingDialogInitialValue = computed<Partial<RatingDialogValue>>(() => {
@@ -869,7 +871,7 @@ export class DiaryComponent implements OnDestroy {
   private openWatchAgainDialog(entry: DiaryTimelineEntry, event: MouseEvent): void {
     if (this.diaryActionPending()) return;
     const records = this.actionRecords(entry);
-    if (!records.some((record) => this.canRewatchRecord(record))) return;
+    if (!this.derivedRewatchContent(entry) && !records.some((record) => this.canRewatchRecord(record))) return;
     this.watchAgainTarget.set(entry);
     this.watchAgainOpener.set(this.menuTriggerFor(event));
   }
@@ -920,6 +922,7 @@ export class DiaryComponent implements OnDestroy {
   protected saveWatchAgainBulk(submission: SeriesBulkWatchSubmission): void {
     const target = this.watchAgainTarget();
     if (!target || this.watchAgainSaving()) return;
+    const derivedContent = this.derivedRewatchContent(target);
     const requests = this.actionRecords(target)
       .map((record) => {
         const releaseDate = record.card?.releaseDate?.slice(0, 10) ?? null;
@@ -929,6 +932,13 @@ export class DiaryComponent implements OnDestroy {
         return this.createRewatchRequest(record, { watchedDate, isRewatch: true });
       })
       .filter((request): request is Observable<unknown> => request !== null);
+    if (derivedContent) {
+      const request: SeriesDiaryBulkRequest = {
+        content: derivedContent,
+        watchedDate: submission.dateMode === 'release' ? null : submission.watchedDate ?? this.localToday(),
+      };
+      requests.push(this.requestBulkRewatch(request));
+    }
     if (!requests.length) return;
     this.watchAgainSaving.set(true);
     this.actionRequests.add(forkJoin(requests).subscribe({
@@ -1001,6 +1011,7 @@ export class DiaryComponent implements OnDestroy {
 
   protected closeWatchAgainDialog(): void {
     if (this.watchAgainSaving()) return;
+    this.bulkRewatchRetryKey = undefined;
     this.watchAgainTarget.set(null);
     this.restoreFocus(this.watchAgainOpener);
   }
@@ -1321,6 +1332,15 @@ export class DiaryComponent implements OnDestroy {
     return false;
   }
 
+  private derivedRewatchContent(entry: DiaryTimelineEntry): SeriesDiaryBulkRequest['content'] | null {
+    if (this.isGroupedEntry(entry) || !entry.derivedCompletion || (entry.sourceEntries?.length ?? 0) > 0) return null;
+    const { type, tmdbId, seriesTmdbId, seasonNumber } = entry.content;
+    const seriesId = tmdbId || seriesTmdbId;
+    if (type === 'SERIES' && seriesId) return { type, tmdbId: seriesId };
+    if (type === 'SEASON' && seriesTmdbId && seasonNumber != null) return { type, seriesTmdbId, seasonNumber };
+    return null;
+  }
+
   private createRewatchRequest(entry: DiaryGridEntry, submission: WatchLogSubmission): Observable<unknown> | null {
     const type = (entry.content.type ?? '').toUpperCase();
     const watchedDate = submission.watchedDate;
@@ -1345,9 +1365,16 @@ export class DiaryComponent implements OnDestroy {
       });
     }
     const seriesTmdbId = entry.content.seriesTmdbId || entry.content.tmdbId;
-    if (type === 'SERIES' && seriesTmdbId) return this.contentApi.createBulkSeriesDiaryEntry({ content: { type: 'SERIES', tmdbId: seriesTmdbId }, watchedDate }, crypto.randomUUID());
-    if (type === 'SEASON' && seriesTmdbId && entry.content.seasonNumber !== null) return this.contentApi.createBulkSeriesDiaryEntry({ content: { type: 'SEASON', seriesTmdbId, seasonNumber: entry.content.seasonNumber }, watchedDate }, crypto.randomUUID());
+    if (type === 'SERIES' && seriesTmdbId) return this.requestBulkRewatch({ content: { type, tmdbId: seriesTmdbId }, watchedDate });
+    if (type === 'SEASON' && seriesTmdbId && entry.content.seasonNumber !== null) {
+      return this.requestBulkRewatch({ content: { type, seriesTmdbId, seasonNumber: entry.content.seasonNumber }, watchedDate });
+    }
     return null;
+  }
+
+  private requestBulkRewatch(request: SeriesDiaryBulkRequest): Observable<unknown> {
+    this.bulkRewatchRetryKey = retryKeyFor(request, this.bulkRewatchRetryKey);
+    return this.contentApi.createBulkSeriesDiaryEntry(request, this.bulkRewatchRetryKey.key);
   }
 
   private async removeHistory(entry: DiaryTimelineEntry): Promise<void> {

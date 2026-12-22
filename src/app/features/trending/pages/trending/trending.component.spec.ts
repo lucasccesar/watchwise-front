@@ -156,20 +156,22 @@ describe('TrendingComponent', () => {
     };
     const contentId = 'local-series-id';
     const ratingTarget = signal<PostWatchRatingTarget | null>(null);
+    const watchDialogCard = signal<TrendingCard | null>(card);
+    const createBulkSeriesDiaryEntry = vi.fn()
+      .mockReturnValueOnce(throwError(() => new Error('Response interrupted')))
+      .mockReturnValue(of({ completions: [{ contentId, content: { type: 'SERIES' } }] }));
     const component = Object.assign(Object.create(TrendingComponent.prototype), {
-      watchDialogCard: signal(card),
+      watchDialogCard,
       watchDialogSaving: signal(false),
       watchDialogRewatch: signal(false),
+      watchDialogCalendarOpen: signal(false),
       contentApi: {
-        createBulkSeriesDiaryEntry: vi.fn().mockReturnValue(of({
-          completions: [{ contentId, content: { type: 'SERIES' } }],
-        })),
+        createBulkSeriesDiaryEntry,
       },
       cardActionRequests: new Set(),
       updateCardViewerState: vi.fn(),
       toasts: { success: vi.fn(), error: vi.fn() },
       copy: { watchAgainSuccess: 'Assistida novamente', markWatchedSuccess: 'Assistida' },
-      closeWatchedDialog: vi.fn(),
       postWatchRatingTarget: ratingTarget,
       cardTitle: vi.fn(() => 'Breaking Bad'),
       footerCopy: { series: 'Série' },
@@ -177,7 +179,15 @@ describe('TrendingComponent', () => {
     }) as unknown as { saveSeriesWatchedCard(submission: SeriesBulkWatchSubmission): void };
 
     component.saveSeriesWatchedCard({ watchedDate: '2026-11-14' });
+    expect(ratingTarget()).toBeNull();
 
+    component.saveSeriesWatchedCard({ watchedDate: '2026-11-14' });
+    expect(createBulkSeriesDiaryEntry.mock.calls[1]).toEqual(createBulkSeriesDiaryEntry.mock.calls[0]);
     expect(ratingTarget()?.contentId).toBe(contentId);
+    expect(watchDialogCard()).toBeNull();
+
+    watchDialogCard.set(card);
+    component.saveSeriesWatchedCard({ watchedDate: '2026-11-14' });
+    expect(createBulkSeriesDiaryEntry.mock.calls[2][1]).not.toBe(createBulkSeriesDiaryEntry.mock.calls[0][1]);
   });
 });

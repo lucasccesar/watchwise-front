@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, input, output, signal } from '@angular/core';
 import { forkJoin, type Observable, type Subscription } from 'rxjs';
+import { retryKeyFor, type RequestRetryKey } from '../../../core/publication/request-retry-key';
 import { ContentApiService, type MyContentRating } from '../../../features/content/data-access/content-api.service';
 import { movieMessages } from '../../../features/content/i18n/movie.messages';
 import { messageCatalog } from '../../i18n/messages';
@@ -45,6 +46,7 @@ export class PostWatchRatingFlowComponent implements OnDestroy {
   }));
 
   private request?: Subscription;
+  private reviewRetryKey?: RequestRetryKey;
   private readonly copy = messageCatalog['pt-BR'].home;
 
   constructor(
@@ -55,6 +57,7 @@ export class PostWatchRatingFlowComponent implements OnDestroy {
       this.target();
       this.request?.unsubscribe();
       this.request = undefined;
+      this.reviewRetryKey = undefined;
       this.promptOpen.set(Boolean(this.target()));
       this.ratingDialogOpen.set(false);
       this.contentId.set(this.target()?.contentId ?? null);
@@ -139,13 +142,15 @@ export class PostWatchRatingFlowComponent implements OnDestroy {
 
     const requests: Observable<unknown>[] = [];
     if (comment) {
-      requests.push(this.api.createContentReview(contentId, {
+      const review = {
         comment,
         ...(score !== null ? {
           score,
           ...(currentRating.version !== null ? { expectedRatingVersion: currentRating.version } : {}),
         } : {}),
-      }, crypto.randomUUID()));
+      };
+      this.reviewRetryKey = retryKeyFor({ contentId, review }, this.reviewRetryKey);
+      requests.push(this.api.createContentReview(contentId, review, this.reviewRetryKey.key));
     } else if (score !== currentRating.score) {
       requests.push(score === null
         ? this.api.deleteMyContentRating(contentId)
@@ -164,6 +169,7 @@ export class PostWatchRatingFlowComponent implements OnDestroy {
     this.request = forkJoin(requests).subscribe({
       next: () => {
         this.saving.set(false);
+        this.reviewRetryKey = undefined;
         this.toasts.success(this.copy.ratingSaved);
         this.saved.emit({ contentId, score });
       },

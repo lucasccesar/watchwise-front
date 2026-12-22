@@ -1,7 +1,9 @@
 import '@angular/compiler';
-import { of } from 'rxjs';
+import { signal } from '@angular/core';
+import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ContentApiService } from '../../../features/content/data-access/content-api.service';
+import type { RatingDialogSubmission } from '../rating-dialog/rating-dialog.component';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
 import {
   PostWatchRatingFlowComponent,
@@ -19,6 +21,7 @@ type FlowHarness = {
   loadError: (() => string) & { set(value: string): void };
   request?: { unsubscribe(): void };
   loadCurrentRating(target: PostWatchRatingTarget): void;
+  submit(submission: RatingDialogSubmission): void;
 };
 
 describe('PostWatchRatingFlowComponent', () => {
@@ -28,6 +31,7 @@ describe('PostWatchRatingFlowComponent', () => {
     let isLoading = false;
     let errorMessage = '';
     const api = {
+      createContentReview: vi.fn(),
       getMyContentRating: vi.fn().mockReturnValue(of({ score: null, version: null })),
       createSeriesReference: vi.fn().mockReturnValue(of({ id: 'created-series-id' })),
       createSeasonReference: vi.fn().mockReturnValue(of({ id: 'created-season-id' })),
@@ -53,6 +57,9 @@ describe('PostWatchRatingFlowComponent', () => {
       loading,
       loadError,
       request: undefined,
+      saving: signal(false),
+      saved: { emit: vi.fn() },
+      copy: { genericError: 'Erro', ratingSaved: 'Salvo' },
     }) as FlowHarness;
     return { component, api, contentId, loadError };
   }
@@ -72,6 +79,26 @@ describe('PostWatchRatingFlowComponent', () => {
     expect(api.createSeasonReference).not.toHaveBeenCalled();
     expect(api.getMyContentRating).not.toHaveBeenCalled();
     expect(loadError.set).toHaveBeenCalledOnce();
+  });
+
+  it('reuses the review request key when retrying the same comment', () => {
+    const target: PostWatchRatingTarget = {
+      type: 'SEASON', contentId: 'local-season-id', title: 'Season', subtitle: 'Series',
+    };
+    const { component, api } = createFlow(target);
+    component.loadCurrentRating(target);
+    api.createContentReview.mockReturnValueOnce(throwError(() => new Error('Response interrupted')))
+      .mockReturnValue(of({ id: 'saved-review' }));
+    const review = { comment: 'Review with lost response', score: null } as RatingDialogSubmission;
+
+    component.submit(review);
+    component.submit(review);
+    component.submit(review);
+
+    const [first, retry, next] = api.createContentReview.mock.calls;
+    expect(retry).toEqual(first);
+    expect(next.slice(0, 2)).toEqual(first.slice(0, 2));
+    expect(next[2]).not.toBe(first[2]);
   });
 
   it('reads the rating with the local ID supplied by the existing response', () => {

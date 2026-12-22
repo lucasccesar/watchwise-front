@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
-import { of, Subscription } from 'rxjs';
+import { of, Subscription, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { SeasonComponent } from './season.component';
 
@@ -36,6 +36,22 @@ function createSeasonComponent(completions: unknown[]) {
 }
 
 describe('season bulk watch completion flow', () => {
+  it('reuses the same key for the same submission after a lost response and rotates it after success', () => {
+    const { component, api } = createSeasonComponent([]);
+    component.showToast = vi.fn();
+    api.createBulkSeriesDiaryEntry
+      .mockReturnValueOnce(throwError(() => new Error('Response interrupted')));
+
+    component.saveBulkWatch();
+    component.saveBulkWatch();
+    component.saveBulkWatch();
+
+    const [first, retry, later] = api.createBulkSeriesDiaryEntry.mock.calls;
+    expect(retry).toEqual(first);
+    expect(later[0]).toEqual(first[0]);
+    expect(later[1]).not.toBe(first[1]);
+  });
+
   it('uses viewer release counts for season cards when catalog counts disagree', () => {
     const { component } = createSeasonComponent([]);
     const season = {
