@@ -172,7 +172,7 @@ describe('Profile overview header', () => {
     expect(page['profileOverviewLoading']()).toBe(false);
   });
 
-  it('renders each independent overview response as it completes', () => {
+  it('keeps the overview skeleton until the summary resolves while caching other responses', () => {
     const { page, open, profileApi, diaryApi } = createProfilePage({});
     const summary = new Subject<Record<string, unknown>>();
     const recentMovies = new Subject<{ content: unknown[] }>();
@@ -184,7 +184,7 @@ describe('Profile overview header', () => {
     open();
     expect(page['profileOverviewLoading']()).toBe(true);
     reviews.next({ content: [] });
-    expect(page['profileOverviewLoading']()).toBe(false);
+    expect(page['profileOverviewLoading']()).toBe(true);
     expect(page['profileShareReviews']()).toEqual([]);
     expect(page['summary']()).toBeNull();
 
@@ -194,6 +194,22 @@ describe('Profile overview header', () => {
 
     summary.next({ top5: [] });
     expect(page['summary']()).toEqual({ top5: [] });
+    expect(page['profileOverviewLoading']()).toBe(false);
+  });
+
+  it('retains the current backdrop during a mode change until the replacement arrives', () => {
+    const { page, open, state, profileApi, diaryApi } = createProfilePage({});
+    profileApi.getHeader.mockReturnValue(of(visible));
+    const reviews = new Subject<{ content: unknown[] }>();
+    diaryApi.getUserReviewsPage
+      .mockReturnValueOnce(of({ content: [{ id: 'one', content: { type: 'MOVIE' }, card: { backdropPath: '/old.jpg' } }] }))
+      .mockReturnValueOnce(reviews);
+    open();
+    expect(state.overviewBackdrop()).toBe('/old.jpg');
+    page['chooseMode']('EPISODE');
+    expect(state.overviewBackdrop()).toBe('/old.jpg');
+    reviews.next({ content: [{ id: 'two', content: { type: 'MOVIE' }, card: { backdropPath: '/new.jpg' } }] });
+    expect(state.overviewBackdrop()).toBe('/new.jpg');
   });
 
   it('uses a query parameter for the exact name and preserves the legacy identity route', () => {

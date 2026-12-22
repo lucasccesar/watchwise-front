@@ -1364,16 +1364,13 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     const isCurrent = (): boolean => this.profileOverviewRequest === overviewRequest
       && this.profile()?.id === userId && this.mode() === mode && this.section() === 'profile'
       && this.status() !== 'private' && this.status() !== 'error';
-    const markOverviewReady = (): void => {
-      if (isCurrent()) this.profileOverviewLoading.set(false);
-    };
 
     overviewRequest.add(this.profileApi.getSummary(userId, mode).subscribe({
       next: (summary) => {
         if (!isCurrent()) return;
         this.summary.set(summary);
         this.topFive.set(this.resolveTopFive(summary.top5 ?? []));
-        markOverviewReady();
+        this.profileOverviewLoading.set(false);
       },
       error: (error: unknown) => {
         if (!isCurrent()) return;
@@ -1389,7 +1386,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
         .subscribe((recentMovies) => {
           if (!isCurrent()) return;
           this.recentMovieEntries.set(recentMovies?.content ?? []);
-          markOverviewReady();
         }));
     }
 
@@ -1400,7 +1396,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
           if (!isCurrent()) return;
           this.recentEpisodeEntries.set(recentEpisodes?.content ?? []);
           this.loadEpisodeStillPaths(recentEpisodes?.content ?? []);
-          markOverviewReady();
         }));
     }
 
@@ -1425,7 +1420,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
           customPosterUrl: review.customPosterUrl,
           seriesTitle: review.seriesTitle,
         })));
-        markOverviewReady();
       }));
   }
 
@@ -1548,7 +1542,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
   }
   protected resetSectionData(): void {
     this.profileOverviewRequest?.unsubscribe();
-    this.shell.overviewBackdrop.set(undefined);
     this.profileShareVariants.set({});
     this.episodeStillsRequest?.unsubscribe();
     this.summary.set(null);
