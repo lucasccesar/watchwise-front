@@ -831,6 +831,8 @@ export const messageCatalog = {
     },
     picksPage: {
       title: 'Escolhas',
+      openContent: 'Abrir conteúdo',
+      likeError: 'Não foi possível atualizar a curtida. Tente novamente.',
       templateCount: '{count} modelos',
       pickStats: '{picks} escolhas · {templates} modelos',
       description: 'Responda a modelos sobre filmes, séries, episódios e pessoas — cada categoria ou apenas as que quiser.',
@@ -914,6 +916,9 @@ export const messageCatalog = {
     },
     publication: { pending: 'Há uma publicação sem confirmação nesta aba.', recover: 'Recuperar publicação', incompatibleListItems: 'Importe filmes e séries, temporadas ou episódios separadamente.', tooManyOptions: 'Use até 100 opções por categoria, 200 no total e 100 alvos distintos.' },
     pickCreatePage: {
+      duplicateOption: 'Esta opção já está na categoria.',
+      dismissNominee: 'Remover indicação {name}',
+      optionSearchError: 'Não foi possível buscar opções. Tente novamente.',
       breadcrumb: 'Trilha de criação de modelo', importJson: 'Importar JSON', title: 'Criar um modelo', intro: 'Monte um conjunto de perguntas que as pessoas respondem com filmes, séries, episódios ou pessoas.',
       stepGeneral: 'Informações gerais', stepCategories: 'Categorias', stepOptions: 'Opções fixas', stepReview: 'Revisão', name: 'Nome', nameRequired: 'Informe um nome para o modelo.', description: 'Descrição', cover: 'URL da imagem de capa', coverHint: 'Opcional. Imagens horizontais funcionam melhor.', period: 'Período válido', periodDescription: 'Opcionalmente, limite quais títulos podem ser escolhidos. O período vale para filmes, séries e episódios.', limitByDate: 'Limitar por data', noDateLimit: 'Desativado aceita qualquer data de lançamento.', startDate: 'Data inicial', endDate: 'Data final',
       cancel: 'Cancelar', stepOf: 'Etapa {step} de 4', continue: 'Continuar', back: 'Voltar', cardPreview: 'Prévia do cartão', cardPreviewDescription: 'Veja como seu modelo aparecerá na página de Escolhas.', noCover: 'Sem imagem de capa', community: 'Comunidade', today: 'Hoje', categoriesCount: '{count} categorias', picksCount: '{count} escolhas',
@@ -2280,6 +2285,8 @@ export const messageCatalog = {
     },
     picksPage: {
       title: 'Picks',
+      openContent: 'Open content',
+      likeError: 'Could not update the like. Try again.',
       templateCount: '{count} templates',
       pickStats: '{picks} picks · {templates} templates',
       description: 'Answer templates about movies, series, episodes and people — every category or just the ones you care about.',
@@ -2363,6 +2370,9 @@ export const messageCatalog = {
     },
     publication: { pending: 'A publication in this tab has not been confirmed.', recover: 'Recover publication', incompatibleListItems: 'Import movies and series, seasons, or episodes separately.', tooManyOptions: 'Use up to 100 options per category, 200 total options, and 100 distinct targets.' },
     pickCreatePage: {
+      duplicateOption: 'This option is already in the category.',
+      dismissNominee: 'Remove nominee {name}',
+      optionSearchError: 'Could not search for options. Try again.',
       breadcrumb: 'Template creation breadcrumbs', importJson: 'Import JSON', title: 'Create a template', intro: 'Build a set of questions people answer with movies, series, episodes or people.',
       stepGeneral: 'General information', stepCategories: 'Categories', stepOptions: 'Fixed options', stepReview: 'Review', name: 'Name', nameRequired: 'Enter a template name.', description: 'Description', cover: 'Cover image URL', coverHint: 'Optional. Wide images work best.', period: 'Eligibility period', periodDescription: 'Optionally limit which titles can be picked. The period applies to movies, series and episodes.', limitByDate: 'Limit by date', noDateLimit: 'Off accepts any release date.', startDate: 'Start date', endDate: 'End date',
       cancel: 'Cancel', stepOf: 'Step {step} of 4', continue: 'Continue', back: 'Back', cardPreview: 'Card preview', cardPreviewDescription: 'See how your template will appear on the Picks page.', noCover: 'No cover image', community: 'Community', today: 'Today', categoriesCount: '{count} categories', picksCount: '{count} picks',

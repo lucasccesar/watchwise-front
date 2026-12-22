@@ -23,11 +23,13 @@ function open() {
     return response;
   });
   const paramMap = new BehaviorSubject(convertToParamMap({ templateId: 'a' }));
+  const post = vi.fn((_url: string, _body: unknown) => new Subject<unknown>());
+  const toastError = vi.fn();
   const injector = Injector.create({ providers: [
-    { provide: PicksApiService, useValue: new PicksApiService({ get } as unknown as HttpClient) },
+    { provide: PicksApiService, useValue: new PicksApiService({ get, post } as unknown as HttpClient) },
     { provide: ActivatedRoute, useValue: { snapshot: { paramMap: paramMap.value }, paramMap } },
     { provide: Router, useValue: { navigateByUrl: vi.fn() } },
-    { provide: ToastNotificationsService, useValue: { error: vi.fn() } },
+    { provide: ToastNotificationsService, useValue: { error: toastError } },
   ] });
   const component = runInInjectionContext(injector, () => new PickTemplateComponent());
   function resolve(url: string, value: unknown) {
@@ -36,7 +38,7 @@ function open() {
     request.response.next(value);
     request.response.complete();
   }
-  return { calls, resolve, destroy: () => injector.destroy(), component, paramMap };
+  return { calls, resolve, destroy: () => injector.destroy(), component, paramMap, post, toastError };
 }
 
 function finishIndependent(work: ReturnType<typeof open>, id = 'a') {
@@ -96,7 +98,7 @@ describe('PickTemplateComponent option loading', () => {
     expect(calls.map(c => c.url)).toEqual([root, root + '/my-picks/view', root + '/picks/view', root + '/comments', option(), option('a', 'second')]);
     expect(calls[2].params?.toString()).toBe('page=1&size=10&sort=RECENT');
     expect(calls[4].params?.toString()).toBe('page=1&size=100');
-    expect(component['status']()).toBe('loading');
+    expect(component['status']()).toBe('ready');
     expect(component['template']()).toEqual(detail(categories));
     expect(component['myPicksStatus']()).toBe('loading');
     resolve(option('a', 'second'), page('third'));
@@ -133,16 +135,66 @@ describe('PickTemplateComponent option loading', () => {
     work.destroy();
   });
 
-  it('keeps the global error and cancels options after a community error', () => {
+  it.each([
+    ['/my-picks/view', 'myPicksStatus'],
+    ['/picks/view', 'communityStatus'],
+    ['/comments', 'commentsStatus'],
+  ] as const)('keeps the template and options available when %s fails', (path, status) => {
     const work = open();
     work.resolve(routeFor(), detail());
     const options = work.calls.at(-1)!;
     expect(options.url).toBe(option());
-    work.calls[2].response.error(denied());
-    expect(work.component['status']()).toBe('error');
-    expect(work.component['template']()).toBeNull();
-    expect(work.component['optionViews']().size).toBe(0);
-    expect(options.response.observed).toBe(false);
+    work.calls.find(call => call.url === routeFor() + path)!.response.error(denied());
+    expect(work.component['status']()).toBe('ready');
+    expect(work.component['template']()).toEqual(detail());
+    expect(work.component[status]()).toBe('error');
+    expect(work.component['error']()).toBe('');
+    expect(options.response.observed).toBe(true);
+    work.destroy();
+  });
+
+  it('allows at most three initial option requests and continues after success or error', () => {
+    const work = open();
+    const optionCalls = () => work.calls.filter(call => call.url.endsWith('/options/view'));
+    work.resolve(routeFor(), detail(['a', 'b', 'c', 'd', 'e'].map(fixed)));
+    expect(optionCalls().map(call => call.url)).toEqual(['a', 'b', 'c'].map(id => option('a', id)));
+    work.resolve(option('a', 'b'), page('b'));
+    expect(optionCalls().at(-1)?.url).toBe(option('a', 'd'));
+    optionCalls()[0].response.error(denied());
+    expect(optionCalls().at(-1)?.url).toBe(option('a', 'e'));
+    expect(optionCalls().filter(call => call.response.observed)).toHaveLength(3);
+    work.destroy();
+  });
+
+  it('clears queued option requests when changing templates', () => {
+    const work = open();
+    work.resolve(routeFor(), detail(['a', 'b', 'c', 'd', 'e'].map(fixed)));
+    work.paramMap.next(convertToParamMap({ templateId: 'b' }));
+    const oldOptions = work.calls.filter(call => call.url.startsWith(routeFor() + '/categories/'));
+    expect(oldOptions).toHaveLength(3);
+    expect(oldOptions.every(call => !call.response.observed)).toBe(true);
+    work.destroy();
+  });
+
+  it('labels the option action without exposing interpolation syntax', () => {
+    const work = open();
+    expect(work.component['optionActions'][0].label).toBe('Abrir conteúdo');
+    work.destroy();
+  });
+
+  it('increments the template comment count after the server accepts a comment', () => {
+    const work = open();
+    work.resolve(routeFor(), { ...detail([]), commentsCount: 1 });
+    work.component['commentText'].set('Um comentário');
+    work.component['submitComment'](new Event('submit'));
+    expect(work.post).not.toHaveBeenCalled();
+    finishIndependent(work);
+    work.component['submitComment'](new Event('submit'));
+    expect(work.component['detail']()?.commentsCount).toBe(1);
+    expect(work.post).toHaveBeenCalledWith(routeFor() + '/comments', { text: 'Um comentário', containsSpoiler: false });
+    work.post.mock.results[0].value.next({ id: 'new-comment' });
+    expect(work.component['detail']()?.commentsCount).toBe(2);
+    expect(work.component['comments']()[0]?.id).toBe('new-comment');
     work.destroy();
   });
 
@@ -213,6 +265,32 @@ describe('PickTemplateComponent option loading', () => {
 });
 
 describe('PickTemplateComponent community sorting', () => {
+  it('cancels the initial community request when the visible sort changes', () => {
+    const work = open();
+    const url = routeFor() + '/picks/view';
+    const initial = work.calls.find(call => call.url === url)!;
+    work.resolve(routeFor(), detail([]));
+    work.component['refreshCommunity']('POPULAR');
+    work.resolve(url, page('popular'));
+    expect(initial.response.observed).toBe(false);
+    initial.response.next(page('recent'));
+    expect(work.component['communityPicks']()).toEqual(page('popular').content);
+    work.destroy();
+  });
+
+  it('shows a section error when refreshing community Picks fails', () => {
+    const work = open();
+    work.resolve(routeFor(), detail([]));
+    finishIndependent(work);
+    work.component['refreshCommunity']('POPULAR');
+    work.calls.at(-1)!.response.error(denied());
+    expect(work.component['status']()).toBe('ready');
+    expect(work.component['communityStatus']()).toBe('error');
+    expect(work.component['error']()).toBe('');
+    expect(work.toastError).toHaveBeenCalledWith(work.component['copy'].communityLoadError);
+    work.destroy();
+  });
+
   it.each(['response', 'error'])('ignores a superseded community %s', outcome => {
     const work = open();
     work.resolve(routeFor(), detail([]));

@@ -6,7 +6,7 @@ import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
-import { PicksApiService, type PicksCommentPage, type PicksCommentPreview } from '../../data-access/picks-api.service';
+import { PicksApiService, type PicksCommentPage, type PicksCommentPreview, type PicksPickView } from '../../data-access/picks-api.service';
 import { PickDetailComponent } from './pick-detail.component';
 
 const author = { id: 'viewer', username: 'testviewer', name: 'Test user', profilePicture: null, isProfilePublic: true };
@@ -37,6 +37,34 @@ const page = (number: number): PicksCommentPage => ({ page: number, size: 30, to
   totalPages: 2, hasNext: number === 1, content: number === 1 ? all.slice(0, 30) : all.slice(30) });
 
 describe('Comentários de Detalhe de Pick', () => {
+  it('does not request comments after a synchronous pick error', () => {
+    const getPickComments = vi.fn(() => new Subject<PicksCommentPage>());
+    const { component } = openPick({
+      getPick: () => throwError(() => new HttpErrorResponse({ status: 404 })),
+      getPickComments,
+    });
+
+    expect(component['status']()).toBe('error');
+    expect(getPickComments).not.toHaveBeenCalled();
+    expect(component['commentsLoading']()).toBe(false);
+  });
+
+  it('cancels pending comments when the pick request fails', () => {
+    const pendingPick = new Subject<PicksPickView>();
+    const pendingComments = new Subject<PicksCommentPage>();
+    const { component } = openPick({ getPick: () => pendingPick, getPickComments: () => pendingComments });
+    expect(pendingComments.observed).toBe(true);
+
+    pendingPick.error(new HttpErrorResponse({ status: 404 }));
+
+    expect(pendingComments.observed).toBe(false);
+    expect(component['commentsLoading']()).toBe(false);
+  });
+
+  it('labels the action that opens content', () => {
+    const { component } = openPick({ getPickComments: () => of(page(1)) });
+    expect(component['imageActions'][0].label).toBe('Abrir conteúdo');
+  });
   it('renders the pick before the independent comments request finishes', () => {
     const commentsRequest = new Subject<PicksCommentPage>();
     const { component } = openPick({ getPickComments: () => commentsRequest });

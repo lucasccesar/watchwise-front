@@ -37,16 +37,18 @@ class DraftEditor extends PickCreateComponent {
 function setup(response = of({ id: 'template-id' })) {
   const createTemplate = vi.fn().mockReturnValue(response);
   const navigate = vi.fn();
+  const search = vi.fn().mockReturnValue(of({ contents: [], people: [] }));
+  const info = vi.fn();
   const injector = Injector.create({ providers: [
     { provide: Router, useValue: { navigate } },
     { provide: PicksApiService, useValue: { createTemplate } },
-    { provide: SearchApiService, useValue: {} },
+    { provide: SearchApiService, useValue: { search } },
     { provide: ContentApiService, useValue: {} },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'actor-fixture' }) } },
-    { provide: ToastNotificationsService, useValue: {} },
+    { provide: ToastNotificationsService, useValue: { info } },
   ] });
   const editor = runInInjectionContext(injector, () => new DraftEditor());
-  return { editor, createTemplate, navigate };
+  return { editor, createTemplate, navigate, search, info };
 }
 
 describe('Pick template creation category order', () => {
@@ -59,6 +61,36 @@ describe('Pick template creation category order', () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('resolves a pending nominee even if its chosen title is already in the category', () => {
+    vi.stubGlobal('history', { state: { importedTemplate: { categories: [
+      { name: 'Melhor filme', group: 'PRIMARY', allowedType: 'MOVIE', optionMode: 'FIXED', nominees: ['Matrix'] },
+    ] } } });
+    const { editor, info } = setup();
+    const [category] = editor['categories']();
+    const movie = { tmdbId: '603', type: 'MOVIE', title: 'Matrix' } as const;
+    editor['openOptions'](category);
+    editor['chooseSearchContent'](movie as never);
+    editor['searchPendingNominee'](editor['categories']()[0], 'Matrix');
+    editor['chooseSearchContent'](movie as never);
+
+    expect(editor['categories']()[0].options.map((option) => option.label)).toEqual(['Matrix']);
+    expect(editor['categories']()[0].pendingNames).toEqual([]);
+    expect(info).toHaveBeenCalledOnce();
+  });
+
+  it('cancels the previous search when moving to another pending nominee', () => {
+    vi.stubGlobal('history', { state: {} });
+    const { editor, search } = setup();
+    editor.append('Filmes');
+    const [category] = editor['categories']();
+    const stale = new Subject<unknown>();
+    search.mockReturnValueOnce(stale);
+    editor['searchPendingNominee'](category, 'Primeiro');
+    editor['searchPendingNominee'](category, 'Segundo');
+    expect(stale.observed).toBe(false);
+    expect(search).toHaveBeenNthCalledWith(2, 'Segundo', 'MOVIE');
+  });
 
   it('sends the first order as one and keeps the template creation payload', () => {
     vi.stubGlobal('history', { state: {} });

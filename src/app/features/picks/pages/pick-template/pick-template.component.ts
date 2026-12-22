@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
-import { distinctUntilChanged, finalize, map, shareReplay, Subscription } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, finalize, from, map, mergeMap, Subscription, tap } from 'rxjs';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksOptionView, PicksOptionViewPage, PicksTemplateDetail, PicksTemplatePickView } from '../../data-access/picks-api.service';
@@ -14,6 +14,8 @@ import { ToastNotificationsService } from '../../../../shared/components/toast-n
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
+import { toContentListTarget } from '../../../../shared/utils/content-list-target';
+import { formatPtBrScore } from '../../../../shared/utils/formatters';
 
 type PickTemplateStatus = 'loading' | 'ready' | 'error';
 type CommunitySort = 'RECENT' | 'POPULAR';
@@ -53,7 +55,7 @@ export class PickTemplateComponent {
   protected readonly commentSpoiler = signal(false);
   protected readonly postingComment = signal(false);
   protected readonly error = signal('');
-  protected readonly optionActions: readonly ContentImageAction[] = [{ id: 'open-option', label: this.copy.openOption, icon: 'eye' }];
+  protected readonly optionActions: readonly ContentImageAction[] = [{ id: 'open-option', label: this.picksCopy.openContent, icon: 'eye' }];
   protected readonly categoryGroups = computed(() => ({
     primary: (this.detail()?.categories ?? []).filter((category) => category.group === 'PRIMARY').sort((a, b) => a.displayOrder - b.displayOrder),
     secondary: (this.detail()?.categories ?? []).filter((category) => category.group === 'SECONDARY').sort((a, b) => a.displayOrder - b.displayOrder),
@@ -67,8 +69,6 @@ export class PickTemplateComponent {
   private communityRefresh?: Subscription;
   private readonly optionPageRequests = new Map<string, Subscription>();
   private optionCategoryOrder: string[] = [];
-  private templateLoaded = false;
-  private initialSectionsPending = 0;
 
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(
@@ -99,33 +99,35 @@ export class PickTemplateComponent {
     this.communityRefresh?.unsubscribe();
     this.cancelOptionPages();
     this.status.set('loading'); this.error.set('');
-    this.templateLoaded = false;
-    this.initialSectionsPending = 3;
     this.detail.set(null);
     this.optionPages.set(new Map());
     this.myPicks.set([]); this.myPicksStatus.set('loading');
     this.communityPicks.set([]); this.communityStatus.set('loading');
     this.comments.set([]); this.commentsStatus.set('loading');
     this.loadingOptionViews.set(new Set());
-    const template$ = this.api.getTemplate(this.templateId).pipe(
-      shareReplay({ bufferSize: 1, refCount: true }),
-    );
-    this.loading = new Subscription();
-    this.loading.add(template$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (template) => { this.detail.set(template); this.templateLoaded = true; this.completeInitialSection(); this.loadOptionViews(template); },
+    const loading = new Subscription();
+    this.loading = loading;
+    loading.add(this.api.getTemplate(this.templateId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (template) => {
+        this.detail.set(template);
+        this.status.set('ready');
+        this.loadOptionViews(template);
+      },
       error: (error: unknown) => this.failInitialLoad(error),
     }));
-    this.loading.add(this.api.getMyTemplatePicks(this.templateId, 1, 10).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: mine => { this.myPicks.set(mine.content); this.myPicksStatus.set('ready'); this.completeInitialSection(); },
-      error: error => { this.myPicksStatus.set('error'); this.failInitialLoad(error); },
+    if (loading.closed) return;
+    loading.add(this.api.getMyTemplatePicks(this.templateId, 1, 10).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: mine => { this.myPicks.set(mine.content); this.myPicksStatus.set('ready'); },
+      error: () => this.myPicksStatus.set('error'),
     }));
-    this.loading.add(this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort: this.communitySort() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: community => { this.communityPicks.set(community.content); this.communityStatus.set('ready'); this.completeInitialSection(); },
-      error: error => { this.communityStatus.set('error'); this.failInitialLoad(error); },
-    }));
-    this.loading.add(this.api.getTemplateComments(this.templateId, 1, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: comments => { this.comments.set(comments.content); this.commentsStatus.set('ready'); this.completeInitialSection(); },
-      error: error => { this.commentsStatus.set('error'); this.failInitialLoad(error); },
+    this.communityRefresh = this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort: this.communitySort() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: community => { this.communityPicks.set(community.content); this.communityStatus.set('ready'); },
+      error: () => this.communityStatus.set('error'),
+    });
+    loading.add(this.communityRefresh);
+    loading.add(this.api.getTemplateComments(this.templateId, 1, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: comments => { this.comments.set(comments.content); this.commentsStatus.set('ready'); },
+      error: () => this.commentsStatus.set('error'),
     }));
   }
 
@@ -137,7 +139,7 @@ export class PickTemplateComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => { this.communityPicks.set(page.content); this.communityStatus.set('ready'); },
-        error: () => { this.communityStatus.set('error'); this.error.set(this.copy.communityLoadError); },
+        error: () => { this.communityStatus.set('error'); this.toasts.error(this.copy.communityLoadError); },
       });
   }
   protected template(): PicksTemplateDetail | null { return this.detail(); }
@@ -154,7 +156,7 @@ export class PickTemplateComponent {
     const detail = this.detail(); if (!detail || this.likesBusy()) return;
     this.likesBusy.set(true);
     const request = detail.isLikedByViewer ? this.api.unlikeTemplate(detail.id) : this.api.likeTemplate(detail.id);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (this.templateId !== detail.id) return;
         this.detail.update((current) => current ? {
@@ -172,7 +174,7 @@ export class PickTemplateComponent {
     this.busyPickIds.update((current) => new Set(current).add(pick.id));
     const request = pick.isLikedByViewer ? this.api.unlikePick(pick.id) : this.api.likePick(pick.id);
     const templateId = this.templateId;
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (this.templateId !== templateId) return;
         this.busyPickIds.update((current) => { const next = new Set(current); next.delete(pick.id); return next; });
@@ -191,7 +193,7 @@ export class PickTemplateComponent {
   protected optionRating(option: PicksOptionView): string | null {
     const card = option.preview?.contentCard;
     const value = resolveRating(card?.stats?.averageScore, card?.tmdbVoteAverage).value;
-    return value === null || value === undefined ? null : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+    return value === null || value === undefined ? null : formatPtBrScore(value);
   }
   protected optionRatingLabel(option: PicksOptionView): string { const value = this.optionRating(option); if (!value) return ''; const card = option.preview?.contentCard; const source = resolveRating(card?.stats?.averageScore, card?.tmdbVoteAverage).source; return `${source === 'tmdb' ? this.homeCopy.tmdbRating : this.homeCopy.communityAverage}: ${value}`; }
   protected optionLabel(option: PicksOptionView): string { return option.preview?.contentCard?.title || option.preview?.person?.name || this.copy.optionUnavailable; }
@@ -212,13 +214,7 @@ export class PickTemplateComponent {
   protected optionMenuKey(option: PicksOptionView): string { return `${this.templateId}:${option.id}`; }
   protected optionMenuKeyFor(option: PicksOptionView): string { return this.activeOptionMenu() === this.optionMenuKey(option) ? this.optionMenuKey(option) : ''; }
   protected listTargetForOption(option: PicksOptionView): ContentListTarget | null {
-    const content = option.preview.contentCard;
-    if (!content) return null;
-    if (content.type === 'MOVIE' && content.tmdbId) return { type: 'MOVIE', tmdbId: content.tmdbId, contentId: content.contentId };
-    if (content.type === 'SERIES' && (content.tmdbId || content.seriesTmdbId)) return { type: 'SERIES', tmdbId: content.tmdbId || content.seriesTmdbId!, contentId: content.contentId };
-    if (content.type === 'SEASON' && content.seriesTmdbId && content.seasonNumber != null) return { type: 'SEASON', seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, contentId: content.contentId };
-    if (content.type === 'EPISODE' && content.seriesTmdbId && content.seasonNumber != null && content.episodeNumber != null) return { type: 'EPISODE', seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, episodeNumber: content.episodeNumber, contentId: content.contentId };
-    return null;
+    return toContentListTarget(option.preview?.contentCard);
   }
   protected readonly activeOptionMenu = signal('');
   protected toggleOptionMenu(option: PicksOptionView, event: MouseEvent): void { event.stopPropagation(); const key = this.optionMenuKey(option); this.activeOptionMenu.update((current) => current === key ? '' : key); }
@@ -233,13 +229,15 @@ export class PickTemplateComponent {
   }
   protected submitComment(event: Event): void {
     event.preventDefault(); const text = this.commentText().trim();
-    if (!text || this.postingComment()) return;
+    if (!text || this.postingComment() || this.commentsStatus() === 'loading') return;
     this.postingComment.set(true);
     const templateId = this.templateId;
-    this.api.createTemplateComment(templateId, { text, containsSpoiler: this.commentSpoiler() }).subscribe({
+    this.api.createTemplateComment(templateId, { text, containsSpoiler: this.commentSpoiler() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (comment) => {
         if (this.templateId !== templateId) return;
-        this.comments.update((items) => [comment, ...items]); this.commentText.set(''); this.commentSpoiler.set(false); this.postingComment.set(false);
+        this.comments.update((items) => [comment, ...items]);
+        this.detail.update(current => current ? { ...current, commentsCount: current.commentsCount + 1 } : current);
+        this.commentText.set(''); this.commentSpoiler.set(false); this.postingComment.set(false);
       },
       error: () => {
         if (this.templateId !== templateId) return;
@@ -291,11 +289,6 @@ export class PickTemplateComponent {
     for (const request of this.optionPageRequests.values()) request.unsubscribe();
   }
 
-  private completeInitialSection(): void {
-    this.initialSectionsPending = Math.max(0, this.initialSectionsPending - 1);
-    if (this.templateLoaded && this.initialSectionsPending === 0) this.status.set('ready');
-  }
-
   private failInitialLoad(error: unknown): void {
     this.loading?.unsubscribe();
     this.optionPages.set(new Map());
@@ -308,21 +301,26 @@ export class PickTemplateComponent {
     const fixed = template.categories.filter((category) => category.optionMode === 'FIXED' && category.options?.length);
     this.optionCategoryOrder = fixed.map((category) => category.id);
     this.loadingOptionViews.set(new Set(this.optionCategoryOrder));
-    for (const category of fixed) {
-      const request = this.api.getTemplateOptionViews(template.id, category.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: page => {
+    const options = from(fixed).pipe(
+      mergeMap(category => this.api.getTemplateOptionViews(template.id, category.id).pipe(
+        tap(page => {
           this.optionPages.update(current => {
             const next = new Map(current).set(category.id, page);
             return new Map(this.optionCategoryOrder.filter(id => next.has(id)).map(id => [id, next.get(id)!]));
           });
-          this.loadingOptionViews.update(ids => { const next = new Set(ids); next.delete(category.id); return next; });
-        },
-        error: () => {
-          this.loadingOptionViews.update(ids => { const next = new Set(ids); next.delete(category.id); return next; });
+        }),
+        catchError(() => {
           this.toasts.error(this.copy.optionsLoadError);
-        },
-      });
-      this.loading?.add(request);
-    }
+          return EMPTY;
+        }),
+        finalize(() => this.loadingOptionViews.update(ids => {
+          const remaining = new Set(ids);
+          remaining.delete(category.id);
+          return remaining;
+        })),
+      ), 3),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
+    this.loading?.add(options);
   }
 }

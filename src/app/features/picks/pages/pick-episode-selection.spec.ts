@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../core/session/session.service';
@@ -16,7 +16,9 @@ describe('Picks episode selection', () => {
   it.each(['create', 'fill'])('selects actual season episodes in %s with no SERIES details episode array', mode => {
     vi.stubGlobal('history', { state: {} });
     const episode = { seriesTmdbId: 'show', seasonNumber: 2, episodeNumber: 1, name: 'Capítulo', stillUrl: 'https://example.com/still.jpg', airDate: '2024-01-01' };
-    const seasons = [{ seriesTmdbId: 'show', seasonNumber: 2, name: 'Segunda', episodeCount: 1, posterUrl: null, releaseDate: null }];
+    const season = { seriesTmdbId: 'show', seasonNumber: 2, name: 'Segunda', episodeCount: 1, posterUrl: null, releaseDate: null };
+    const seasons = mode === 'fill' ? [{ ...season, seasonNumber: null }, season] : [season];
+    const params = convertToParamMap({ templateId: 'template' });
     const api = {
       createSeriesReference: vi.fn().mockReturnValue(of({ id: 'show-id' })), getSeriesPage: vi.fn().mockReturnValue(of({ details: { seasons, episodes: null } })),
       getSeriesSeasons: vi.fn().mockReturnValue(of(seasons)), getSeasonEpisodes: vi.fn().mockReturnValue(of([episode])),
@@ -24,7 +26,7 @@ describe('Picks episode selection', () => {
     const injector = Injector.create({ providers: [
       { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer-fixture' }) } },
       { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
-      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'template' } } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params }, paramMap: of(params) } },
       { provide: Router, useValue: {} }, { provide: ContentApiService, useValue: api },
       { provide: SearchApiService, useValue: {} }, { provide: PicksApiService, useValue: { getTemplate: () => NEVER } },
     ] });

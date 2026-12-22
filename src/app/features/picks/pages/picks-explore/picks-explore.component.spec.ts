@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PicksApiService } from '../../data-access/picks-api.service';
 import { PicksExploreComponent } from './picks-explore.component';
 import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
+import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 
 const totalsPath = '/api/v1/users/me/picks/totals';
 const catalogPath = '/api/v1/picks-templates';
@@ -17,6 +18,9 @@ function open(query?: Record<string, string>, totals: { picksCount: number | nul
 }, pendingSort?: string) {
   const navigation = createQueryNavigation(query);
   const pending = new Subject<typeof templatePage>();
+  const likeResponse = new Subject<void>();
+  const post = vi.fn((_url: string) => likeResponse);
+  const toastError = vi.fn();
   const get = vi.fn((url: string, options?: { params: { get(key: string): string | null } }) => {
     if (url === totalsPath) return totals === null
       ? throwError(() => new HttpErrorResponse({ status: 503 }))
@@ -33,14 +37,15 @@ function open(query?: Record<string, string>, totals: { picksCount: number | nul
   const route = { queryParamMap: navigation.queryParamMap, snapshot: {
     pathFromRoot: query ? [{ routeConfig: { path: 'picks/templates' } }] : [],
   } };
-  const api = new PicksApiService({ get } as unknown as HttpClient);
+  const api = new PicksApiService({ get, post } as unknown as HttpClient);
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: route },
     { provide: Router, useValue: navigation },
     { provide: PicksApiService, useValue: api },
+    { provide: ToastNotificationsService, useValue: { error: toastError } },
   ] });
   const page = runInInjectionContext(injector, () => new PicksExploreComponent());
-  return { page, get, pending, navigation };
+  return { page, get, pending, navigation, post, likeResponse, toastError, destroy: () => injector.destroy() };
 }
 
 describe('Picks Explore header totals', () => {
@@ -76,8 +81,39 @@ describe('Picks Explore header totals', () => {
     expect(page['status']()).toBe('ready');
     expect(page['mostPicked']()?.content[0]?.id).toBe('MOST_PICKED');
     expect(page['recent']()).toBeNull();
+    expect(page['loadingSections']()).toEqual(new Set(['RECENT']));
     pending.next(templatePage);
     expect(page['recent']()).toEqual(templatePage);
+    expect(page['loadingSections']()).toEqual(new Set());
+  });
+
+  it('clears the failed section loading state while retaining ready collections', () => {
+    const { page, pending } = open(undefined, undefined, 'RECENT');
+    pending.error(new HttpErrorResponse({ status: 503 }));
+    expect(page['status']()).toBe('ready');
+    expect(page['loadingSections']()).toEqual(new Set());
+    expect(page['sectionErrors']()).toEqual(new Set(['RECENT']));
+    expect(page['mostPicked']()?.content[0]?.id).toBe('MOST_PICKED');
+  });
+
+  it('reports a failed like and makes the card available to retry', () => {
+    const { page, likeResponse, toastError, post } = open();
+    const template = page['mostPicked']()!.content[0];
+    page['toggleLike'](template, new Event('click') as MouseEvent);
+    expect(post).toHaveBeenCalledWith(catalogPath + '/MOST_PICKED/like', {});
+    expect(page['busyLikeIds']().has(template.id)).toBe(true);
+    likeResponse.error(new HttpErrorResponse({ status: 503 }));
+    expect(page['busyLikeIds']().has(template.id)).toBe(false);
+    expect(toastError).toHaveBeenCalledWith('Não foi possível atualizar a curtida. Tente novamente.');
+  });
+
+  it('cancels an outstanding like when leaving the page', () => {
+    const { page, likeResponse, destroy } = open();
+    const template = page['mostPicked']()!.content[0];
+    page['toggleLike'](template, new Event('click') as MouseEvent);
+    expect(likeResponse.observed).toBe(true);
+    destroy();
+    expect(likeResponse.observed).toBe(false);
   });
 
   it('pushes catalog pages and replaces the current entry for filters', () => {

@@ -9,6 +9,8 @@ import { messageCatalog } from '../../../../shared/i18n/messages';
 import { PicksApiService, PicksOrigin, PicksTemplatePage, PicksTemplatePreview, PicksTemplateSort } from '../../data-access/picks-api.service';
 import { PicksPageHeroComponent } from '../../shared/picks-page-hero.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
+import { formatPtBrNumber } from '../../../../shared/utils/formatters';
 
 type PicksSection = 'explore' | 'all';
 type PicksLoadState = 'loading' | 'ready' | 'error';
@@ -38,14 +40,15 @@ export class PicksExploreComponent {
   protected readonly allPage = signal(1);
   protected readonly error = signal('');
   protected readonly sectionErrors = signal<ReadonlySet<PicksTemplateSort>>(new Set());
+  protected readonly loadingSections = signal<ReadonlySet<PicksTemplateSort>>(new Set());
   protected readonly busyLikeIds = signal<ReadonlySet<string>>(new Set());
   protected readonly heroStats = computed(() => {
     const picks = this.myPicksCount();
     const templates = this.myTemplatesCount();
     if (picks === null || templates === null) return null;
     return this.copy.pickStats
-      .replace('{picks}', new Intl.NumberFormat('pt-BR').format(picks))
-      .replace('{templates}', new Intl.NumberFormat('pt-BR').format(templates));
+      .replace('{picks}', formatPtBrNumber(picks))
+      .replace('{templates}', formatPtBrNumber(templates));
   });
   protected readonly heroBackdropPath = computed(() => this.section() === 'all'
     ? this.allTemplates()?.backdropPath ?? null
@@ -54,6 +57,7 @@ export class PicksExploreComponent {
   private readonly api = inject(PicksApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toasts = inject(ToastNotificationsService);
   private readonly destroyRef = inject(DestroyRef);
   private reads = new Subscription();
   private readonly emptyPage: PicksTemplatePage = { content: [], page: 1, size: 20, totalElements: 0, totalPages: 0, hasNext: false };
@@ -100,18 +104,32 @@ export class PicksExploreComponent {
     const sections = [
       ['POPULAR_WEEK', this.popular], ['MOST_PICKED', this.mostPicked], ['RECENT', this.recent],
     ] as const;
+    this.loadingSections.set(new Set(sections.map(([sort]) => sort)));
     sections.forEach(([, page]) => page.set(null));
     for (const [sort, page] of sections) {
       this.reads.add(this.api.getTemplates({ origin: this.origin() ?? undefined, name, page: 1, size: 5, sort })
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: result => { page.set(result); this.status.set('ready'); },
+          next: result => {
+            page.set(result);
+            this.finishSection(sort);
+            this.status.set('ready');
+          },
           error: (error: unknown) => {
             this.sectionErrors.update(errors => new Set([...errors, sort]));
+            this.finishSection(sort);
             if (this.sectionErrors().size === sections.length) this.fail(error);
             else this.status.set('ready');
           },
         }));
     }
+  }
+
+  private finishSection(sort: PicksTemplateSort): void {
+    this.loadingSections.update(sections => {
+      const remaining = new Set(sections);
+      remaining.delete(sort);
+      return remaining;
+    });
   }
 
   protected selectOrigin(origin: PicksOrigin | null): void { this.updateQueryParams({ origin }, true); }
@@ -145,7 +163,7 @@ export class PicksExploreComponent {
     if (this.busyLikeIds().has(template.id)) return;
     this.busyLikeIds.update((current) => new Set(current).add(template.id));
     const request = template.isLikedByViewer ? this.api.unlikeTemplate(template.id) : this.api.likeTemplate(template.id);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         const liked = !template.isLikedByViewer;
         const updatePage = (page: PicksTemplatePage | null): PicksTemplatePage | null => page ? {
@@ -162,15 +180,18 @@ export class PicksExploreComponent {
         this.allTemplates.update(updatePage);
         this.busyLikeIds.update((current) => { const next = new Set(current); next.delete(template.id); return next; });
       },
-      error: () => this.busyLikeIds.update((current) => { const next = new Set(current); next.delete(template.id); return next; }),
+      error: () => {
+        this.busyLikeIds.update((current) => { const next = new Set(current); next.delete(template.id); return next; });
+        this.toasts.error(this.copy.likeError);
+      },
     });
   }
 
   protected creatorName(template: PicksTemplatePreview): string { return template.creator?.name || template.creator?.username || this.copy.unknownCreator; }
   protected templateRoute(template: PicksTemplatePreview): string[] { return ['/picks/templates', template.id]; }
   protected pickRoute(template: PicksTemplatePreview): string[] | null { return template.latestMyPickId ? ['/picks', template.latestMyPickId] : null; }
-  protected pageCount(page: PicksTemplatePage | null): string { return this.copy.templateCount.replace('{count}', new Intl.NumberFormat('pt-BR').format(page?.totalElements ?? 0)); }
-  protected myTemplateCountLabel(): string { return this.copy.templateCount.replace('{count}', new Intl.NumberFormat('pt-BR').format(this.myTemplatesCount() ?? 0)); }
+  protected pageCount(page: PicksTemplatePage | null): string { return this.copy.templateCount.replace('{count}', formatPtBrNumber(page?.totalElements)); }
+  protected myTemplateCountLabel(): string { return this.copy.templateCount.replace('{count}', formatPtBrNumber(this.myTemplatesCount())); }
   protected dateLabel(date: string | null): string { return date ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date)) : ''; }
 
   private loadStats(): void {

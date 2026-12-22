@@ -73,6 +73,7 @@
 .pick-create-option-chips small { color: var(--color-text-tertiary); font-size: 9px; }
 .pick-create-option-chips button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-tertiary); font: inherit; font-size: 15px; cursor: pointer; }
 .pick-create-pending { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.pick-create-pending > span { display: inline-flex; gap: var(--space-1); }
 .pick-create-pending button { min-height: 28px; padding: 0 8px; border: 1px dashed #d6a75a; border-radius: var(--radius-full); background: rgb(214 167 90 / .08); color: #e1bd80; font: inherit; font-size: 10px; cursor: pointer; }
 .pick-create-review-hero { display: flex; gap: 13px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .pick-create-review-hero > img, .pick-create-review-hero > span { display: grid; width: 80px; height: 64px; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: var(--radius-sm); background: var(--color-surface-secondary); color: var(--color-text-tertiary); font-size: 24px; object-fit: cover; }

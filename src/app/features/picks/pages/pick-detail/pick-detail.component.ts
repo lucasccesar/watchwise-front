@@ -8,7 +8,7 @@ import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
 import { messageCatalog } from '../../../../shared/i18n/messages';
-import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksPickView, PicksTargetPreview } from '../../data-access/picks-api.service';
+import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksPickView } from '../../data-access/picks-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
 import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
@@ -16,6 +16,8 @@ import { ToastNotificationsService } from '../../../../shared/components/toast-n
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
+import { toContentListTarget } from '../../../../shared/utils/content-list-target';
+import { formatPtBrScore } from '../../../../shared/utils/formatters';
 
 type PickVisibility = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
 
@@ -50,7 +52,7 @@ export class PickDetailComponent {
   protected readonly savingVisibility = signal(false);
   protected readonly sharePreviewOpen = signal(false);
   protected readonly openMenu = signal('');
-  protected readonly imageActions: readonly ContentImageAction[] = [{ id: 'open', label: this.copy.answerUnavailable, icon: 'eye' }];
+  protected readonly imageActions: readonly ContentImageAction[] = [{ id: 'open', label: this.picksCopy.openContent, icon: 'eye' }];
   protected readonly currentUserId = computed(() => this.session.user()?.id ?? null);
   protected readonly isOwner = computed(() => Boolean(this.pick()?.user.id && this.currentUserId() === this.pick()?.user.id));
   protected readonly totalAnswers = computed(() => this.pick()?.answers.filter((answer) => answer.isAnswered !== false && answer.target).length ?? 0);
@@ -110,7 +112,7 @@ export class PickDetailComponent {
     this.comments.set([]);
     this.commentsPage = 1;
     this.commentsHasNext.set(false);
-    this.commentsLoading.set(true);
+    this.commentsLoading.set(false);
     this.commentsLoadError.set(false);
     this.commentsTotal.set(0);
     if (!this.pickId) { this.status.set('error'); this.error.set(this.copy.loadError); return; }
@@ -122,8 +124,15 @@ export class PickDetailComponent {
         this.selectedVisibility.set(pick.visibility);
         this.status.set('ready');
       },
-      error: (error: unknown) => { this.status.set('error'); this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError); },
+      error: (error: unknown) => {
+        this.commentsRequest?.unsubscribe();
+        this.commentsLoading.set(false);
+        this.status.set('error');
+        this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError);
+      },
     });
+    if (this.status() === 'error') return;
+    this.commentsLoading.set(true);
     this.commentsRequest = this.api.getPickComments(this.pickId, 1, 30)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (comments) => {
@@ -231,23 +240,12 @@ export class PickDetailComponent {
   protected visibilityLabel(value: string): string { return value === 'PUBLIC' ? this.copy.public : value === 'FOLLOWERS' ? this.copy.followers : this.copy.private; }
   protected answerLabel(answer: PicksAnswer): string { return answer.preview?.contentCard?.title || answer.preview?.person?.name || this.copy.answerUnavailable; }
   protected answerImage(answer: PicksAnswer): string | null { const preview = answer.preview; return tmdbImageUrl(preview?.contentCard?.customPosterUrl || preview?.contentCard?.posterPath || preview?.person?.profileUrl || preview?.contextCard?.posterPath, 'w500'); }
-  protected shareImage(answer: PicksAnswer): string | null {
-    const path = this.answerImage(answer);
-    return tmdbImageUrl(path, 'w500');
-  }
+  protected shareImage(answer: PicksAnswer): string | null { return this.answerImage(answer); }
   protected shareLink(): string { return `${window.location.origin}/picks/${encodeURIComponent(this.pickId)}`; }
-  protected answerRating(answer: PicksAnswer): string | null { const card = answer.preview?.contentCard; const rating = resolveRating(card?.stats?.averageScore, card?.tmdbVoteAverage).value; return rating === null ? null : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rating); }
+  protected answerRating(answer: PicksAnswer): string | null { const card = answer.preview?.contentCard; const rating = resolveRating(card?.stats?.averageScore, card?.tmdbVoteAverage).value; return rating === null ? null : formatPtBrScore(rating); }
   protected answerRatingLabel(answer: PicksAnswer): string { const rating = this.answerRating(answer); if (!rating) return ''; const card = answer.preview?.contentCard; const source = resolveRating(card?.stats?.averageScore, card?.tmdbVoteAverage).source; return `${source === 'tmdb' ? this.homeCopy.tmdbRating : this.homeCopy.communityAverage}: ${rating}`; }
   protected answerMenuKey(answer: PicksAnswer): string { return `${this.pickId}:${answer.categoryId}`; }
-  protected listTargetForAnswer(answer: PicksAnswer): ContentListTarget | null { return this.listTargetForContent(answer.preview?.contentCard); }
-  protected listTargetForContent(content: PicksTargetPreview['contentCard'] | undefined): ContentListTarget | null {
-    if (!content) return null;
-    if (content.type === 'MOVIE' && content.tmdbId) return { type: 'MOVIE', tmdbId: content.tmdbId, contentId: content.contentId };
-    if (content.type === 'SERIES' && (content.tmdbId || content.seriesTmdbId)) return { type: 'SERIES', tmdbId: content.tmdbId || content.seriesTmdbId!, contentId: content.contentId };
-    if (content.type === 'SEASON' && content.seriesTmdbId && content.seasonNumber != null) return { type: 'SEASON', seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, contentId: content.contentId };
-    if (content.type === 'EPISODE' && content.seriesTmdbId && content.seasonNumber != null && content.episodeNumber != null) return { type: 'EPISODE', seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, episodeNumber: content.episodeNumber, contentId: content.contentId };
-    return null;
-  }
+  protected listTargetForAnswer(answer: PicksAnswer): ContentListTarget | null { return toContentListTarget(answer.preview?.contentCard); }
   protected menuExpanded(answer: PicksAnswer): boolean { return this.openMenu() === this.answerMenuKey(answer); }
   protected toggleAnswerMenu(answer: PicksAnswer, event: MouseEvent): void { event.stopPropagation(); const key = this.answerMenuKey(answer); this.openMenu.update((current) => current === key ? '' : key); }
   protected answerAction(answer: PicksAnswer, event: ContentImageActionSelection): void {

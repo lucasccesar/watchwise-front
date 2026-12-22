@@ -123,7 +123,20 @@ export class PickCreateComponent implements OnDestroy {
   protected closeOptions(): void { this.activeCategoryKey.set(null); this.pendingNominee.set(null); this.optionQuery.set(''); this.selectedSeries.set(null); this.seriesSeasons.set([]); this.clearEpisodeRequests(); }
   protected setOptionQuery(event: Event): void { this.optionQuery.set((event.target as HTMLInputElement).value); }
   protected searchOptions(event: Event): void { event.preventDefault(); this.searchCurrentOption(); }
-  protected searchPendingNominee(category: DraftCategory, nominee: string): void { this.activeCategoryKey.set(category.key); this.pendingNominee.set(nominee); this.optionQuery.set(nominee); this.optionResults.set({ contents: [], people: [] }); this.optionSearchError.set(''); this.searchCurrentOption(); }
+  protected searchPendingNominee(category: DraftCategory, nominee: string): void {
+    this.openOptions(category);
+    this.pendingNominee.set(nominee);
+    this.optionQuery.set(nominee);
+    this.searchCurrentOption();
+  }
+
+  protected dismissPendingNominee(categoryKey: string, nominee: string): void {
+    const category = this.categories().find(item => item.key === categoryKey);
+    const index = category?.pendingNames.indexOf(nominee) ?? -1;
+    if (!category || index < 0) return;
+    this.patchCategory(categoryKey, { pendingNames: category.pendingNames.filter((_, i) => i !== index) });
+    if (this.activeCategoryKey() === categoryKey && this.pendingNominee() === nominee) this.closeOptions();
+  }
   protected chooseSearchContent(content: SearchContentView): void {
     const category = this.activeCategory(); if (!category) return;
     if (category.allowedType === 'EPISODE') { this.loadSeries(content); return; }
@@ -202,9 +215,13 @@ export class PickCreateComponent implements OnDestroy {
   private addOption(category: DraftCategory, option: Omit<DraftOption, 'key'>): void {
     const current = this.categories().find((item) => item.key === category.key); if (!current) return;
     const duplicate = current.options.some((item) => JSON.stringify(item.target) === JSON.stringify(option.target));
-    if (!duplicate) {
-      this.patchCategory(category.key, { options: [...current.options, { ...option, key: `option-${++this.nextOptionId}` }], pendingNames: this.pendingNominee() ? current.pendingNames.filter((name, index) => index !== current.pendingNames.indexOf(this.pendingNominee() as string)) : current.pendingNames });
-    }
+    const nominee = this.pendingNominee();
+    const pendingIndex = nominee === null ? -1 : current.pendingNames.indexOf(nominee);
+    this.patchCategory(category.key, {
+      options: duplicate ? current.options : [...current.options, { ...option, key: `option-${++this.nextOptionId}` }],
+      pendingNames: current.pendingNames.filter((_, index) => index !== pendingIndex),
+    });
+    if (duplicate) this.toasts.info(this.copy.duplicateOption);
     this.optionResults.set({ contents: [], people: [] }); this.pendingNominee.set(null); this.optionQuery.set('');
   }
   private searchCurrentOption(): void {
@@ -213,7 +230,7 @@ export class PickCreateComponent implements OnDestroy {
     this.optionSearchBusy.set(true); this.optionSearchError.set('');
     this.optionRequest = this.searchApi.search(query, scope).subscribe({
       next: result => { this.optionSearchBusy.set(false); this.setResults(result); },
-      error: () => { this.optionSearchBusy.set(false); this.optionSearchError.set(this.copy.createError); },
+      error: () => { this.optionSearchBusy.set(false); this.optionSearchError.set(this.copy.optionSearchError); },
     });
   }
   private setResults(result: SearchView): void { this.optionResults.set({ contents: result.contents ?? [], people: result.people ?? [] }); }
@@ -240,7 +257,8 @@ export class PickCreateComponent implements OnDestroy {
     this.seriesRequest = this.contentApi.getSeriesSeasons(series.tmdbId).subscribe({
       next: seasons => {
         this.seriesSeasons.set(seasons); this.optionSearchBusy.set(false);
-        this.seriesSeason.set(seasons[0]?.seasonNumber ?? null); this.loadSeasonEpisodes();
+        this.seriesSeason.set(seasons.find(season => season.seasonNumber !== null)?.seasonNumber ?? null);
+        this.loadSeasonEpisodes();
       },
       error: () => { this.optionSearchBusy.set(false); this.optionSearchError.set(this.copy.seriesError); },
     });

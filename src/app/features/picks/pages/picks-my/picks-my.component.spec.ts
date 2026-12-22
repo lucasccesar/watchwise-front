@@ -41,6 +41,13 @@ function open(state: 'populated' | 'empty' | 'denied' = 'populated', initial = {
 }
 
 describe('Meus Picks list projection', () => {
+  it('formats valid dates and leaves malformed dates blank', () => {
+    const { page, injector } = open();
+    expect(page['dateLabel']('2026-11-01')).toContain('2026');
+    expect(page['dateLabel']('2026-02-30')).toBe('');
+    expect(page['dateLabel']('unavailable')).toBe('');
+    injector.destroy();
+  });
   it('uses the summary only for the list, preserving data, ordering, progress and navigation', () => {
     const {page, get, api, injector} = open();
     expect(get.mock.calls.map(([url]) => url)).toEqual([listUrl, templateUrl]);

@@ -39,7 +39,16 @@
           @for (category of categories(); track category.key) { @if (category.optionMode === 'FIXED') {
             <article class="pick-create-option-category"><header><div><span>{{ typeLabel(category.allowedType) }} · {{ category.group === 'PRIMARY' ? copy.primary : copy.secondary }}</span><h3>{{ category.name }}</h3></div><button type="button" (click)="openOptions(category)">{{ copy.addOption }} <span aria-hidden="true">＋</span></button></header>
               @if (category.options.length) { <div class="pick-create-option-chips">@for (option of category.options; track option.key) { <span>@if (option.image) { <img [src]="option.image" alt="" /> }<span><strong>{{ option.label }}</strong>@if (option.subtitle) { <small>{{ option.subtitle }}</small> }</span><button type="button" [attr.aria-label]="copy.removeOption.replace('{name}', option.label)" (click)="removeOption(category.key, option.key)">×</button></span> }</div> } @else { <p class="pick-create-empty">{{ copy.optionsRequired }}</p> }
-              @if (category.pendingNames.length) { <div class="pick-create-pending">@for (nominee of category.pendingNames; track $index) { <button type="button" (click)="searchPendingNominee(category, nominee)">{{ nominee }} <span aria-hidden="true">⌕</span></button> }</div> }
+              @if (category.pendingNames.length) {
+                <div class="pick-create-pending">
+                  @for (nominee of category.pendingNames; track $index) {
+                    <span>
+                      <button type="button" (click)="searchPendingNominee(category, nominee)">{{ nominee }} <span aria-hidden="true">⌕</span></button>
+                      <button type="button" [attr.aria-label]="copy.dismissNominee.replace('{name}', nominee)" (click)="dismissPendingNominee(category.key, nominee)">×</button>
+                    </span>
+                  }
+                </div>
+              }
             </article>
           } }
           @if (!hasFixedCategories()) { <p class="pick-create-empty">{{ copy.optionsDescription }}</p> }

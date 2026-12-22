@@ -1,9 +1,10 @@
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, shareReplay, Subscription } from 'rxjs';
+import { distinctUntilChanged, map, Observable, shareReplay, Subscription } from 'rxjs';
 import { ContentApiService, ContentEpisodeSelection, ContentSeasonSelection } from '../../../content/data-access/content-api.service';
 import { SearchApiService, SearchContentView, SearchPersonView, SearchView } from '../../../search-content/data-access/search-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
@@ -15,6 +16,7 @@ import { CheckIconComponent } from '../../../../shared/components/check-icon/che
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
 import { episodeContentRoute } from '../../../../shared/utils/episode-content-route';
+import { toContentListTarget } from '../../../../shared/utils/content-list-target';
 
 type PickVisibility = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
 type PickAnswerState = { target: PickCreationSelection['target']; label: string; image: string | null; subtitle: string | null; option?: PicksOptionView };
@@ -33,7 +35,7 @@ export class PickFillComponent implements OnDestroy {
   protected readonly templateCopy = messageCatalog['pt-BR'].pickTemplatePage;
   protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
   protected readonly homeCopy = messageCatalog['pt-BR'].home;
-  protected readonly templateId = inject(ActivatedRoute).snapshot.paramMap.get('templateId') ?? '';
+  private templateId = '';
   protected readonly template = signal<PicksTemplateDetail | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal('');
@@ -45,6 +47,8 @@ export class PickFillComponent implements OnDestroy {
   protected readonly fixedOptionsError = signal(false);
   private fixedOptionsRequest?: Subscription;
   private templateRequest?: Subscription;
+  private searchRequest?: Subscription;
+  private publishRequest?: Subscription;
   private fixedOptionsPrefetch?: { categoryId: string; request: Observable<PicksOptionViewPage>; subscription: Subscription };
   protected readonly searchQuery = signal('');
   protected readonly searchBusy = signal(false);
@@ -55,16 +59,10 @@ export class PickFillComponent implements OnDestroy {
   protected readonly episodeSeason = signal<number | null>(null);
   protected readonly publishing = signal(false);
   protected readonly publishError = signal('');
-  protected readonly imageActions: readonly ContentImageAction[] = [{ id: 'open', label: this.copy.selected, icon: 'eye' }];
+  protected readonly imageActions: readonly ContentImageAction[] = [{ id: 'open', label: this.picksCopy.openContent, icon: 'eye' }];
 
   protected listTargetForOption(option: PicksOptionView): ContentListTarget | null {
-    const content = option.preview.contentCard;
-    if (!content) return null;
-    if (content.type === 'MOVIE' && content.tmdbId) return { type: 'MOVIE', tmdbId: content.tmdbId, contentId: content.contentId };
-    if (content.type === 'SERIES' && (content.tmdbId || content.seriesTmdbId)) return { type: 'SERIES', tmdbId: content.tmdbId || content.seriesTmdbId!, contentId: content.contentId };
-    if (content.type === 'SEASON' && content.seriesTmdbId && content.seasonNumber != null) return { type: 'SEASON', seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, contentId: content.contentId };
-    if (content.type === 'EPISODE' && content.seriesTmdbId && content.seasonNumber != null && content.episodeNumber != null) return { type: 'EPISODE', seriesTmdbId: content.seriesTmdbId, seasonNumber: content.seasonNumber, episodeNumber: content.episodeNumber, contentId: content.contentId };
-    return null;
+    return toContentListTarget(option.preview.contentCard);
   }
   protected readonly groups = computed(() => ({
     primary: (this.template()?.categories ?? []).filter((item) => item.group === 'PRIMARY').sort((a, b) => a.displayOrder - b.displayOrder),
@@ -81,10 +79,25 @@ export class PickFillComponent implements OnDestroy {
   private readonly contentApi = inject(ContentApiService);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
-    if (!this.templateId) { void this.router.navigateByUrl('/picks'); return; }
-    this.loadTemplate();
+    this.route.paramMap.pipe(
+      map(params => params.get('templateId') ?? ''),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(id => {
+      this.templateId = id;
+      this.template.set(null);
+      this.closeCategory();
+      this.answers.set(new Map());
+      this.visibility.set('PUBLIC');
+      this.publishRequest?.unsubscribe();
+      this.publishing.set(false);
+      this.publishError.set('');
+      this.loadTemplate();
+    });
   }
 
   protected loadTemplate(): void {
@@ -93,6 +106,7 @@ export class PickFillComponent implements OnDestroy {
     this.fixedOptionsPrefetch = undefined;
     this.clearFixedOptionsRequest();
     this.optionPages.set(new Map());
+    if (!this.templateId) { void this.router.navigateByUrl('/picks'); return; }
     this.loading.set(true); this.loadError.set('');
     this.templateRequest = this.api.getTemplate(this.templateId).subscribe({
       next: (template) => {
@@ -110,14 +124,28 @@ export class PickFillComponent implements OnDestroy {
 
   protected categoryRoute(): string[] { return ['/picks/templates', this.templateId]; }
   protected openCategory(category: PicksTemplateCategory): void {
+    this.searchRequest?.unsubscribe();
     this.clearFixedOptionsRequest();
     this.activeCategoryId.set(category.id); this.searchQuery.set(''); this.searchError.set(''); this.searchResults.set({ contents: [], people: [] });
     this.selectedSeries.set(null); this.seriesSeasons.set([]); this.clearEpisodeRequests(); this.episodeSeason.set(null);
+    this.openMenu.set('');
     if (category.optionMode === 'FIXED' && category.options.length && !this.optionPages().has(category.id)) {
       this.loadMoreFixedOptions();
     }
   }
-  protected closeCategory(): void { this.clearEpisodeRequests(); this.clearFixedOptionsRequest(); this.activeCategoryId.set(null); this.searchQuery.set(''); this.searchError.set(''); }
+  protected closeCategory(): void {
+    this.searchRequest?.unsubscribe();
+    this.clearEpisodeRequests();
+    this.clearFixedOptionsRequest();
+    this.activeCategoryId.set(null);
+    this.searchQuery.set('');
+    this.searchError.set('');
+    this.searchResults.set({ contents: [], people: [] });
+    this.selectedSeries.set(null);
+    this.seriesSeasons.set([]);
+    this.episodeSeason.set(null);
+    this.openMenu.set('');
+  }
   protected isAnswered(categoryId: string): boolean { return this.answers().has(categoryId); }
   protected answerFor(categoryId: string): PickAnswerState | null { return this.answers().get(categoryId) ?? null; }
   protected answerName(categoryId: string): string { return this.answerFor(categoryId)?.label ?? ''; }
@@ -125,10 +153,11 @@ export class PickFillComponent implements OnDestroy {
   protected updateQuery(event: Event): void { this.searchQuery.set((event.target as HTMLInputElement).value); }
   protected search(event: Event): void {
     event.preventDefault(); const query = this.searchQuery().trim(); const category = this.activeCategory();
-    if (!query || !category || this.searchBusy()) return;
+    if (!query || !category) return;
+    this.searchRequest?.unsubscribe();
     const scope = category.allowedType === 'PERSON' ? 'PERSON' : category.allowedType === 'MOVIE' ? 'MOVIE' : 'SERIES';
     this.searchBusy.set(true); this.searchError.set('');
-    this.searchApi.search(query, scope).subscribe({
+    this.searchRequest = this.searchApi.search(query, scope).subscribe({
       next: (result) => { this.searchBusy.set(false); this.setSearchResults(result); },
       error: () => { this.searchBusy.set(false); this.searchError.set(this.copy.searchError); },
     });
@@ -169,10 +198,11 @@ export class PickFillComponent implements OnDestroy {
     if (!this.answers().size) { this.publishError.set(this.copy.minimumOne); return; }
     this.publishing.set(true); this.publishError.set('');
     const selections: PickCreationSelection[] = [...this.answers()].map(([categoryId, answer]) => ({ categoryId, target: answer.target }));
-    this.api.createPick(this.templateId, { visibility: this.visibility(), selections }).subscribe({
-      next: (result) => { this.publishing.set(false); void this.router.navigate(['/picks', result.id]); },
-      error: () => { this.publishing.set(false); this.toasts.error(this.copy.publishError); },
-    });
+    this.publishRequest = this.api.createPick(this.templateId, { visibility: this.visibility(), selections })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (result) => { this.publishing.set(false); void this.router.navigate(['/picks', result.id]); },
+        error: () => { this.publishing.set(false); this.toasts.error(this.copy.publishError); },
+      });
   }
   protected optionLabel(option: PicksOptionView): string { return option.preview.contentCard?.title || option.preview.person?.name || this.copy.searchEmpty; }
   protected optionImage(option: PicksOptionView): string | null { return this.imageUrl(option.preview.contentCard?.customPosterUrl || option.preview.contentCard?.posterPath || option.preview.person?.profileUrl, 'w342'); }
@@ -211,6 +241,8 @@ export class PickFillComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.templateRequest?.unsubscribe();
     this.fixedOptionsPrefetch?.subscription.unsubscribe();
+    this.searchRequest?.unsubscribe();
+    this.publishRequest?.unsubscribe();
     this.clearEpisodeRequests();
     this.clearFixedOptionsRequest();
   }
@@ -226,7 +258,7 @@ export class PickFillComponent implements OnDestroy {
     this.seriesRequest = this.contentApi.getSeriesSeasons(series.tmdbId).subscribe({
       next: seasons => {
         this.seriesSeasons.set(seasons); this.searchBusy.set(false);
-        this.episodeSeason.set(seasons[0]?.seasonNumber ?? null); this.loadSeasonEpisodes();
+        this.episodeSeason.set(seasons.find((season) => season.seasonNumber !== null)?.seasonNumber ?? null); this.loadSeasonEpisodes();
       },
       error: () => { this.searchBusy.set(false); this.searchError.set(this.copy.seriesLoadError); },
     });

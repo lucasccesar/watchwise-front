@@ -1,3 +1,4 @@
+import { formatPtBrNumber, formatPtBrShortDate } from '../../../../shared/utils/formatters';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -37,8 +38,8 @@ export class PicksMyComponent {
     const templates = this.templateCount();
     if (!page || templates === null) return null;
     return this.copy.pickStats
-      .replace('{picks}', new Intl.NumberFormat('pt-BR').format(page.totalElements))
-      .replace('{templates}', new Intl.NumberFormat('pt-BR').format(templates));
+      .replace('{picks}', formatPtBrNumber(page.totalElements))
+      .replace('{templates}', formatPtBrNumber(templates));
   });
 
   private readonly api = inject(PicksApiService);
@@ -147,13 +148,12 @@ export class PicksMyComponent {
     return this.pickCopy.public;
   }
   protected dateLabel(date: string | null): string {
-    if (!date) return '';
-    return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date));
+    return formatPtBrShortDate(date);
   }
   protected progressLabel(pick: PicksMyListCard): string {
     return this.copy.pickProgress
-      .replace('{answered}', new Intl.NumberFormat('pt-BR').format(pick.answeredCategoriesCount))
-      .replace('{total}', new Intl.NumberFormat('pt-BR').format(pick.totalCategoriesCount));
+      .replace('{answered}', formatPtBrNumber(pick.answeredCategoriesCount))
+      .replace('{total}', formatPtBrNumber(pick.totalCategoriesCount));
   }
   protected progressPercent(pick: PicksMyListCard): number {
     if (!pick.totalCategoriesCount) return 0;
@@ -163,7 +163,7 @@ export class PicksMyComponent {
     return Math.max(0, pick.answeredCategoriesCount - (pick.answeredCategories?.length ?? 0));
   }
   protected countLabel(count: number): string {
-    return this.copy.templateCount.replace('{count}', new Intl.NumberFormat('pt-BR').format(count));
+    return this.copy.templateCount.replace('{count}', formatPtBrNumber(count));
   }
   protected pageLabel(): string {
     return this.copy.pageOf
