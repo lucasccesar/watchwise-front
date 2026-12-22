@@ -77,4 +77,13 @@ describe('Shared dialog focus lifecycle', () => {
     expect(lower.dismissed).not.toHaveBeenCalled();
     expect(upper.dismissed).toHaveBeenCalledOnce();
   });
+  it('preserves navigation focus when return focus is disabled before destruction', () => {
+    const { directive, opener, document } = modal();
+    const destination = { focus: vi.fn() };
+    directive.modalShouldRestoreFocus = () => () => false;
+    document.activeElement = destination;
+    directive.ngOnDestroy();
+    expect(opener.focus).not.toHaveBeenCalled();
+    expect(destination.focus).not.toHaveBeenCalled();
+  });
 });

@@ -164,6 +164,12 @@ describe('SearchResultsComponent', () => {
 });
 
 describe('HeaderSearchComponent', () => {
+  it('suppresses focus restoration when navigation closes the search', () => {
+    const { header } = connectHeader();
+    header['closeSearch'](false);
+    expect(header['isOpen']()).toBe(false);
+    expect(header['restoreFocusOnClose']?.()).toBe(false);
+  });
   it('clears stale suggestions and cancels an active request when the trimmed query is too long', () => {
     vi.useFakeTimers();
     try {

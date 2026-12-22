@@ -68,6 +68,7 @@ export class HeaderSearchComponent {
   protected readonly isOpen = signal(false);
   protected readonly isAnimatedIn = signal(false);
   protected readonly isClosing = signal(false);
+  protected readonly restoreFocusOnClose = signal(true);
   protected readonly isScopeMenuOpen = signal(false);
   protected readonly query = signal('');
   protected readonly selectedScope = signal<SearchScope>('CONTENT');
@@ -78,7 +79,6 @@ export class HeaderSearchComponent {
   protected readonly opened = output<void>();
 
   @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
-  @ViewChild('searchTrigger') private searchTrigger?: ElementRef<HTMLButtonElement>;
 
   private readonly searchRequests = new Subject<SearchRequest | null>();
   private readonly searchApi = inject(SearchApiService);
@@ -158,6 +158,7 @@ export class HeaderSearchComponent {
 
     this.isClosing.set(false);
     this.isAnimatedIn.set(false);
+    this.restoreFocusOnClose.set(true);
     this.isOpen.set(true);
     this.isScopeMenuOpen.set(false);
     this.opened.emit();
@@ -184,7 +185,9 @@ export class HeaderSearchComponent {
   }
 
   protected closeSearch(restoreFocus = true): void {
-    if (!this.isOpen() || this.isClosing()) return;
+    if (!this.isOpen()) return;
+    if (!restoreFocus) this.restoreFocusOnClose.set(false);
+    if (this.isClosing()) return;
 
     this.isScopeMenuOpen.set(false);
     this.isLoading.set(false);
@@ -197,7 +200,6 @@ export class HeaderSearchComponent {
     const closeDelay = this.searchCloseDelay();
     if (closeDelay === 0) {
       this.isOpen.set(false);
-      if (restoreFocus) requestAnimationFrame(() => this.searchTrigger?.nativeElement.focus());
       return;
     }
 
@@ -206,8 +208,6 @@ export class HeaderSearchComponent {
       this.closeTimer = null;
       this.isOpen.set(false);
       this.isClosing.set(false);
-
-      if (restoreFocus) requestAnimationFrame(() => this.searchTrigger?.nativeElement.focus());
     }, closeDelay);
   }
 

@@ -5,6 +5,7 @@ import { ModalScrollLockService } from './modal-scroll-lock.service';
 @Directive({ selector: '[appModalFocus]', standalone: true, host: { tabindex: '-1' } })
 export class ModalFocusDirective implements AfterViewInit, OnDestroy {
   readonly modalReturnFocus = input<HTMLElement | null>(null);
+  readonly modalShouldRestoreFocus = input<(() => boolean) | null>(null);
   readonly modalDismiss = output<void>();
   private static readonly stack: ModalFocusDirective[] = [];
   private readonly document = inject(DOCUMENT);
@@ -43,6 +44,7 @@ export class ModalFocusDirective implements AfterViewInit, OnDestroy {
     const index = ModalFocusDirective.stack.indexOf(this);
     if (index >= 0) ModalFocusDirective.stack.splice(index, 1);
     this.releaseScrollLock();
+    if (this.modalShouldRestoreFocus()?.() === false) return;
     const returnTarget = this.modalReturnFocus() ?? this.opener;
     if (returnTarget?.isConnected !== false) returnTarget?.focus({ preventScroll: true });
   }
