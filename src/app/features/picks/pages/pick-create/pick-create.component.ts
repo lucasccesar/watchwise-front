@@ -248,7 +248,7 @@ export class PickCreateComponent implements OnDestroy {
     this.optionRequest?.unsubscribe();
     this.optionSearchBusy.set(false);
     this.seriesRequest?.unsubscribe(); this.episodeRequest?.unsubscribe();
-    this.seasonEpisodes.set([]); this.optionSearchBusy.set(false);
+    this.seasonEpisodes.set([]);
   }
 
 

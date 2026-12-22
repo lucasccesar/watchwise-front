@@ -33,7 +33,7 @@
               </div>
               <div class="picks-byline">
                 <span class="picks-creator-avatar" aria-hidden="true">
-                  @if (pick.picksTemplate.creator?.profilePicture) { <img [src]="pick.picksTemplate.creator?.profilePicture" alt="" /> }
+                  @if (pick.picksTemplate.creator?.profilePicture) { <img [src]="pick.picksTemplate.creator.profilePicture" alt="" /> }
                   @else { <img src="/default-user-avatar.png" alt="" /> }
                 </span>
                 <span>{{ copy.byCreator }}</span>
@@ -56,7 +56,7 @@
             <aside class="picks-my-side">
               <a class="picks-view-pick" [routerLink]="pickRoute(pick)">{{ copy.viewPick }}</a>
               <div class="picks-my-social">
-                <span class="picks-likes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.4-8.8 10.2-8.8 10.2S3.2 13 3.2 8.6A4.4 4.4 0 0 1 12 6.1a4.4 4.4 0 0 1 8.8 2.5Z" /></svg>{{ pick.likesCount ?? 0 }}</span>
+                <span class="picks-likes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.4-8.8 10.2-8.8 10.2S3.2 13 3.2 8.6A4.4 4.4 0 0 1 12 6.1a4.4 4.4 0 0 1 8.8 2.5Z" /></svg>{{ pick.likesCount }}</span>
                 <a [routerLink]="pickRoute(pick)" fragment="comments" [attr.aria-label]="copy.commentsCount.replace('{count}', pick.commentsCount.toString())"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.6-.8L4 20l1.4-3.7A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z" /></svg>{{ pick.commentsCount }}</a>
               </div>
             </aside>

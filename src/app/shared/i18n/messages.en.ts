@@ -1349,6 +1349,9 @@ export const enMessages = {
     emptyOtherFollowingDescription: 'People @{username} follows will appear here.',
   },
   profilePage: {
+    closeMenu: 'Close menu',
+    reportPending: 'Reporting will be available on this page.',
+    blockPending: 'Blocking will be available on this page.',
     myEpisodeRatings: "{name}'s ratings",
     communityEpisodeRatings: 'Community ratings',
     communityEpisodeAverage: 'average {rating} from {count} ratings',

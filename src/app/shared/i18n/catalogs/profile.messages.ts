@@ -1,4 +1,7 @@
 export const profileMessages = {
+  closeMenu: 'Fechar menu',
+  reportPending: 'A denúncia ficará disponível nesta tela.',
+  blockPending: 'O bloqueio ficará disponível nesta tela.',
   myEpisodeRatings: 'Notas de {name}',
   communityEpisodeRatings: 'Médias da comunidade',
   communityEpisodeAverage: 'média {rating} de {count} avaliações',

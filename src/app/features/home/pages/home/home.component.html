@@ -227,7 +227,7 @@
                             }
                           </strong>
                           @if (release.releaseContext?.releaseTime) {
-                            <span>{{ formatReleaseTime(release.releaseContext?.releaseTime) }}</span>
+                            <span>{{ formatReleaseTime(release.releaseContext.releaseTime) }}</span>
                           }
                         </div>
                         <div class="calendar-event-meta">
@@ -238,7 +238,7 @@
                             <span>{{ releaseSourceLabels(release).join(' · ') }}</span>
                           }
                           @if (release.releaseContext?.network) {
-                            <span class="release-network">{{ release.releaseContext?.network }}</span>
+                            <span class="release-network">{{ release.releaseContext.network }}</span>
                           }
                         </div>
                       </article>
@@ -503,7 +503,7 @@
                   } @else {
                     <span>{{ recentSubtitle(entry) }}</span>
                     @if (entry.card?.releaseYear) {
-                      <span>{{ entry.card?.releaseYear }}</span>
+                      <span>{{ entry.card.releaseYear }}</span>
                     }
                   }
                 </div>
@@ -564,7 +564,7 @@
                     }
                   </div>
                 } @else if (activity.card?.previewStatus === 'PARTIAL' || activity.card?.previewStatus === 'UNAVAILABLE') {
-                  <span class="social-poster social-poster--placeholder">{{ activity.card?.previewStatus === 'PARTIAL' ? copy.partialPreview : copy.unavailablePreview }}</span>
+                  <span class="social-poster social-poster--placeholder">{{ activity.card.previewStatus === 'PARTIAL' ? copy.partialPreview : copy.unavailablePreview }}</span>
                 }
                 <div class="social-content-copy" [class.social-content-copy--diary]="activity.eventType === 'DIARY_ENTRY'">
                   <div class="social-content-heading" [class.social-content-heading--diary]="activity.eventType === 'DIARY_ENTRY'">

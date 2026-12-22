@@ -167,7 +167,7 @@
                         <label [class.watchlist-user-list-disabled]="busyListId() !== null || !canToggleList(list)">
                           <input type="checkbox" [checked]="list.containsContent === true" [disabled]="busyListId() !== null || !canToggleList(list)" [attr.aria-label]="list.name" (change)="addCardToList(list)" />
                           <span class="watchlist-user-list-name">{{ list.name }}</span>
-                          <small>{{ list.itemsCount ?? 0 }}</small>
+                          <small>{{ list.itemsCount }}</small>
                         </label>
                         @if (busyListId() === list.id) { <span class="watchlist-user-list-busy" role="status">{{ trendingCopy.loading }}</span> }
                       </li>

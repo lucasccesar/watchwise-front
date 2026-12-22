@@ -42,7 +42,7 @@
           @if (seasonPage.details.videos?.length) {
             <button class="movie-side-video" type="button" (click)="openVideos($event)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5V19.5L19 12L7 4.5Z" /></svg>
-              <span>{{ copy.videos }}</span><span class="movie-video-count">{{ seasonPage.details.videos?.length }}</span>
+              <span>{{ copy.videos }}</span><span class="movie-video-count">{{ seasonPage.details.videos.length }}</span>
             </button>
           }
           @if (providers().length) {

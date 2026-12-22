@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ListItemType, ListsApiService, UserListCard, UserListCardPage } from '../../../lists/data-access/lists-api.service';
@@ -23,7 +22,7 @@ type ProfileListSort = '' | 'name' | 'likesCount' | 'itemsCount' | 'commentsCoun
   encapsulation: ViewEncapsulation.None,
   templateUrl: './profile-collections.component.html',
   styleUrls: ['./profile-collections.component.css'],
-  imports: [RouterLink, DecimalPipe, ContentImageActionsComponent, ResponsiveBannerComponent, DialogBackdropComponent, ModalFocusDirective],
+  imports: [RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, DialogBackdropComponent, ModalFocusDirective],
 })
 export class ProfileCollectionsComponent extends ProfileTab {
   protected readonly listsCopy = listsMessages;

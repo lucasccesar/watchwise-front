@@ -146,7 +146,7 @@ export class ProfileShellComponent {
 
   protected openProfileAction(action: 'report' | 'block'): void {
     this.profileMenuOpen.set(false);
-    this.toasts.info(action === 'report' ? 'A denúncia ficará disponível nesta tela.' : 'O bloqueio ficará disponível nesta tela.');
+    this.toasts.info(action === 'report' ? this.copy.reportPending : this.copy.blockPending);
   }
 
   protected async copyProfileLink(): Promise<void> {

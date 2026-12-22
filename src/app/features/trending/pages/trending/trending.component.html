@@ -135,7 +135,7 @@
                                       (change)="addCardToList(list)"
                                     />
                                     <span class="tr-user-list-name">{{ list.name }}</span>
-                                    <small>{{ list.itemsCount ?? 0 }}</small>
+                                    <small>{{ list.itemsCount }}</small>
                                   </label>
                                   @if (busyListId() === list.id) { <span class="tr-user-list-busy" role="status">{{ copy.loading }}</span> }
                                 </li>
@@ -171,10 +171,10 @@
                           class="tr-state-marker"
                           [class.tr-state-marker-watchlist]="
                             card.viewerState?.inWatchlist &&
-                            card.viewerState?.watchStatus !== 'WATCHED'
+                            card.viewerState.watchStatus !== 'WATCHED'
                           "
                           [class.tr-state-marker-dropped]="
-                            card.viewerState?.dropped && !card.viewerState?.inWatchlist
+                            card.viewerState?.dropped && !card.viewerState.inWatchlist
                           "
                           [class.tr-state-marker--watched]="card.viewerState?.watchStatus === 'WATCHED'"
                           [attr.aria-label]="state"
@@ -182,7 +182,7 @@
                         >
                           @if (
                             card.viewerState?.inWatchlist &&
-                            card.viewerState?.watchStatus !== 'WATCHED'
+                            card.viewerState.watchStatus !== 'WATCHED'
                           ) {
                             <svg viewBox="0 0 24 24" aria-hidden="true">
                               <path d="M5 7.8C5 6.12 5 5.28 5.327 4.638C5.615 4.074 6.074 3.615 6.638 3.327C7.28 3 8.12 3 9.8 3H14.2C15.88 3 16.72 3 17.362 3.327C17.927 3.615 18.385 4.074 18.673 4.638C19 5.28 19 6.12 19 7.8V21L12 17L5 21V7.8Z" />

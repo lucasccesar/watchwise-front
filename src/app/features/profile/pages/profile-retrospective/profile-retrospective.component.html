@@ -34,7 +34,7 @@
               @for (entry of data.recentWatched.slice(0, 6); track entry.id) {
                 <article class="profile-review-activity-row">
                   @if (imageUrl(entry.customPosterUrl || entry.card?.customPosterUrl || entry.card?.posterPath); as poster) { <img [src]="poster" [alt]="entry.card?.title || copy.unavailable" /> } @else { <span class="profile-review-poster-fallback" aria-hidden="true"></span> }
-                  <div><strong>{{ entry.card?.title || copy.unavailable }}</strong><span>{{ entry.card?.seasonNumber !== null && entry.card?.episodeNumber !== null ? 'T' + entry.card?.seasonNumber + ' · E' + entry.card?.episodeNumber : (entry.card?.releaseYear ?? '') }}</span></div>
+                  <div><strong>{{ entry.card?.title || copy.unavailable }}</strong><span>{{ entry.card && entry.card.seasonNumber !== null && entry.card.episodeNumber !== null ? 'T' + entry.card.seasonNumber + ' · E' + entry.card.episodeNumber : (entry.card?.releaseYear ?? '') }}</span></div>
                   <time>{{ dateLabel(entry.watchedDate) }}</time>
                   @if (entry.score !== null) { <b class="profile-review-score">{{ entry.score }}</b> }
                 </article>
@@ -47,7 +47,7 @@
               @if (entry; as watched) {
                 <article class="profile-section profile-panel profile-review-featured">
                   @if (imageUrl(watched.customPosterUrl || watched.card?.customPosterUrl || watched.card?.posterPath); as poster) { <img [src]="poster" [alt]="watched.card?.title || copy.unavailable" /> } @else { <span class="profile-review-poster-fallback" aria-hidden="true"></span> }
-                  <div><small>{{ i === 0 ? 'Primeiro registro do mês' : 'Último registro do mês' }}</small><h2>{{ watched.card?.title || copy.unavailable }}</h2><span>{{ watched.card?.seasonNumber !== null && watched.card?.episodeNumber !== null ? 'T' + watched.card?.seasonNumber + ' · E' + watched.card?.episodeNumber : (watched.card?.releaseYear ?? '') }}</span><dl><div><dt>Assistido em</dt><dd>{{ dateLabel(watched.watchedDate) }}</dd></div><div><dt>{{ copy.rating }}</dt><dd>{{ watched.score ?? 0 }}/10</dd></div><div><dt>Duração</dt><dd>{{ formatDuration(watched.card?.runtimeMinutes) }}</dd></div></dl></div>
+                  <div><small>{{ i === 0 ? 'Primeiro registro do mês' : 'Último registro do mês' }}</small><h2>{{ watched.card?.title || copy.unavailable }}</h2><span>{{ watched.card && watched.card.seasonNumber !== null && watched.card.episodeNumber !== null ? 'T' + watched.card.seasonNumber + ' · E' + watched.card.episodeNumber : (watched.card?.releaseYear ?? '') }}</span><dl><div><dt>Assistido em</dt><dd>{{ dateLabel(watched.watchedDate) }}</dd></div><div><dt>{{ copy.rating }}</dt><dd>{{ watched.score ?? 0 }}/10</dd></div><div><dt>Duração</dt><dd>{{ formatDuration(watched.card?.runtimeMinutes) }}</dd></div></dl></div>
                 </article>
               }
             }

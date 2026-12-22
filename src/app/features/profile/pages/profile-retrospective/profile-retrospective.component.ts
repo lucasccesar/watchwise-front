@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, signal } from '@
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ProfileCountryMapComponent } from '../../components/profile-country-map/profile-country-map.component';
 import { ProfileAllTimeEdition, ProfileAllTimeStats, ProfileMonthReview, ProfileYearReview } from '../../data-access/profile-api.service';
 import { toLocalDateKey } from '../../../../shared/utils/date';
@@ -15,7 +14,7 @@ import { ProfileTab } from '../../state/profile-tab';
   encapsulation: ViewEncapsulation.None,
   templateUrl: './profile-retrospective.component.html',
   styleUrls: ['./profile-retrospective.component.css', './profile-retrospective-responsive.css'],
-  imports: [RouterLink, DecimalPipe, ProfileCountryMapComponent, ResponsiveBannerComponent],
+  imports: [RouterLink, DecimalPipe, ProfileCountryMapComponent],
 })
 export class ProfileRetrospectiveComponent extends ProfileTab {
   protected readonly monthReview = signal<ProfileMonthReview | null>(null);
