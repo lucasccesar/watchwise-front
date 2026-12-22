@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
-import { safeCssUrl } from '../../../../shared/utils/safe-css-url';
 import { forkJoin, Observable, of, Subscription } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -46,7 +45,7 @@ type DiaryFilter = 'type' | 'rating' | 'date' | 'sort' | null;
 interface DiaryDayGroup {
   key: string;
   date: Date;
-  entries: DiaryTimelineEntry[];
+  entries: DiaryGridEntry[];
 }
 
 interface DiaryPaginationItem {
@@ -79,37 +78,6 @@ interface DiaryGridEntry extends HomeRecentlyWatched {
   sourceEntries?: DiaryGridEntry[];
 }
 
-interface DiaryGroupedGridEntry {
-  kind: 'GROUPED';
-  id: string;
-  content: {
-    type: string;
-    tmdbId: string | null;
-    seriesTmdbId: string | null;
-    seasonNumber: null;
-    episodeNumber: null;
-    runtimeMinutes: number | null;
-  };
-  watchedDate: string;
-  score: number | null;
-  watchedInTheater: boolean | null;
-  seriesTitle: string | null;
-  customPosterUrl: string | null;
-  seriesCustomPosterUrl: string | null;
-  seriesPosterPath: string | null;
-  backdropPath: string | null;
-  groupType: 'SERIES' | 'SEASON';
-  ratingContentId: string | null;
-  seasonCount: number;
-  seasonNumbers: number[];
-  seasonEpisodeCounts: Array<{ seasonNumber: number; episodeCount: number }>;
-  episodeCount: number;
-  totalRuntimeMinutes: number | null;
-  watchNumber: number | null;
-  memberEntries: DiaryGridEntry[];
-}
-
-type DiaryTimelineEntry = DiaryGridEntry | DiaryGroupedGridEntry;
 
 @Component({
   selector: 'app-diary',
@@ -120,7 +88,6 @@ type DiaryTimelineEntry = DiaryGridEntry | DiaryGroupedGridEntry;
   styleUrl: './diary.component.css',
 })
 export class DiaryComponent implements OnDestroy {
-  protected readonly safeCssUrl = safeCssUrl;
   protected readonly copy = messageCatalog['pt-BR'].diaryPage;
   protected readonly homeCopy = messageCatalog['pt-BR'].home;
   protected readonly route = inject(ActivatedRoute);
@@ -160,7 +127,7 @@ export class DiaryComponent implements OnDestroy {
     dateFrom: this.dateFrom(), dateTo: this.dateTo(),
     theaterOnly: this.theaterOnly(), sort: this.sortOrder(),
   }));
-  protected readonly entries = computed<DiaryTimelineEntry[]>(() => this.isReviewsPage
+  protected readonly entries = computed<DiaryGridEntry[]>(() => this.isReviewsPage
     ? this.diaryEntries()
     : this.filteredTimelineEntries());
   protected readonly visibleEntries = computed(() => this.entries());
@@ -196,7 +163,7 @@ export class DiaryComponent implements OnDestroy {
   protected readonly shareCopy = movieMessages['pt-BR'];
   protected readonly shareReviewTarget = signal<DiaryGridEntry | null>(null);
   protected readonly shareReviewOpener = signal<HTMLElement | null>(null);
-  protected readonly watchAgainTarget = signal<DiaryTimelineEntry | null>(null);
+  protected readonly watchAgainTarget = signal<DiaryGridEntry | null>(null);
   protected readonly watchAgainOpener = signal<HTMLElement | null>(null);
   protected readonly watchAgainSaving = signal(false);
   private bulkRewatchRetryKey?: RequestRetryKey;
@@ -278,7 +245,7 @@ export class DiaryComponent implements OnDestroy {
 
   constructor() {
     this.restoreViewPreferences();
-    let initialized = false;
+    let lastQuery: string | null = null;
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
       const page = readViewPage(query.get('page'));
       const type = readViewOption(query.get('type'), ['all', 'movies', 'series', 'seasons', 'episodes'] as const, 'all');
@@ -288,9 +255,11 @@ export class DiaryComponent implements OnDestroy {
       const dateFrom = this.queryDate(query.get('from'));
       const dateTo = this.queryDate(query.get('to'));
       const theater = this.isReviewsPage && query.get('theater') === 'true';
-      if (initialized && page === this.page() && type === this.typeFilter() && sort === this.sortOrder()
-          && minimum === this.ratingMin() && maximum === this.ratingMax()
-          && dateFrom === this.dateFrom() && dateTo === this.dateTo() && theater === this.theaterOnly()) return;
+      const normalizedQuery = JSON.stringify([page, type, sort, minimum, maximum, dateFrom, dateTo, theater]);
+      if (lastQuery === normalizedQuery) return;
+      const initialized = lastQuery !== null;
+      lastQuery = normalizedQuery;
+      const rangeChanged = dateFrom !== this.dateFrom() || dateTo !== this.dateTo();
       this.page.set(page);
       this.typeFilter.set(type);
       this.sortOrder.set(sort);
@@ -298,11 +267,10 @@ export class DiaryComponent implements OnDestroy {
       this.ratingMax.set(maximum);
       this.dateFrom.set(dateFrom);
       this.dateTo.set(dateTo);
-      this.selectedDateShortcut.set(dateFrom || dateTo ? null : 'all');
+      if (rangeChanged) this.selectedDateShortcut.set(dateFrom || dateTo ? null : 'all');
       this.theaterOnly.set(theater);
       if (initialized) this.reloadServerPage(page);
       else {
-        initialized = true;
         this.load();
       }
     });
@@ -597,138 +565,11 @@ export class DiaryComponent implements OnDestroy {
   }
 
   protected groupSummary(group: DiaryDayGroup): string {
-    const runtime = group.entries.reduce((sum, item) => sum + (this.isGroupedEntry(item)
-      ? item.totalRuntimeMinutes ?? 0
-      : item.card?.runtimeMinutes ?? 0), 0);
-    const plays = group.entries.reduce((sum, item) => sum + (this.isGroupedEntry(item)
-      ? Math.max(item.episodeCount, item.memberEntries.length, item.seasonCount, 1)
-      : 1), 0);
+    const runtime = group.entries.reduce((sum, item) => sum + (item.card?.runtimeMinutes ?? 0), 0);
+    const plays = group.entries.length;
     const playLabel = plays === 1 ? this.copy.playSingular : this.copy.playPlural;
     const duration = runtime > 0 ? ` · ${this.formatDuration(runtime)}` : '';
     return `${plays} ${playLabel}${duration}`;
-  }
-
-  protected isGroupedEntry(entry: DiaryTimelineEntry): entry is DiaryGroupedGridEntry {
-    return 'kind' in entry && entry.kind === 'GROUPED';
-  }
-
-  protected groupedTitle(entry: DiaryGroupedGridEntry): string {
-    return entry.seriesTitle || this.copy.titleUnavailable;
-  }
-
-  protected groupedPoster(entry: DiaryGroupedGridEntry): string | null {
-    return tmdbImageUrl(entry.seriesCustomPosterUrl || entry.customPosterUrl || entry.seriesPosterPath, 'w342');
-  }
-
-  protected groupedBackdrop(entry: DiaryGroupedGridEntry): string | null {
-    return tmdbImageUrl(entry.backdropPath, 'w1280');
-  }
-
-  protected groupedRoute(entry: DiaryGroupedGridEntry): string[] | null {
-    return entry.content.tmdbId ? ['/content/series', entry.content.tmdbId] : null;
-  }
-
-  protected groupedTypeLabel(entry: DiaryGroupedGridEntry): string {
-    if (entry.groupType === 'SERIES') return this.copy.seriesGroup;
-    if (entry.groupType === 'SEASON') return entry.seasonCount > 1 ? this.copy.seasons : this.copy.season;
-    return entry.episodeCount > 1 ? this.copy.episodes : this.copy.episode;
-  }
-
-  protected groupedMetadata(entry: DiaryGroupedGridEntry): string {
-    return this.groupedMetadataParts(entry).join(' · ');
-  }
-
-  protected groupedRuntimeLabel(entry: DiaryGroupedGridEntry): string | null {
-    if (entry.totalRuntimeMinutes !== null) return this.formatDuration(entry.totalRuntimeMinutes);
-    return entry.episodeCount > 0 ? this.copy.groupRuntimeUnavailable : null;
-  }
-
-  protected groupedMetadataParts(entry: DiaryGroupedGridEntry): string[] {
-    const format = new Intl.NumberFormat('pt-BR');
-    if (entry.seasonEpisodeCounts.length > 0) {
-      const episodeLabel = this.copy.groupEpisodes.replace('{count}', '').trim();
-      const parts: string[] = [];
-      const seasonEpisodeCounts = [...entry.seasonEpisodeCounts]
-        .sort((a, b) => a.seasonNumber - b.seasonNumber);
-      const visibleSeasonCount = seasonEpisodeCounts.length > 4 ? 3 : seasonEpisodeCounts.length;
-      seasonEpisodeCounts.slice(0, visibleSeasonCount).forEach(({ seasonNumber, episodeCount }) => {
-        const unit = episodeCount === 1 ? episodeLabel.replace(/s$/, '') : episodeLabel;
-        parts.push(`${this.copy.season} ${format.format(seasonNumber)}: ${format.format(episodeCount)} ${unit}`);
-      });
-      if (seasonEpisodeCounts.length > 4) {
-        const hiddenSeasonCounts = seasonEpisodeCounts.slice(visibleSeasonCount);
-        const hiddenEpisodeCount = hiddenSeasonCounts.reduce((total, season) => total + season.episodeCount, 0);
-        const hiddenSeasonsLabel = this.copy.groupSeasons.replace('{count}', format.format(hiddenSeasonCounts.length));
-        const episodeUnit = hiddenEpisodeCount === 1 ? episodeLabel.replace(/s$/, '') : episodeLabel;
-        const hiddenEpisodesLabel = `${format.format(hiddenEpisodeCount)} ${episodeUnit}`;
-        const summary = new Intl.ListFormat('pt-BR', { type: 'conjunction' })
-          .format([hiddenSeasonsLabel, hiddenEpisodesLabel]);
-        parts.push('', `+${summary}`);
-      }
-      return parts;
-    }
-
-    const parts: string[] = [];
-    const seasonNumbers = [...new Set(entry.seasonNumbers.filter(Number.isInteger))].sort((a, b) => a - b);
-    if (seasonNumbers.length > 0) parts.push(this.groupedSeasonNumbersLabel(seasonNumbers));
-    else if (entry.seasonCount > 0) parts.push(this.copy.groupSeasons.replace('{count}', format.format(entry.seasonCount)));
-    if (entry.episodeCount > 0) parts.push(this.copy.groupEpisodes.replace('{count}', format.format(entry.episodeCount)));
-    return parts;
-  }
-
-  protected groupedScrimStops(metadataParts: readonly string[]): {
-    topOpacity: string;
-    softPosition: string;
-    softOpacity: string;
-    strongPosition: string;
-    opaquePosition: string;
-  } {
-    const visibleLines = metadataParts.filter(part => part.trim().length > 0).length;
-    const additionalLines = Math.max(0, visibleLines - 2);
-    const rise = Math.min(36, additionalLines * 6);
-    const topOpacity = Math.min(66, 45 + additionalLines * 3);
-    const strongPosition = Math.max(24, 55 - rise);
-
-    return {
-      topOpacity: `${topOpacity}%`,
-      softPosition: `${Math.max(6, 30 - rise * 0.5)}%`,
-      softOpacity: `${Math.min(76, topOpacity + 10)}%`,
-      strongPosition: `${strongPosition}%`,
-      opaquePosition: `${Math.max(strongPosition + 30, 75 - rise * 0.4)}%`,
-    };
-  }
-
-  private groupedSeasonNumbersLabel(seasonNumbers: number[]): string {
-    const formatted = seasonNumbers.map(number => new Intl.NumberFormat('pt-BR').format(number));
-    const enumeration = formatted.length === 1
-      ? formatted[0]
-      : `${formatted.slice(0, -1).join(', ')} e ${formatted[formatted.length - 1]}`;
-    return `${this.copy.season} ${enumeration}`;
-  }
-
-  protected groupedHasReview(entry: DiaryGroupedGridEntry): boolean {
-    return entry.memberEntries.some(member => Boolean(member.comment?.trim()));
-  }
-
-  protected groupedHasPartial(entry: DiaryGroupedGridEntry): boolean {
-    return entry.memberEntries.some(member => member.card?.previewStatus === 'PARTIAL');
-  }
-
-  protected groupedLikesCount(entry: DiaryGroupedGridEntry): number {
-    return entry.memberEntries.reduce((total, member) => total + member.likesCount, 0);
-  }
-
-  protected groupedCommentsCount(entry: DiaryGroupedGridEntry): number {
-    return entry.memberEntries.reduce((total, member) => total + member.commentsCount, 0);
-  }
-
-  protected groupedDate(entry: DiaryGroupedGridEntry): string {
-    return this.reviewWatchedDate(entry);
-  }
-
-  protected groupedLabel(entry: DiaryGroupedGridEntry): string {
-    return [this.groupedTitle(entry), this.groupedTypeLabel(entry), this.groupedMetadata(entry), this.groupedRuntimeLabel(entry), this.groupedDate(entry)]
-      .filter(Boolean).join(', ');
   }
 
   protected title(entry: HomeRecentlyWatched): string {
@@ -828,22 +669,17 @@ export class DiaryComponent implements OnDestroy {
     return score ? `${this.homeCopy.tmdbRating}: ${score}` : '';
   }
 
-  protected posterActionsFor(entry: DiaryTimelineEntry): readonly ContentImageAction[] {
+  protected posterActionsFor(entry: DiaryGridEntry): readonly ContentImageAction[] {
     const records = this.actionRecords(entry);
-    const ratingRecords = records.filter((record) => !this.isSeriesOrSeason(record.content.type) || this.isCurrentRatingPass(record));
-    const canEditEntryRating = this.isGroupedEntry(entry) || !this.isSeriesOrSeason(entry.content.type)
-      || this.isCurrentRatingPass(entry);
-    const hasRating = this.isGroupedEntry(entry)
-      ? ratingRecords.some((record) => record.score !== null)
-      : canEditEntryRating && (entry.derivedCompletion ? entry.score !== null : records.some((record) => record.score !== null));
-    const hasWatched = this.isGroupedEntry(entry)
-      ? records.some((record) => record.reviewSource === 'DIARY' || (record.watchNumber ?? 0) > 0)
-      : entry.derivedCompletion ? (entry.watchNumber ?? 0) > 0
-        : records.some((record) => record.reviewSource === 'DIARY' || (record.watchNumber ?? 0) > 0);
+    const canEditEntryRating = !this.isSeriesOrSeason(entry.content.type) || this.isCurrentRatingPass(entry);
+    const hasRating = canEditEntryRating
+      && (entry.derivedCompletion ? entry.score !== null : records.some((record) => record.score !== null));
+    const hasWatched = entry.derivedCompletion ? (entry.watchNumber ?? 0) > 0
+      : records.some((record) => record.reviewSource === 'DIARY' || (record.watchNumber ?? 0) > 0);
     const actions: ContentImageAction[] = [];
     if (hasRating) {
       actions.push({ id: 'edit-rating', label: this.copy.editRatingAction, icon: 'star' });
-    } else if (hasWatched && (this.isGroupedEntry(entry) ? ratingRecords.length > 0 : canEditEntryRating)) {
+    } else if (hasWatched && canEditEntryRating) {
       actions.push({ id: 'rate', label: this.homeCopy.rate, icon: 'star' });
     }
     if (hasWatched) {
@@ -857,14 +693,14 @@ export class DiaryComponent implements OnDestroy {
         id: 'remove-history',
         label: this.copy.removeHistoryAction,
         icon: 'trash',
-        disabled: this.isReviewsPage || records.length === 0 || (!this.isGroupedEntry(entry) && !!entry.derivedCompletion)
+        disabled: this.isReviewsPage || records.length === 0 || !!entry.derivedCompletion
           || records.some((record) => record.reviewSource !== 'DIARY'),
       },
     );
     return actions;
   }
 
-  protected listTargetForEntry(entry: DiaryTimelineEntry): ContentListTarget | null {
+  protected listTargetForEntry(entry: DiaryGridEntry): ContentListTarget | null {
     const record = this.representativeEntry(entry);
     const content = record?.content;
     if (!content) return null;
@@ -879,14 +715,14 @@ export class DiaryComponent implements OnDestroy {
     return null;
   }
 
-  protected handlePosterAction(entry: DiaryTimelineEntry, selection: ContentImageActionSelection): void {
+  protected handlePosterAction(entry: DiaryGridEntry, selection: ContentImageActionSelection): void {
     const target = this.representativeEntry(entry);
     if (selection.action.id === 'watch-again') {
       this.openWatchAgainDialog(entry, selection.event);
       return;
     }
     if (selection.action.id === 'rate' || selection.action.id === 'edit-rating') {
-      const ratingTarget = !this.isGroupedEntry(entry) && entry.derivedCompletion
+      const ratingTarget = entry.derivedCompletion
         ? entry
         : this.actionRecords(entry).find((record) => (!this.isSeriesOrSeason(record.content.type) || this.isCurrentRatingPass(record))
           && record.score !== null)
@@ -896,7 +732,7 @@ export class DiaryComponent implements OnDestroy {
       return;
     }
     if (selection.action.id === 'share-review') {
-      const shareTarget = !this.isGroupedEntry(entry) && entry.derivedCompletion ? entry : target;
+      const shareTarget = entry.derivedCompletion ? entry : target;
       if (!shareTarget) return;
       const actionButton = selection.event.currentTarget as HTMLElement;
       this.shareReviewOpener.set(actionButton.closest('app-content-image-actions')?.querySelector<HTMLElement>('.content-menu-trigger') ?? null);
@@ -906,7 +742,7 @@ export class DiaryComponent implements OnDestroy {
     if (selection.action.id === 'remove-history') this.removeHistory(entry);
   }
 
-  private openWatchAgainDialog(entry: DiaryTimelineEntry, event: MouseEvent): void {
+  private openWatchAgainDialog(entry: DiaryGridEntry, event: MouseEvent): void {
     if (this.diaryActionPending()) return;
     const records = this.actionRecords(entry);
     if (!this.derivedRewatchContent(entry) && !records.some((record) => this.canRewatchRecord(record))) return;
@@ -936,25 +772,17 @@ export class DiaryComponent implements OnDestroy {
     }));
   }
 
-  protected watchAgainUsesSeriesBulkDialog(entry: DiaryTimelineEntry): boolean {
-    return this.isGroupedEntry(entry)
-      || ['SERIES', 'SEASON'].includes((entry.content.type ?? '').toUpperCase());
+  protected watchAgainUsesSeriesBulkDialog(entry: DiaryGridEntry): boolean {
+    return ['SERIES', 'SEASON'].includes((entry.content.type ?? '').toUpperCase());
   }
 
-  protected watchAgainBulkScope(entry: DiaryTimelineEntry): 'SERIES' | 'SEASON' {
-    if (this.isGroupedEntry(entry)) return entry.groupType === 'SERIES' ? 'SERIES' : 'SEASON';
+  protected watchAgainBulkScope(entry: DiaryGridEntry): 'SERIES' | 'SEASON' {
     return entry.content.type?.toUpperCase() === 'SEASON' ? 'SEASON' : 'SERIES';
   }
 
-  protected watchAgainBulkEpisodeCount(entry: DiaryTimelineEntry): number | null {
-    if (this.isGroupedEntry(entry)) return entry.episodeCount;
+  protected watchAgainBulkEpisodeCount(entry: DiaryGridEntry): number | null {
     const records = this.actionRecords(entry);
     return records.length || null;
-  }
-
-  protected watchAgainBulkNote(entry: DiaryTimelineEntry): string | null {
-    if (!this.isGroupedEntry(entry)) return null;
-    return `Os ${new Intl.NumberFormat('pt-BR').format(entry.episodeCount)} episódios selecionados serão adicionados novamente ao seu Diário.`;
   }
 
   protected saveWatchAgainBulk(submission: SeriesBulkWatchSubmission): void {
@@ -996,30 +824,11 @@ export class DiaryComponent implements OnDestroy {
     }));
   }
 
-  protected watchAgainBulkTitle(entry: DiaryTimelineEntry): string {
+  protected watchAgainBulkTitle(entry: DiaryGridEntry): string {
     return `Registrar ${this.watchAgainTitle(entry)} novamente`;
   }
 
-  private postWatchRatingTargetFor(entry: DiaryTimelineEntry, returnFocusTarget = this.watchAgainOpener()): PostWatchRatingTarget | null {
-    if (this.isGroupedEntry(entry)) {
-      if (!entry.ratingContentId) return null;
-      if (entry.groupType === 'SERIES') {
-        return {
-          type: 'SERIES',
-          contentId: entry.ratingContentId,
-          title: this.groupedTitle(entry),
-          subtitle: this.watchAgainSubtitle(entry),
-          returnFocusTarget,
-        };
-      }
-      return entry.groupType === 'SEASON' && entry.seasonNumbers.length === 1 ? {
-        type: 'SEASON',
-        contentId: entry.ratingContentId,
-        title: this.groupedTitle(entry),
-        subtitle: this.watchAgainSubtitle(entry),
-        returnFocusTarget,
-      } : null;
-    }
+  private postWatchRatingTargetFor(entry: DiaryGridEntry, returnFocusTarget = this.watchAgainOpener()): PostWatchRatingTarget | null {
     if (entry.content.type !== 'SERIES' && entry.content.type !== 'SEASON') return null;
     if (!entry.content.id) return null;
     return {
@@ -1036,7 +845,7 @@ export class DiaryComponent implements OnDestroy {
     this.load(true);
   }
 
-  protected watchAgainBulkSubtitle(entry: DiaryTimelineEntry): string {
+  protected watchAgainBulkSubtitle(entry: DiaryGridEntry): string {
     const count = this.watchAgainBulkEpisodeCount(entry);
     return [this.watchAgainSubtitle(entry), count ? `${new Intl.NumberFormat('pt-BR').format(count)} episódios` : null]
       .filter(Boolean).join(' · ');
@@ -1266,17 +1075,16 @@ export class DiaryComponent implements OnDestroy {
       : entry.card?.releaseYear ? String(entry.card.releaseYear) : this.typeLabel(entry);
   }
 
-  protected watchAgainTitle(entry: DiaryTimelineEntry): string {
-    return this.isGroupedEntry(entry) ? this.groupedTitle(entry) : this.title(entry);
+  protected watchAgainTitle(entry: DiaryGridEntry): string {
+    return this.title(entry);
   }
 
-  protected watchAgainSubtitle(entry: DiaryTimelineEntry): string {
-    if (this.isGroupedEntry(entry)) return this.groupedTypeLabel(entry);
+  protected watchAgainSubtitle(entry: DiaryGridEntry): string {
     if (entry.content.type === 'EPISODE') return [this.episodeCoordinates(entry), this.episodeTitle(entry)].filter(Boolean).join(' · ');
     return entry.card?.releaseYear ? String(entry.card.releaseYear) : this.typeLabel(entry);
   }
 
-  protected watchAgainAllowsRating(entry: DiaryTimelineEntry): boolean {
+  protected watchAgainAllowsRating(entry: DiaryGridEntry): boolean {
     if (this.watchAgainUsesSeriesBulkDialog(entry)) return false;
     return this.actionRecords(entry).every((record) => {
       const type = (record.content.type ?? '').toUpperCase();
@@ -1284,11 +1092,11 @@ export class DiaryComponent implements OnDestroy {
     });
   }
 
-  protected watchAgainRatingType(entry: DiaryTimelineEntry): 'MOVIE' | 'EPISODE' {
+  protected watchAgainRatingType(entry: DiaryGridEntry): 'MOVIE' | 'EPISODE' {
     return this.actionRecords(entry)[0]?.content.type === 'EPISODE' ? 'EPISODE' : 'MOVIE';
   }
 
-  protected watchAgainFriends(entry: DiaryTimelineEntry): RatingDialogCompanion[] {
+  protected watchAgainFriends(entry: DiaryGridEntry): RatingDialogCompanion[] {
     const friends = new Map<string, RatingDialogCompanion>();
     for (const record of this.actionRecords(entry)) {
       for (const person of record.companions) {
@@ -1321,44 +1129,16 @@ export class DiaryComponent implements OnDestroy {
     this.shareReviewOpener.set(null);
   }
 
-  private actionRecords(entry: DiaryTimelineEntry): DiaryGridEntry[] {
-    if (this.isGroupedEntry(entry)) return entry.memberEntries;
+  private actionRecords(entry: DiaryGridEntry): DiaryGridEntry[] {
     if (entry.derivedCompletion) return entry.sourceEntries ?? [];
     return [entry];
   }
 
-  private representativeEntry(entry: DiaryTimelineEntry): DiaryGridEntry | null {
-    if (!this.isGroupedEntry(entry)) {
-      if (entry.derivedCompletion) {
-        return entry.sourceEntries?.find(record => Boolean(record.comment?.trim()) || record.score !== null)
-          ?? entry.sourceEntries?.[0]
-          ?? null;
-      }
-      return entry;
-    }
-    return entry.memberEntries.find(record => Boolean(record.comment?.trim()) || record.score !== null)
-      ?? entry.memberEntries[0]
-      ?? {
-        id: entry.id,
-        reviewSource: 'DIARY',
-        seriesCustomPosterUrl: entry.seriesCustomPosterUrl,
-        seriesPosterPath: entry.seriesPosterPath,
-        content: { id: null, tmdbId: entry.content.tmdbId, type: 'SERIES', seriesTmdbId: entry.content.seriesTmdbId, seasonNumber: null, episodeNumber: null, runtimeMinutes: entry.totalRuntimeMinutes },
-        watchedDate: entry.watchedDate,
-        watchNumber: entry.watchNumber ?? 1,
-        customPosterUrl: null,
-        seriesTitle: entry.seriesTitle,
-        companions: [],
-        watchedWithIds: [],
-        companionProfilePictures: [],
-        card: null,
-        score: entry.score,
-        likesCount: 0,
-        likedByMe: false,
-        commentsCount: 0,
-        comment: null,
-        watchedInTheater: entry.watchedInTheater,
-      };
+  private representativeEntry(entry: DiaryGridEntry): DiaryGridEntry | null {
+    if (!entry.derivedCompletion) return entry;
+    return entry.sourceEntries?.find(record => Boolean(record.comment?.trim()) || record.score !== null)
+      ?? entry.sourceEntries?.[0]
+      ?? null;
   }
 
   private canRewatchRecord(entry: DiaryGridEntry): boolean {
@@ -1370,8 +1150,8 @@ export class DiaryComponent implements OnDestroy {
     return false;
   }
 
-  private derivedRewatchContent(entry: DiaryTimelineEntry): SeriesDiaryBulkRequest['content'] | null {
-    if (this.isGroupedEntry(entry) || !entry.derivedCompletion || (entry.sourceEntries?.length ?? 0) > 0) return null;
+  private derivedRewatchContent(entry: DiaryGridEntry): SeriesDiaryBulkRequest['content'] | null {
+    if (!entry.derivedCompletion || (entry.sourceEntries?.length ?? 0) > 0) return null;
     const { type, tmdbId, seriesTmdbId, seasonNumber } = entry.content;
     const seriesId = tmdbId || seriesTmdbId;
     if (type === 'SERIES' && seriesId) return { type, tmdbId: seriesId };
@@ -1415,7 +1195,7 @@ export class DiaryComponent implements OnDestroy {
     return this.contentApi.createBulkSeriesDiaryEntry(request, this.bulkRewatchRetryKey.key);
   }
 
-  private async removeHistory(entry: DiaryTimelineEntry): Promise<void> {
+  private async removeHistory(entry: DiaryGridEntry): Promise<void> {
     if (this.diaryActionPending()) return;
     const records = this.actionRecords(entry).filter(record => record.reviewSource === 'DIARY');
     if (!records.length) return;
@@ -1557,9 +1337,8 @@ export class DiaryComponent implements OnDestroy {
       to: this.dateTo() || null,
       scoreFrom: this.ratingMin() === 1 ? null : this.ratingMin(),
       scoreTo: this.ratingMax() === 10 ? null : this.ratingMax(),
-      theater: this.theaterOnly() ? 'true' : null,
+      theater: this.isReviewsPage && this.theaterOnly() ? 'true' : null,
     }, true);
-    this.reloadServerPage(this.page());
   }
 
   private reloadServerPage(pageNumber: number): void {
@@ -1615,11 +1394,11 @@ export class DiaryComponent implements OnDestroy {
   }
 
 
-  private filteredTimelineEntries(): DiaryTimelineEntry[] {
+  private filteredTimelineEntries(): DiaryGridEntry[] {
     return filterDiaryEntries(this.diaryEntries(), this.activeDiaryFilters(), true);
   }
 
-  private groupByDay(entries: DiaryTimelineEntry[]): DiaryDayGroup[] {
+  private groupByDay(entries: DiaryGridEntry[]): DiaryDayGroup[] {
     const map = new Map<string, DiaryDayGroup>();
     for (const entry of entries) {
       const day = localDiaryDay(entry.watchedDate);

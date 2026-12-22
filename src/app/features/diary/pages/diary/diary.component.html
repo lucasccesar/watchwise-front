@@ -90,8 +90,8 @@
             <div id="diary-rating-menu" class="diary-filter-menu diary-rating-menu" role="group" [attr.aria-label]="copy.ratingFilter.replace('{value}', '')" data-ww-menu>
               <div class="diary-rating-heading"><strong>{{ copy.ratingRangeTitle }}</strong><span class="diary-rating-current"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.283 3.453C11.513 2.986 11.628 2.753 11.785 2.678C11.921 2.613 12.079 2.613 12.216 2.678C12.372 2.753 12.487 2.986 12.717 3.453L14.904 7.883C14.972 8.021 15.006 8.09 15.056 8.143C15.1 8.191 15.153 8.229 15.211 8.256C15.278 8.287 15.354 8.298 15.506 8.321L20.397 9.035C20.912 9.111 21.169 9.148 21.288 9.274C21.391 9.383 21.44 9.533 21.42 9.682C21.398 9.853 21.211 10.035 20.839 10.398L17.3 13.844C17.19 13.951 17.135 14.005 17.1 14.069C17.068 14.125 17.048 14.187 17.04 14.251C17.031 14.323 17.044 14.399 17.07 14.551L17.905 19.417C17.993 19.93 18.037 20.187 17.954 20.339C17.882 20.472 17.754 20.564 17.606 20.592C17.436 20.623 17.206 20.502 16.745 20.26L12.372 17.96C12.236 17.888 12.168 17.853 12.097 17.839C12.034 17.826 11.968 17.826 11.905 17.839C11.833 17.853 11.765 17.888 11.629 17.96L7.256 20.26C6.795 20.502 6.565 20.623 6.395 20.592C6.247 20.564 6.119 20.472 6.047 20.339C5.964 20.187 6.008 19.93 6.096 19.417L6.931 14.551C6.957 14.399 6.97 14.323 6.961 14.251C6.953 14.187 6.933 14.125 6.901 14.069C6.866 14.005 6.811 13.951 6.701 13.844L3.162 10.398C2.79 10.035 2.603 9.853 2.581 9.682C2.561 9.533 2.61 9.383 2.713 9.274C2.832 9.148 3.089 9.111 3.604 9.035L8.495 8.321C8.647 8.298 8.723 8.287 8.79 8.256C8.848 8.229 8.901 8.191 8.945 8.143C8.995 8.09 9.029 8.021 9.097 7.883L11.283 3.453Z" fill="#F59E0B" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round" /></svg>{{ ratingSummary() }}</span></div>
               <div class="diary-rating-slider" [style.--range-start]="((ratingMin() - 1) / 9 * 100) + '%'" [style.--range-end]="((ratingMax() - 1) / 9 * 100) + '%'" (pointerdown)="startRatingDrag($event)" (pointermove)="moveRatingDrag($event)" (pointerup)="endRatingDrag($event)" (pointercancel)="endRatingDrag($event)" (lostpointercapture)="endRatingDrag($event)">
-                <input data-rating-handle="min" type="range" min="1" max="10" step="1" [value]="ratingMin()" [attr.aria-label]="copy.minimumRating" [attr.aria-valuemax]="ratingMax()" (input)="updateRating('min', $event)" />
-                <input data-rating-handle="max" type="range" min="1" max="10" step="1" [value]="ratingMax()" [attr.aria-label]="copy.maximumRating" [attr.aria-valuemin]="ratingMin()" (input)="updateRating('max', $event)" />
+                <input data-rating-handle="min" type="range" min="1" max="10" step="1" [value]="ratingMin()" [attr.aria-label]="copy.minimumRating" [attr.aria-valuemax]="ratingMax()" (input)="updateRating('min', $event)" (change)="commitRatingFilter()" />
+                <input data-rating-handle="max" type="range" min="1" max="10" step="1" [value]="ratingMax()" [attr.aria-label]="copy.maximumRating" [attr.aria-valuemin]="ratingMin()" (input)="updateRating('max', $event)" (change)="commitRatingFilter()" />
               </div>
               <div class="diary-rating-scale" aria-hidden="true">@for (value of ratingScale; track value) { <span>{{ value }}</span> }</div>
               @if (ratingApplied()) { <button type="button" class="diary-reset-rating" (click)="resetRating()" data-ww-menu-item>{{ copy.resetRating }}</button> }
@@ -123,7 +123,6 @@
             </div>
           }
         </div>
-        <button type="button" class="diary-filter-button diary-theater-filter-button" [class.diary-filter-button-active]="theaterOnly()" [attr.aria-pressed]="theaterOnly()" (click)="toggleTheaterFilter()" data-ww-select-trigger><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2h20v-2a3 3 0 0 1 0-6V7H2v2Zm11 0v1m0 2v1m0 2v1"/></svg>{{ copy.watchedInTheaters }}</button>
         </div>
         <button type="button" class="diary-collapse-button" [attr.aria-label]="grouped() ? copy.ungroupDays : copy.groupByDay" [attr.title]="grouped() ? copy.ungroupDays : copy.groupByDay" [attr.aria-pressed]="!grouped()" (click)="toggleGrouping()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="grouped() ? 'M4 12h16M12 3v7m-4-4 4 4 4-4M12 21v-7m-4 4 4-4 4 4' : 'M4 12h16M12 10V3m-4 4 4-4 4 4M12 14v7m-4-4 4 4 4-4'" /></svg></button>
       </div>
@@ -289,64 +288,6 @@
           }
             <div class="diary-entry-grid">
               @for (entry of group.entries; track entry.id) {
-                @if (isGroupedEntry(entry)) {
-                  @let route = groupedRoute(entry);
-                  @let image = groupedPoster(entry);
-                  @let backdrop = groupedBackdrop(entry);
-                  @let runtime = groupedRuntimeLabel(entry);
-                  @let metadataParts = groupedMetadataParts(entry);
-                  @let scrimStops = groupedScrimStops(metadataParts);
-                  <div class="diary-grouped-card">
-                    <article class="diary-grouped-entry" [attr.aria-label]="groupedLabel(entry)">
-                      @if (backdrop) {
-                        <div class="diary-grouped-summary-backdrop" [style.background-image]="safeCssUrl(backdrop)" aria-hidden="true"></div>
-                        <div class="diary-grouped-summary-scrim"
-                          [style.--diary-grouped-scrim-top-opacity]="scrimStops.topOpacity"
-                          [style.--diary-grouped-scrim-soft-position]="scrimStops.softPosition"
-                          [style.--diary-grouped-scrim-soft-opacity]="scrimStops.softOpacity"
-                          [style.--diary-grouped-scrim-strong-position]="scrimStops.strongPosition"
-                          [style.--diary-grouped-scrim-opaque-position]="scrimStops.opaquePosition"
-                          aria-hidden="true"></div>
-                      }
-                      <div class="diary-grouped-media">
-                        <a class="diary-entry-poster diary-grouped-poster content-image-card" [routerLink]="route" [attr.aria-label]="groupedTitle(entry)" [class.diary-entry-link-disabled]="!route">
-                          @if (image) { <img [src]="image" alt="" loading="lazy" /> }
-                          @else { <span class="diary-entry-poster-empty">{{ groupedTitle(entry) }}</span> }
-                          <span class="diary-entry-type"
-                            [class.diary-entry-type--season]="entry.groupType === 'SEASON'"
-                            [class.diary-entry-type--series]="entry.groupType === 'SERIES'">
-                            <span aria-hidden="true"></span>{{ groupedTypeLabel(entry) }}
-                          </span>
-                          @if (!grouped()) {
-                            <span class="diary-entry-watched-date" [attr.aria-label]="copy.watchedOn.replace('{date}', groupedDate(entry))" [attr.title]="copy.watchedOn.replace('{date}', groupedDate(entry))">{{ groupedDate(entry) }}</span>
-                          }
-                        </a>
-                        <div class="diary-entry-engagement diary-grouped-engagement">
-                          <div class="diary-entry-indicators">
-                            @if (groupedHasReview(entry)) { <span class="diary-entry-indicator" [attr.aria-label]="copy.reviewIndicator" [attr.title]="copy.reviewIndicator"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg></span> }
-                            @if (entry.watchNumber !== null && entry.watchNumber > 1) { <span class="diary-entry-indicator" [attr.aria-label]="copy.rewatchIndicator" [attr.title]="copy.rewatchIndicator"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-4L3 9" /><path d="M3 4v5h5M4 13a8 8 0 0 0 14.7 4L21 15" /><path d="M21 20v-5h-5" /></svg></span> }
-                            @if (entry.watchedInTheater === true) { <span class="diary-entry-indicator" [attr.aria-label]="copy.watchedInTheaters" [attr.title]="copy.watchedInTheaters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2h20v-2a3 3 0 0 1 0-6V7H2v2Zm11 0v1m0 2v1m0 2v1" /></svg></span> }
-                            @if (groupedHasPartial(entry)) { <span class="diary-entry-partial">{{ copy.partial }}</span> }
-                          </div>
-                          <div class="diary-entry-social">
-                            <span class="diary-like-count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg>{{ groupedLikesCount(entry) }}</span>
-                            <span class="diary-comment-count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" /></svg>{{ groupedCommentsCount(entry) }}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div class="diary-grouped-summary">
-                        <div class="diary-grouped-metadata">
-                          @for (part of metadataParts; track $index) { <p>{{ part }}</p> }
-                        </div>
-                      </div>
-                    </article>
-                    <app-content-image-actions [optionsLabel]="homeCopy.contentOptions" [listTarget]="listTargetForEntry(entry)" [actions]="posterActionsFor(entry)" (actionSelected)="handlePosterAction(entry, $event)" />
-                    <div class="diary-entry-title-row diary-grouped-footer">
-                      <a class="diary-grouped-title" [routerLink]="route" [class.diary-entry-link-disabled]="!route">{{ groupedTitle(entry) }}</a>
-                      @if (runtime) { <span class="diary-entry-title-meta diary-grouped-runtime">{{ runtime }}</span> }
-                    </div>
-                  </div>
-                } @else {
                 @let route = contentRoute(entry);
                 @let image = poster(entry);
                 <a class="diary-entry-link" [routerLink]="route" [state]="episodeNavigationState(entry.content.type, entry.content.id)" [attr.aria-label]="entryLabel(entry)" [class.diary-entry-link-disabled]="!route">
@@ -413,7 +354,6 @@
                     }
                   </div>
                 </a>
-                }
               }
             </div>
         </section>
@@ -437,7 +377,6 @@
       [subtitle]="watchAgainBulkSubtitle(entry)"
       [scope]="watchAgainBulkScope(entry)"
       [episodeCount]="watchAgainBulkEpisodeCount(entry)"
-      [noteText]="watchAgainBulkNote(entry)"
       [isRewatch]="true"
       [saving]="watchAgainSaving()"
       [returnFocusTarget]="watchAgainOpener()"

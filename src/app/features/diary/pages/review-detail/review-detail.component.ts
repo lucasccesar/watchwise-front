@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map, switchMap, type Subscription } from 'rxjs';
+import { Subscription, finalize, map, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import {
   ContentApiService,
@@ -46,6 +46,7 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   private readonly toasts = inject(ToastNotificationsService);
   protected readonly entry = signal<DiaryEntryRecord | null>(null);
   protected readonly comments = signal<ContentComment[]>([]);
+  protected readonly commentsById = computed(() => new Map(this.comments().map(comment => [comment.id, comment])));
   protected readonly commentThreads = computed<ReviewCommentThread[]>(() => {
     const comments = this.comments();
     const commentsById = new Map(comments.map((comment) => [comment.id, comment]));
@@ -231,11 +232,16 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   private commentsRequest?: Subscription;
   private commentWrite?: Subscription;
   private entryRequest?: Subscription;
+  private auxiliaryRequests = new Subscription();
+  private reviewLikeBusy = false;
+  private readonly busyCommentLikeIds = new Set<string>();
   private readonly routeSubscription: Subscription;
 
   constructor() {
-    this.openReviewEditorAfterLoad = this.router.getCurrentNavigation()?.extras.state?.['openReviewEditor'] === true;
-    this.routeSubscription = this.route.paramMap.subscribe((params) => this.load(params.get('entryId') ?? ''));
+    this.routeSubscription = this.route.paramMap.subscribe((params) => {
+      this.openReviewEditorAfterLoad = this.router.getCurrentNavigation()?.extras.state?.['openReviewEditor'] === true;
+      this.load(params.get('entryId') ?? '');
+    });
   }
 
   ngOnDestroy(): void {
@@ -243,6 +249,7 @@ export class DiaryReviewDetailComponent implements OnDestroy {
     this.entryRequest?.unsubscribe();
     this.commentsRequest?.unsubscribe();
     this.commentWrite?.unsubscribe();
+    this.auxiliaryRequests.unsubscribe();
   }
 
   protected posterUrl(): string | null {
@@ -317,23 +324,21 @@ export class DiaryReviewDetailComponent implements OnDestroy {
 
   protected toggleReviewLike(): void {
     const entry = this.entry();
-    if (!entry) return;
+    if (!entry || this.reviewLikeBusy) return;
+    this.reviewLikeBusy = true;
     const nextLiked = !entry.likedByMe;
-    this.entry.update((current) => current ? {
-      ...current,
-      likedByMe: nextLiked,
-      likesCount: Math.max(0, (current.likesCount ?? 0) + (nextLiked ? 1 : -1)),
-    } : current);
-    this.api.setReviewLike(entry.id, 'DIARY', nextLiked).subscribe({
+    this.auxiliaryRequests.add(this.api.setReviewLike(entry.id, 'DIARY', nextLiked).pipe(
+      finalize(() => { this.reviewLikeBusy = false; }),
+    ).subscribe({
+      next: () => this.entry.update((current) => current?.id === entry.id ? {
+        ...current,
+        likedByMe: nextLiked,
+        likesCount: Math.max(0, (current.likesCount ?? 0) + (nextLiked ? 1 : -1)),
+      } : current),
       error: (error: unknown) => {
-        this.entry.update((current) => current ? {
-          ...current,
-          likedByMe: !nextLiked,
-          likesCount: Math.max(0, (current.likesCount ?? 0) + (nextLiked ? -1 : 1)),
-        } : current);
-        this.toasts.error(this.requestError(error));
+        if (this.entry()?.id === entry.id) this.toasts.error(this.requestError(error));
       },
-    });
+    }));
   }
 
   protected canEditReview(): boolean {
@@ -411,7 +416,7 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   }
 
   protected replyTargetName(comment: ContentComment): string {
-    const parent = this.comments().find((item) => item.id === comment.parentCommentId);
+    const parent = this.commentsById().get(comment.parentCommentId ?? '');
     return parent?.user.name || parent?.user.username || 'comentário';
   }
 
@@ -428,15 +433,17 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   }
 
   protected toggleCommentLike(comment: ContentComment): void {
+    if (this.busyCommentLikeIds.has(comment.id)) return;
+    this.busyCommentLikeIds.add(comment.id);
     const liked = !comment.likedByMe;
-    this.comments.update((items) => items.map((item) => item.id === comment.id
-      ? { ...item, likedByMe: liked, likesCount: Math.max(0, item.likesCount + (liked ? 1 : -1)) }
-      : item));
-    this.api.setCommentLike(comment.id, liked).subscribe({
-      error: () => this.comments.update((items) => items.map((item) => item.id === comment.id
-        ? { ...item, likedByMe: !liked, likesCount: Math.max(0, item.likesCount + (liked ? -1 : 1)) }
+    this.auxiliaryRequests.add(this.api.setCommentLike(comment.id, liked).pipe(
+      finalize(() => this.busyCommentLikeIds.delete(comment.id)),
+    ).subscribe({
+      next: () => this.comments.update((items) => items.map((item) => item.id === comment.id
+        ? { ...item, likedByMe: liked, likesCount: Math.max(0, item.likesCount + (liked ? 1 : -1)) }
         : item)),
-    });
+      error: (error: unknown) => this.toasts.error(this.requestError(error)),
+    }));
   }
 
   protected startReply(comment: ContentComment): void {
@@ -531,6 +538,8 @@ export class DiaryReviewDetailComponent implements OnDestroy {
     this.entryRequest?.unsubscribe();
     this.commentsRequest?.unsubscribe();
     this.commentWrite?.unsubscribe();
+    this.auxiliaryRequests.unsubscribe();
+    this.auxiliaryRequests = new Subscription();
     this.entry.set(null);
     this.reviewerProfile.set(null);
     this.parentTitle.set('');
@@ -556,17 +565,20 @@ export class DiaryReviewDetailComponent implements OnDestroy {
         this.status.set('ready');
         const currentUserId = this.currentUser()?.id;
         if (entry.userId && entry.userId !== currentUserId) {
-          this.profileApi.getUser(entry.userId).subscribe({
+          this.auxiliaryRequests.add(this.profileApi.getUser(entry.userId).subscribe({
             next: (profile) => {
               if (this.entry()?.id === entry.id) this.reviewerProfile.set(profile);
             },
-          });
+            error: () => { /* Keep the profile data already available on the entry. */ },
+          }));
         }
         this.loadBackdrop(entry);
         this.loadComments(entry.id, 1);
         if (this.openReviewEditorAfterLoad) {
           this.openReviewEditorAfterLoad = false;
-          queueMicrotask(() => this.openReviewEditor());
+          queueMicrotask(() => {
+            if (this.entry()?.id === entry.id && !this.routeSubscription.closed) this.openReviewEditor();
+          });
         }
       },
       error: (error: unknown) => {
@@ -577,11 +589,13 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   }
 
   private loadComments(entryId: string, page: number): void {
+    this.commentsRequest?.unsubscribe();
     if (page === 1) this.commentsStatus.set('loading');
     this.commentsLoadingMore.set(page > 1);
     this.commentError.set('');
     this.commentsRequest = this.api.getDiaryComments(entryId, page).subscribe({
       next: (result) => {
+        if (this.entry()?.id !== entryId) return;
         const published = this.comments().filter(comment => this.locallyPublishedCommentIds.has(comment.id));
         const previouslyLoaded = page === 1 ? [] : this.comments().filter(comment => !this.locallyPublishedCommentIds.has(comment.id));
         const merged = new Map(previouslyLoaded.map(comment => [comment.id, comment]));
@@ -596,6 +610,7 @@ export class DiaryReviewDetailComponent implements OnDestroy {
         this.commentsStatus.set('ready');
       },
       error: (error: unknown) => {
+        if (this.entry()?.id !== entryId) return;
         this.commentError.set(this.requestError(error));
         this.commentsLoadingMore.set(false);
         if (this.commentsPage === 0) this.commentsStatus.set('error');
@@ -610,7 +625,7 @@ export class DiaryReviewDetailComponent implements OnDestroy {
       ? ref.seriesTmdbId
       : ref.type === 'SERIES' || ref.type === 'SEASON' ? ref.seriesTmdbId || ref.tmdbId : null;
     if (seriesTmdbId) {
-      this.api.createSeriesReference(seriesTmdbId).pipe(
+      this.auxiliaryRequests.add(this.api.createSeriesReference(seriesTmdbId).pipe(
         switchMap((series) => this.api.getBackdropDetails(series.id).pipe(
           map((details) => details.contentId === series.id && details.type === 'SERIES' ? details : null),
         )),
@@ -621,24 +636,29 @@ export class DiaryReviewDetailComponent implements OnDestroy {
           this.setBackdrop(details.backdropPath);
         },
         error: () => { /* The record remains available without parent metadata. */ },
-      });
+      }));
       return;
     }
     if (ref.type === 'MOVIE') {
       if (!ref.id) return;
 
-      this.api.getBackdropDetails(ref.id).subscribe({
+      this.auxiliaryRequests.add(this.api.getBackdropDetails(ref.id).subscribe({
         next: (details) => {
           if (this.entry()?.id === entry.id && details.contentId === ref.id && details.type === 'MOVIE') {
             this.setBackdrop(details.backdropPath);
           }
         },
         error: () => { /* The record and its poster are available without a backdrop. */ },
-      });
+      }));
       return;
     }
     if (ref.id) {
-      this.api.getPage(ref.id).subscribe({ next: (page) => this.setBackdrop(page.details.backdropPath) });
+      this.auxiliaryRequests.add(this.api.getPage(ref.id).subscribe({
+        next: (page) => {
+          if (this.entry()?.id === entry.id) this.setBackdrop(page.details.backdropPath);
+        },
+        error: () => { /* Keep the poster when the backdrop is unavailable. */ },
+      }));
     }
   }
 

@@ -6,11 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
+import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
 import { DiaryApiService } from '../../data-access/diary-api.service';
 import { DiaryComponent } from './diary.component';
 
 function diary(reviews = false) {
+  const navigation = createQueryNavigation();
   const emptyPage = { content: [], page: 1, size: 15, totalElements: 0, totalPages: 1, hasNext: false };
   const api = {
     getReviewsSummary: vi.fn(() => of({
@@ -25,13 +27,13 @@ function diary(reviews = false) {
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     ConfirmationDialogService,
     { provide: ContentApiService, useValue: contentApi },
-    { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } }, queryParamMap: of(convertToParamMap({})) } },
+    { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } }, queryParamMap: navigation.queryParamMap } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer', username: 'viewer' }) } },
     { provide: DiaryApiService, useValue: api },
-    { provide: Router, useValue: { navigateByUrl: vi.fn(), navigate: vi.fn() } },
+    { provide: Router, useValue: navigation },
   ] });
   const page = runInInjectionContext(injector, () => new DiaryComponent()) as any;
-  return { page, api, contentApi };
+  return { page, api, contentApi, navigation };
 }
 const input = (value: string) => ({ target: { value } }) as unknown as Event;
 const records = [
@@ -49,6 +51,33 @@ function timelinePage(...items: typeof records) {
 
 describe('Diary control state', () => {
   afterEach(() => vi.useRealTimers());
+  it('waits for the committed history URL and ignores its unsupported theater filter', () => {
+    const { page, api, navigation } = diary();
+    api.getDiaryTimelinePage.mockClear();
+    navigation.navigate.mockResolvedValueOnce(true);
+    page.typeFilter.set('movies');
+    page.theaterOnly.set(true);
+    page.commitDiaryFilters();
+
+    expect(navigation.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ type: 'movies', theater: null }),
+    }));
+    expect(api.getDiaryTimelinePage).not.toHaveBeenCalled();
+
+    navigation.queryParamMap.next(convertToParamMap({ type: 'movies' }));
+    navigation.queryParamMap.next(convertToParamMap({ type: 'movies', unrelated: 'value' }));
+    expect(api.getDiaryTimelinePage).toHaveBeenCalledTimes(1);
+    expect(page.theaterOnly()).toBe(false);
+  });
+
+  it('keeps the theater filter available on the Reviews tab', () => {
+    const { page, api } = diary(true);
+    page.toggleTheaterFilter();
+    expect(api.getReviewsPage).toHaveBeenCalledTimes(2);
+    expect(api.getReviewsPage).toHaveBeenLastCalledWith('viewer', 1, 15, expect.objectContaining({
+      theaterOnly: true,
+    }));
+  });
   it.each([
     { type: 'SERIES', tmdbId: '447301' },
     { type: 'SEASON', seriesTmdbId: '447301', seasonNumber: 1 },
@@ -178,10 +207,10 @@ describe('Diary control state', () => {
     const { page, api } = diary();
     const [old, recent, unrated] = records;
     const scenarios = [
-      ['newest', 'NEWEST', [recent, unrated, old]],
       ['oldest', 'OLDEST', [old, recent, unrated]],
       ['highest', 'RATING_DESC', [old, recent, unrated]],
       ['lowest', 'RATING_ASC', [recent, old, unrated]],
+      ['newest', 'NEWEST', [recent, unrated, old]],
     ] as const;
     for (const [sort, sortBy, reply] of scenarios) {
       api.getDiaryTimelinePage.mockReturnValueOnce(of(timelinePage(...reply)));

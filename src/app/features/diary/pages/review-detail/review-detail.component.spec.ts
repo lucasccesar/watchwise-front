@@ -51,19 +51,48 @@ function openReview(firstId: string, responses: Record<string, unknown> = {}, in
     throw new Error(`GET inesperado: ${url}`);
   });
   const post = vi.fn().mockReturnValue(of({ id: 'series' }));
+  const remove = vi.fn().mockReturnValue(of(undefined));
   const profile = { getUser: vi.fn().mockReturnValue(of({ name: 'Autora' })) };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { paramMap } },
     { provide: Router, useValue: { getCurrentNavigation: () => internal ? { extras: {} } : null } },
-    { provide: ContentApiService, useValue: new ContentApiService({ get, post } as unknown as HttpClient) },
+    { provide: ContentApiService, useValue: new ContentApiService({ get, post, delete: remove } as unknown as HttpClient) },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer', name: 'Visitante' }) } },
     { provide: ProfileApiService, useValue: profile },
     { provide: ConfirmationDialogService, useValue: {} },
     { provide: ToastNotificationsService, useValue: {} },
   ] });
   const component = runInInjectionContext(injector, () => new DiaryReviewDetailComponent());
-  return { component, get, post, profile, paramMap };
+  return { component, get, post, remove, profile, paramMap };
 }
+
+describe('Operações concorrentes na resenha', () => {
+  it('blocks duplicate review and comment likes while their mutations are pending', () => {
+    const { component, remove, post } = openReview('own');
+    const pending = new Subject<void>();
+    remove.mockReturnValue(pending);
+    component['toggleReviewLike']();
+    component['toggleReviewLike']();
+    const [loaded] = component['comments']();
+    component['toggleCommentLike'](loaded);
+    component['toggleCommentLike'](component['comments']()[0]);
+
+    expect(remove.mock.calls).toEqual([['/api/v1/diary/own/like'], ['/api/v1/comments/comment/like']]);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('cancels the old backdrop when the same component opens a different entry', () => {
+    const stalePage = new Subject<{ details: { backdropPath: string } }>();
+    const { component, paramMap } = openReview('own', {
+      '/api/v1/diary/own': of({ ...review, content: { id: movieId, type: 'SEASON' } }),
+      [legacyUrl]: stalePage,
+    });
+    paramMap.next(convertToParamMap({ entryId: 'other' }));
+    expect(stalePage.observed).toBe(false);
+    stalePage.next({ details: { backdropPath: '/old.svg' } });
+    expect(component['backdrop']()).toBe(viewerBackdrop);
+  });
+});
 
 describe('Paginação de comentários em review', () => {
   const parent = { id: 'parent', user: { id: 'author' }, parentCommentId: null };
