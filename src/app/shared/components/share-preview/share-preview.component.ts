@@ -4,6 +4,11 @@ import { ToastNotificationsService } from '../toast-notifications/toast-notifica
 import { messageCatalog } from '../../i18n/messages';
 import { ModalScrollLockDirective } from '../../directives/modal-scroll-lock.directive';
 import { WATCHWISE_STAR_PATH } from '../../utils/watchwise-star';
+import { safeCssUrl } from '../../utils/safe-css-url';
+
+const cachedInterFontCss = new WeakMap<Document, Promise<string>>();
+const cachedImageDataUrls = new Map<string, Promise<string>>();
+const MAX_CACHED_IMAGE_URLS = 64;
 
 export type ShareCardKind = 'episode' | 'profile' | 'ratings-map' | 'list' | 'picks';
 export type ShareProfileContentType = 'MOVIE' | 'SERIES';
@@ -68,6 +73,7 @@ export interface ShareCardModel {
   styleUrl: './share-preview.component.css',
 })
 export class SharePreviewComponent implements OnDestroy {
+  protected readonly safeCssUrl = safeCssUrl;
   readonly model = input.required<ShareCardModel>();
   readonly shareUrl = input('');
   readonly returnFocusTarget = input<HTMLElement | null>(null);
@@ -487,7 +493,7 @@ export class SharePreviewComponent implements OnDestroy {
   protected downloadCard(): void {
     const model = this.model();
     if (model.kind === 'list') {
-      this.downloadListCard();
+      void this.downloadListCard();
       return;
     }
     if (model.kind === 'profile') {
@@ -572,12 +578,7 @@ export class SharePreviewComponent implements OnDestroy {
     const content = model.kind === 'episode' ? episodeImage : model.kind === 'ratings-map' ? scores : posterGrid;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#101115" stop-opacity=".38"/><stop offset="1" stop-color="#101115" stop-opacity=".96"/></linearGradient><filter id="blur"><feGaussianBlur stdDeviation="18"/></filter><clipPath id="avatarClip"><circle cx="92" cy="168" r="36"/></clipPath><clipPath id="episodeClip"><rect x="56" y="440" width="968" height="420" rx="16"/></clipPath><style>.meta{font:600 25px Arial,sans-serif;fill:#d7d9df}.title{font:700 52px Arial,sans-serif;fill:#fff}.body{font:400 25px Arial,sans-serif;fill:#d8d9df}.section-title{font:700 28px Arial,sans-serif;fill:#fff}.rating{font:700 34px Arial,sans-serif;fill:#ffcf49}.rating-small{font:700 18px Arial,sans-serif;fill:#ffcf49}.item-title{font:600 20px Arial,sans-serif;fill:#f3f4f6}.rank{font:700 24px Arial,sans-serif;fill:#fff}.map-score{font:700 30px Arial,sans-serif;fill:#ffd25a}.watermark{font:700 30px Arial,sans-serif;fill:#fff;letter-spacing:2px}</style></defs><rect width="1080" height="1920" fill="#17181d"/>${imageLayer}<rect width="1080" height="1920" fill="url(#shade)"/>${headerContent}${rating}${content}<text x="56" y="1780" class="watermark">ON WATCHWISE</text></svg>`;
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `watchwise-${model.kind}.svg`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    this.downloadBlob(blob, `watchwise-${model.kind}.svg`);
   }
 
   protected async copyListImage(): Promise<void> {
@@ -586,7 +587,8 @@ export class SharePreviewComponent implements OnDestroy {
     try {
       const clipboard = navigator.clipboard;
       if (!clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('clipboard-unavailable');
-      const imageBlob = await this.createListImageBlob();
+      const imageBlob = this.createListImageBlob();
+      void imageBlob.catch(() => undefined);
       await clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
       this.toasts.success(this.listCopy.imageCopied);
     } catch {
@@ -597,13 +599,24 @@ export class SharePreviewComponent implements OnDestroy {
   }
 
   private async downloadListCard(): Promise<void> {
-    const svg = await this.createPreviewSvg(this.listSharePreview?.nativeElement);
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const svg = await this.createPreviewSvg(this.listSharePreview?.nativeElement);
+      this.downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), 'watchwise-lista.svg');
+    } catch {
+      this.toasts.error(this.listCopy.copyError);
+    }
+  }
+
+  private downloadBlob(blob: Blob, filename: string): void {
     const anchor = this.document.createElement('a');
+    const url = URL.createObjectURL(blob);
     anchor.href = url;
-    anchor.download = 'watchwise-lista.svg';
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    anchor.download = filename;
+    try {
+      anchor.click();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   }
 
   protected async copyProfileCard(): Promise<void> {
@@ -612,7 +625,8 @@ export class SharePreviewComponent implements OnDestroy {
     try {
       const clipboard = navigator.clipboard;
       if (!clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('clipboard-unavailable');
-      const image = await this.createPreviewImageBlob(this.profileShareCanvas?.nativeElement);
+      const image = this.createPreviewImageBlob(this.profileShareCanvas?.nativeElement);
+      void image.catch(() => undefined);
       await clipboard.write([new ClipboardItem({ 'image/png': image })]);
       this.toasts.success(this.profileCopy.imageCopied);
     } catch {
@@ -627,13 +641,8 @@ export class SharePreviewComponent implements OnDestroy {
     this.ratingsMapDownloadPending.set(true);
     try {
       const image = await this.createPreviewImageBlob(this.ratingsMapShareCanvas?.nativeElement);
-      const url = URL.createObjectURL(image);
       const title = this.model().title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const anchor = this.document.createElement('a');
-      anchor.href = url;
-      anchor.download = `watchwise-mapa-de-notas-${title || 'serie'}.png`;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      this.downloadBlob(image, `watchwise-mapa-de-notas-${title || 'serie'}.png`);
       this.toasts.success(this.ratingsMapCopy.imageDownloaded);
     } catch {
       this.toasts.error(this.ratingsMapCopy.downloadError);
@@ -726,33 +735,82 @@ export class SharePreviewComponent implements OnDestroy {
   private async imageAsDataUrl(source: string): Promise<string> {
     const url = new URL(source, this.document.baseURI).href;
     if (url.startsWith('data:')) return url;
-    const response = await fetch(url, { mode: 'cors' });
+    if (url.startsWith('blob:')) return this.fetchDataUrl(url);
+    const existing = cachedImageDataUrls.get(url);
+    if (existing) return existing;
+
+    const image = this.fetchDataUrl(url).catch((error: unknown) => {
+      if (cachedImageDataUrls.get(url) === image) cachedImageDataUrls.delete(url);
+      throw error;
+    });
+    if (cachedImageDataUrls.size >= MAX_CACHED_IMAGE_URLS) {
+      const oldest = cachedImageDataUrls.keys().next().value;
+      if (oldest) cachedImageDataUrls.delete(oldest);
+    }
+    cachedImageDataUrls.set(url, image);
+    return image;
+  }
+
+  private async fetchDataUrl(url: string): Promise<string> {
+    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
     if (!response.ok) throw new Error('image-load-failed');
     return this.blobAsDataUrl(await response.blob());
   }
 
-  private async inlineInterFontFaces(): Promise<string> {
-    const fontLink = this.document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css2?family=Inter"]');
-    if (!fontLink) return '';
+  private inlineInterFontFaces(): Promise<string> {
+    const existing = cachedInterFontCss.get(this.document);
+    if (existing) return existing;
 
-    try {
-      const stylesheet = await fetch(fontLink.href);
-      if (!stylesheet.ok) return '';
-      const rules = (await stylesheet.text()).match(/@font-face\s*\{[^}]+\}/g) ?? [];
-      const weights = [400, 500, 600, 700];
-      const faces = await Promise.all(weights.map(async (weight) => {
-        const rule = rules.find((candidate) =>
-          new RegExp(`font-weight:\\s*${weight}(?:\\s|;)`, 'i').test(candidate) && /unicode-range:\s*U\+0000-00FF/i.test(candidate),
-        );
-        const source = rule?.match(/src:\s*url\((['"]?)(.*?)\1\)/i)?.[2];
-        if (!source) return '';
-        const fontData = await this.imageAsDataUrl(source);
-        return `@font-face{font-family:Inter;font-style:normal;font-weight:${weight};src:url("${fontData}") format("woff2");}`;
-      }));
-      return faces.join('');
-    } catch {
-      return '';
+    const fontCss = this.loadInterFontFaces().catch(() => '').then((css) => {
+      if (!css) cachedInterFontCss.delete(this.document);
+      return css;
+    });
+    cachedInterFontCss.set(this.document, fontCss);
+    return fontCss;
+  }
+
+  private async loadInterFontFaces(): Promise<string> {
+    let rules: { css: string; base: string }[] = [];
+    for (const sheet of Array.from(this.document.styleSheets)) {
+      try {
+        const base = sheet.href ?? this.document.baseURI;
+        rules.push(...Array.from(sheet.cssRules, (rule) => ({ css: rule.cssText, base })));
+      } catch {
+        // Cross-origin stylesheets may require loading the CSS via CORS below.
+      }
     }
+
+    const isInter = ({ css }: { css: string }) => /^@font-face\b/i.test(css)
+      && /font-family:\s*['"]?Inter['"]?\s*;/i.test(css)
+      && (!/unicode-range:/i.test(css) || /unicode-range:\s*U\+0{0,2}00-0{0,2}FF/i.test(css));
+    if (!rules.some(isInter)) {
+      const link = this.document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css2?family=Inter"]');
+      if (!link) return '';
+      const response = await fetch(link.href);
+      if (!response.ok) return '';
+      const faces = (await response.text()).match(/@font-face\s*\{[^}]+\}/gi) ?? [];
+      rules = faces.map(css => ({ css, base: link.href }));
+    }
+
+    const sources = new Map<string, string>();
+    for (const { css, base } of rules.filter(isInter)) {
+      const weight = css.match(/font-weight:\s*(\d{3}(?:\s+\d{3})?)\s*;/i)?.[1];
+      const source = css.match(/src:[^;]*?url\((['"]?)(.*?)\1\)/i)?.[2];
+      if (weight && source && !sources.has(weight) && !/font-style:\s*italic/i.test(css)) {
+        sources.set(weight, new URL(source, base).href);
+      }
+    }
+
+    const faces = await Promise.all([...sources].map(async ([weight, source]) => {
+      const fontData = await this.imageAsDataUrl(source);
+      return `@font-face{font-family:Inter;font-style:normal;font-weight:${weight};src:url("${fontData}") format("woff2");}`;
+    }));
+    return faces.join('');
+  }
+
+  protected previewBackground(): string | null {
+    const background = safeCssUrl(this.model().backgroundUrl);
+    return background ? `linear-gradient(180deg,rgba(12,13,17,.5),rgba(12,13,17,.94)),${background}` : null;
   }
 
   private async createListImageBlob(): Promise<Blob> {

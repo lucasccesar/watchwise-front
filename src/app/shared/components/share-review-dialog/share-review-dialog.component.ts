@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, Renderer2, ViewChild, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, ViewChild, inject, input, output, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ContentApiService, ContentImageSelection, ContentImageSelectionKind, ContentImageSelectionType } from '../../../features/content/data-access/content-api.service';
 import { ContentImageLanguageFilterComponent, ContentImageLanguageOption } from '../content-image-language-filter/content-image-language-filter.component';
@@ -9,6 +9,7 @@ import { WATCHWISE_STAR_PATH } from '../../utils/watchwise-star';
 import { tmdbImageUrl } from '../../utils/tmdb-image-url';
 import { buildContentImageLanguageOptions } from '../../utils/content-image-languages';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
+import { safeCssUrl } from '../../utils/safe-css-url';
 
 export interface ShareReviewDialogModel {
   title: string;
@@ -74,6 +75,7 @@ export interface ShareReviewDialogCopy {
   styleUrl: './share-review-dialog.component.css',
 })
 export class ShareReviewDialogComponent implements OnDestroy {
+  protected readonly safeCssUrl = safeCssUrl;
   readonly model = input.required<ShareReviewDialogModel>();
   readonly copy = input.required<ShareReviewDialogCopy>();
   readonly returnFocusTarget = input<HTMLElement | null>(null);
@@ -103,14 +105,14 @@ export class ShareReviewDialogComponent implements OnDestroy {
   private imageRequests = new Subscription();
   private readonly imageOptionRequests: Partial<Record<ContentImageSelectionKind, Subscription>> = {};
   private readonly document = inject(DOCUMENT);
-  private readonly renderer = inject(Renderer2);
   private readonly contentApi = inject(ContentApiService);
   private readonly toasts = inject(ToastNotificationsService);
 
   @ViewChild('imageOptionsPanel')
   private set imageOptionsPanel(reference: ElementRef<HTMLDivElement> | undefined) {
     if (!reference || !this.activeImagePicker()) return;
-    reference.nativeElement.showPopover();
+    const panel = reference.nativeElement;
+    if (typeof panel.showPopover === 'function' && !panel.matches(':popover-open')) panel.showPopover();
   }
 
   ngOnDestroy(): void {
@@ -130,10 +132,10 @@ export class ShareReviewDialogComponent implements OnDestroy {
   protected onShareImageChanged(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       this.toasts.warning(this.copy().shareImageTypeError);
-      input.value = '';
       return;
     }
     this.revokeUrl(this.shareImageUrl());
@@ -147,10 +149,10 @@ export class ShareReviewDialogComponent implements OnDestroy {
   protected onSharePosterChanged(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       this.toasts.warning(this.copy().shareImageTypeError);
-      input.value = '';
       return;
     }
     this.revokeUrl(this.sharePosterUrl());
@@ -335,139 +337,135 @@ export class ShareReviewDialogComponent implements OnDestroy {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('canvas-unavailable');
 
-    try {
-      context.fillStyle = '#181818';
-      context.fillRect(0, 0, 540, 960);
-      const background = this.shareImageUrl() || this.selectedBackdrop() || this.selectedPoster();
-      if (background) {
-        const image = await this.loadShareImage(background);
-        const height = 1008 * this.shareZoom() / 100;
-        const width = height * image.naturalWidth / image.naturalHeight;
-        const x = -24 + (588 - width) * this.shareX() / 100;
-        const y = -24 + (1008 - height) * this.shareY() / 100;
-        context.save();
-        context.filter = 'blur(3px)';
-        context.drawImage(image, x, y, width, height);
-        context.restore();
-      }
+    context.fillStyle = '#181818';
+    context.fillRect(0, 0, 540, 960);
+    const background = this.shareImageUrl() || this.selectedBackdrop() || this.selectedPoster();
+    if (background) {
+      const image = await this.loadShareImage(background);
+      const height = 1008 * this.shareZoom() / 100;
+      const width = height * image.naturalWidth / image.naturalHeight;
+      const x = -24 + (588 - width) * this.shareX() / 100;
+      const y = -24 + (1008 - height) * this.shareY() / 100;
+      context.save();
+      context.filter = 'blur(3px)';
+      context.drawImage(image, x, y, width, height);
+      context.restore();
+    }
 
-      const shade = context.createLinearGradient(0, 0, 0, 960);
-      for (const [stop, opacity] of [[0, .45], [.3, .35], [.55, .8], [.75, .96], [1, 1]]) {
-        shade.addColorStop(stop, `rgba(24,24,24,${opacity})`);
-      }
-      context.fillStyle = shade;
-      context.fillRect(0, 0, 540, 960);
+    const shade = context.createLinearGradient(0, 0, 0, 960);
+    for (const [stop, opacity] of [[0, .45], [.3, .35], [.55, .8], [.75, .96], [1, 1]]) {
+      shade.addColorStop(stop, `rgba(24,24,24,${opacity})`);
+    }
+    context.fillStyle = shade;
+    context.fillRect(0, 0, 540, 960);
 
-      const poster = this.sharePosterUrl() || this.selectedPoster();
-      const posterImage = poster ? await this.loadShareImage(poster) : null;
-      const posterSize = posterImage
-        ? this.sharePosterSize(posterImage, model.posterPreserveAspectRatio === true)
-        : null;
-      const titleLines = this.wrapShareTitle(context, model.title, model.subtitle, model.subtitleBelowTitle);
-      const hasRating = model.rating !== null;
-      const reviewLines = this.shareShowReview() && model.review
-        ? this.wrapShareText(context, `“${model.review}”`, 402, 6)
-        : [];
-      const reviewHeight = reviewLines.length ? Math.min(190, reviewLines.length * 24 + 34) : 0;
-      const totalContentHeight = 34 + 20
-        + (posterSize?.height ?? 0)
-        + 28 + titleLines.length * 38
-        + (hasRating ? 12 + 38 : 0)
-        + (reviewLines.length ? 20 + reviewHeight : 0)
-        + 32 + 24;
-      let contentY = 64 + Math.max(0, (800 - totalContentHeight) / 2);
-      const authorY = contentY;
+    const poster = this.sharePosterUrl() || this.selectedPoster();
+    const posterImage = poster ? await this.loadShareImage(poster) : null;
+    const posterSize = posterImage
+      ? this.sharePosterSize(posterImage, model.posterPreserveAspectRatio === true)
+      : null;
+    const titleLines = this.wrapShareTitle(context, model.title, model.subtitle, model.subtitleBelowTitle);
+    const hasRating = model.rating !== null;
+    const reviewLines = this.shareShowReview() && model.review
+      ? this.wrapShareText(context, `“${model.review}”`, 402, 6)
+      : [];
+    const reviewHeight = reviewLines.length ? Math.min(190, reviewLines.length * 24 + 34) : 0;
+    const totalContentHeight = 34 + 20
+      + (posterSize?.height ?? 0)
+      + 28 + titleLines.length * 38
+      + (hasRating ? 12 + 38 : 0)
+      + (reviewLines.length ? 20 + reviewHeight : 0)
+      + 32 + 24;
+    let contentY = 64 + Math.max(0, (800 - totalContentHeight) / 2);
+    const authorY = contentY;
 
-      const username = model.username ? `@${model.username}` : 'Watchwise';
-      this.setCanvasFont(context, '600 14px Inter, sans-serif');
-      const authorWidth = Math.min(320, context.measureText(username).width + 52);
-      const authorX = (540 - authorWidth) / 2;
-      context.fillStyle = 'rgba(24,24,24,.72)';
+    const username = model.username ? `@${model.username}` : 'Watchwise';
+    this.setCanvasFont(context, '600 14px Inter, sans-serif');
+    const authorWidth = Math.min(320, context.measureText(username).width + 52);
+    const authorX = (540 - authorWidth) / 2;
+    context.fillStyle = 'rgba(24,24,24,.72)';
+    context.beginPath();
+    context.roundRect(authorX, authorY, authorWidth, 34, 17);
+    context.fill();
+    context.strokeStyle = '#30343b';
+    context.lineWidth = 1;
+    context.stroke();
+    const avatar = await this.loadShareImage(model.avatarUrl || '/default-user-avatar.png');
+    context.save();
+    context.beginPath();
+    context.arc(authorX + 17, authorY + 17, 12, 0, Math.PI * 2);
+    context.clip();
+    this.drawImageCover(context, avatar, authorX + 5, authorY + 5, 24, 24);
+    context.restore();
+    context.fillStyle = '#F2F7FA';
+    context.fillText(username, authorX + 36, authorY + 22);
+
+    contentY += 34 + 20;
+
+    if (posterImage && posterSize) {
+      const posterX = (540 - posterSize.width) / 2;
+      context.save();
+      context.shadowColor = 'rgba(0,0,0,.52)';
+      context.shadowBlur = 40;
+      context.shadowOffsetY = 20;
       context.beginPath();
-      context.roundRect(authorX, authorY, authorWidth, 34, 17);
+      context.roundRect(posterX, contentY, posterSize.width, posterSize.height, 12);
+      context.fillStyle = 'rgba(0,0,0,.01)';
       context.fill();
-      context.strokeStyle = '#30343b';
-      context.lineWidth = 1;
-      context.stroke();
-      const avatar = await this.loadShareImage(model.avatarUrl || '/default-user-avatar.png');
+      context.restore();
+
       context.save();
       context.beginPath();
-      context.arc(authorX + 17, authorY + 17, 12, 0, Math.PI * 2);
+      context.roundRect(posterX, contentY, posterSize.width, posterSize.height, 12);
       context.clip();
-      this.drawImageCover(context, avatar, authorX + 5, authorY + 5, 24, 24);
+      if (model.posterPreserveAspectRatio) {
+        context.drawImage(posterImage, posterX, contentY, posterSize.width, posterSize.height);
+      } else {
+        this.drawImageCover(context, posterImage, posterX, contentY, posterSize.width, posterSize.height);
+      }
       context.restore();
-      context.fillStyle = '#F2F7FA';
-      context.fillText(username, authorX + 36, authorY + 22);
-
-      contentY += 34 + 20;
-
-      if (posterImage && posterSize) {
-        const posterX = (540 - posterSize.width) / 2;
-        context.save();
-        context.shadowColor = 'rgba(0,0,0,.52)';
-        context.shadowBlur = 40;
-        context.shadowOffsetY = 20;
-        context.beginPath();
-        context.roundRect(posterX, contentY, posterSize.width, posterSize.height, 12);
-        context.fillStyle = 'rgba(0,0,0,.01)';
-        context.fill();
-        context.restore();
-
-        context.save();
-        context.beginPath();
-        context.roundRect(posterX, contentY, posterSize.width, posterSize.height, 12);
-        context.clip();
-        if (model.posterPreserveAspectRatio) {
-          context.drawImage(posterImage, posterX, contentY, posterSize.width, posterSize.height);
-        } else {
-          this.drawImageCover(context, posterImage, posterX, contentY, posterSize.width, posterSize.height);
-        }
-        context.restore();
-        contentY += posterSize.height;
-      }
-
-      contentY += 28;
-      context.fillStyle = '#F2F7FA';
-      this.drawShareTitle(context, titleLines, contentY);
-      contentY += titleLines.length * 38;
-
-      if (model.rating !== null) {
-        contentY += 12;
-        this.drawShareRating(context, model.rating, contentY);
-        contentY += 38;
-      }
-
-      if (reviewLines.length) {
-        contentY += 20;
-        this.setCanvasFont(context, '400 16px Inter, sans-serif');
-        const reviewTextWidth = Math.min(402, Math.max(...reviewLines.map((line) => context.measureText(line).width)));
-        const reviewWidth = Math.min(444, reviewTextWidth + 42);
-        const reviewX = (540 - reviewWidth) / 2;
-        context.fillStyle = 'rgba(28,28,28,.72)';
-        context.strokeStyle = '#30343b';
-        context.lineWidth = 1;
-        context.beginPath();
-        context.roundRect(reviewX, contentY, reviewWidth, reviewHeight, 12);
-        context.fill();
-        context.stroke();
-        context.fillStyle = '#F2F7FA';
-        context.textAlign = 'left';
-        this.setCanvasFont(context, '400 16px Inter, sans-serif');
-        this.drawShareText(context, reviewLines, reviewX + 21, contentY + 35, 24);
-        contentY += reviewHeight;
-      }
-
-      contentY += 32;
-      const brandTextX = this.drawShareBrand(context, contentY);
-      const logo = await this.loadShareImage('/watchwise-logo.svg');
-      context.drawImage(logo, brandTextX, contentY, 126, 24);
-
-      return await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('image-encode-failed')), 'image/png');
-      });
-    } catch (error) {
-      throw error;
+      contentY += posterSize.height;
     }
+
+    contentY += 28;
+    context.fillStyle = '#F2F7FA';
+    this.drawShareTitle(context, titleLines, contentY);
+    contentY += titleLines.length * 38;
+
+    if (model.rating !== null) {
+      contentY += 12;
+      this.drawShareRating(context, model.rating, contentY);
+      contentY += 38;
+    }
+
+    if (reviewLines.length) {
+      contentY += 20;
+      this.setCanvasFont(context, '400 16px Inter, sans-serif');
+      const reviewTextWidth = Math.min(402, Math.max(...reviewLines.map((line) => context.measureText(line).width)));
+      const reviewWidth = Math.min(444, reviewTextWidth + 42);
+      const reviewX = (540 - reviewWidth) / 2;
+      context.fillStyle = 'rgba(28,28,28,.72)';
+      context.strokeStyle = '#30343b';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.roundRect(reviewX, contentY, reviewWidth, reviewHeight, 12);
+      context.fill();
+      context.stroke();
+      context.fillStyle = '#F2F7FA';
+      context.textAlign = 'left';
+      this.setCanvasFont(context, '400 16px Inter, sans-serif');
+      this.drawShareText(context, reviewLines, reviewX + 21, contentY + 35, 24);
+      contentY += reviewHeight;
+    }
+
+    contentY += 32;
+    const brandTextX = this.drawShareBrand(context, contentY);
+    const logo = await this.loadShareImage('/watchwise-logo.svg');
+    context.drawImage(logo, brandTextX, contentY, 126, 24);
+
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('image-encode-failed')), 'image/png');
+    });
   }
 
   private setCanvasFont(context: CanvasRenderingContext2D, font: string, letterSpacing = 'normal'): void {
