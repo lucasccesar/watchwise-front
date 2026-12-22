@@ -61,7 +61,7 @@
 
 :where(app-profile-shell) .profile-hero-actions {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   top: 24px;
   right: calc(var(--content-margin) + 12px);
   display: flex;
@@ -761,7 +761,6 @@
   }
 
   :where(app-profile-shell) .profile-page--overview .profile-hero-actions {
-    z-index: 3;
     top: 16px;
     right: 16px;
   }
