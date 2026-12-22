@@ -3,7 +3,7 @@ import { AuthSessionService } from '../../../core/session/session.service';
 import { ProfileApiService } from '../../../features/profile/data-access/profile-api.service';
 import { SettingsApiService } from '../../../features/settings/data-access/settings-api.service';
 import { ReportApiService, SocialReportReason, SocialReportTargetType } from '../../../features/social/data-access/report-api.service';
-import { messageCatalog } from '../../i18n/messages';
+import { socialMessages } from '../../i18n/catalogs/social.messages';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
 
@@ -41,7 +41,7 @@ export class SocialActionsMenuComponent {
   @Input() reviewTargetType: 'REVIEW' | 'CONTENT_REVIEW' = 'REVIEW';
   @Output() readonly actionCompleted = new EventEmitter<SocialActionMenuEvent>();
 
-  protected readonly copy = messageCatalog['pt-BR'].socialPage;
+  protected readonly copy = socialMessages;
   protected readonly menuOpen = signal(false);
   protected readonly followState = signal<FollowState | null>(null);
   protected readonly pendingAction = signal<PendingUserAction | null>(null);

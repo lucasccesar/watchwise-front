@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, input, output, signal } from '@angular/core';
-import { messageCatalog } from '../../i18n/messages';
+import { homeMessages } from '../../i18n/catalogs/home.messages';
 import { DialogBackdropComponent } from '../dialog-backdrop/dialog-backdrop.component';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 import {
@@ -49,7 +49,7 @@ export class WatchLogDialogComponent implements OnInit {
   readonly save = output<WatchLogSubmission>();
   readonly dismiss = output<void>();
 
-  protected readonly copy = messageCatalog['pt-BR'].home;
+  protected readonly copy = homeMessages;
   protected readonly watchLogDate = signal(this.toDateKey(new Date()));
   protected readonly watchLogRewatch = signal(false);
   protected readonly ratingInitialValue = computed<Partial<RatingDialogValue>>(() => ({

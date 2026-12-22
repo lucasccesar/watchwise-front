@@ -6,7 +6,8 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
+import { searchMessages } from '../../../../shared/i18n/catalogs/search.messages';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { SearchApiService, SearchScope, SearchView } from '../../data-access/search-api.service';
 
@@ -30,7 +31,7 @@ type SearchState =
   | { kind: 'ready'; page: SearchView }
   | { kind: 'error'; message: string };
 
-const COPY = messageCatalog['pt-BR'].home;
+const COPY = homeMessages;
 const SCOPES: ReadonlyArray<{ value: SearchScope; label: string }> = [
   { value: 'CONTENT', label: COPY.searchScopeContent },
   { value: 'MOVIE', label: COPY.searchScopeMovies },
@@ -132,7 +133,7 @@ function presentResults(page: SearchView): SearchRow[] {
   styleUrl: './search-results.component.css',
 })
 export class SearchResultsComponent {
-  protected readonly copy = messageCatalog['pt-BR'].searchResults;
+  protected readonly copy = searchMessages;
   protected readonly common = COPY;
   protected readonly scopes = SCOPES;
   protected readonly queryInput = new FormControl('', { nonNullable: true });

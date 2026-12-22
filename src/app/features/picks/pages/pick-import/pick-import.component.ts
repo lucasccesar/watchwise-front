@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { pickImportPageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { hasValidPickDateRange, isPickCoverUrl, pickTemplateLimits } from '../pick-create/pick-template-limits';
 
 type ImportedPickType = 'MOVIE' | 'SERIES' | 'EPISODE' | 'PERSON';
@@ -34,8 +34,8 @@ const EXAMPLE_JSON = `{
   styleUrl: './pick-import.component.css',
 })
 export class PickImportComponent implements OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].pickImportPage;
-  protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
+  protected readonly copy = pickImportPageMessages;
+  protected readonly picksCopy = picksMessages;
   protected readonly jsonText = signal(EXAMPLE_JSON);
   protected readonly dragging = signal(false);
   protected readonly fileError = signal('');

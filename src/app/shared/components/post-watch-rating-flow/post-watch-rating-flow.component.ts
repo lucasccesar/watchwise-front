@@ -3,7 +3,7 @@ import { forkJoin, type Observable, type Subscription } from 'rxjs';
 import { retryKeyFor, type RequestRetryKey } from '../../../core/publication/request-retry-key';
 import { ContentApiService, type MyContentRating } from '../../../features/content/data-access/content-api.service';
 import { movieMessages } from '../../../features/content/i18n/movie.messages';
-import { messageCatalog } from '../../i18n/messages';
+import { homeMessages } from '../../i18n/catalogs/home.messages';
 import { PostWatchRatingPromptComponent } from '../post-watch-rating-prompt/post-watch-rating-prompt.component';
 import { RatingDialogComponent, type RatingDialogSubmission, type RatingDialogValue } from '../rating-dialog/rating-dialog.component';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
@@ -47,7 +47,7 @@ export class PostWatchRatingFlowComponent implements OnDestroy {
 
   private request?: Subscription;
   private reviewRetryKey?: RequestRetryKey;
-  private readonly copy = messageCatalog['pt-BR'].home;
+  private readonly copy = homeMessages;
 
   constructor(
     private readonly api: ContentApiService,

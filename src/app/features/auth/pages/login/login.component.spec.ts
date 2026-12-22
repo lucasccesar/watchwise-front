@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { authMessages } from '../../../../shared/i18n/catalogs/auth.messages';
 import { LoginComponent } from './login.component';
 
 describe('LoginComponent API errors', () => {
@@ -115,7 +115,7 @@ describe('LoginComponent API errors', () => {
   });
 
   it('uses the prototype copy for the 30-day checkbox without extra helper text', () => {
-    const loginCopy = messageCatalog['pt-BR'].auth.login;
+    const loginCopy = authMessages.login;
 
     expect(loginCopy.rememberLabel).toBe('Manter minha sessão por 30 dias');
     expect('rememberNote' in loginCopy).toBe(false);

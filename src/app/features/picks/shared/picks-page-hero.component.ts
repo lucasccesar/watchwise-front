@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { messageCatalog } from '../../../shared/i18n/messages';
+import { picksMessages } from '../../../shared/i18n/catalogs/picks.messages';
 import { tmdbImageUrl } from '../../../shared/utils/tmdb-image-url';
 import { ResponsiveBannerComponent } from '../../../shared/components/responsive-banner/responsive-banner.component';
 
@@ -15,7 +15,7 @@ const PICKS_BACKDROP_FALLBACK = '/eVYChqJavS1DCXFeJE2lzVUMLKp.jpg';
   styleUrl: './picks-page-hero.component.css',
 })
 export class PicksPageHeroComponent {
-  protected readonly copy = messageCatalog['pt-BR'].picksPage;
+  protected readonly copy = picksMessages;
 
   @Input() activeTab: 'mine' | 'explore' = 'mine';
   @Input() statsText: string | null = null;

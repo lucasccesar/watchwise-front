@@ -18,7 +18,7 @@ import { Observable, Subscription, map, of, switchMap, throwError } from 'rxjs';
 import { SessionLifecycleService } from '../../../core/session/session-lifecycle.service';
 import { AuthSessionService } from '../../../core/session/session.service';
 import { ContentApiService, ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../features/content/data-access/content-api.service';
-import { messageCatalog } from '../../i18n/messages';
+import { trendingMessages } from '../../i18n/catalogs/trending.messages';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
 import { CheckIconComponent } from '../check-icon/check-icon.component';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
@@ -85,7 +85,7 @@ export class ContentImageActionsComponent implements OnDestroy {
   protected readonly listError = signal('');
   protected readonly listLoadingMore = signal(false);
   protected readonly busyListId = signal<string | null>(null);
-  protected readonly listCopy = messageCatalog['pt-BR'].trendingPage;
+  protected readonly listCopy = trendingMessages;
   protected readonly listSkeletonRows = [0, 1, 2];
 
   @ViewChild('trigger')

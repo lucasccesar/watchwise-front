@@ -8,7 +8,9 @@ import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent } from '../../../../shared/components/content-image-actions/content-image-actions.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { watchlistMessages } from '../../../../shared/i18n/catalogs/watchlist.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
+import { trendingMessages } from '../../../../shared/i18n/catalogs/trending.messages';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
@@ -38,9 +40,9 @@ type WatchlistUpcomingMode = 'ALL' | 'FADE' | 'HIDE';
   styleUrl: './watchlist.component.css',
 })
 export class WatchlistComponent implements OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].watchlistPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
-  protected readonly trendingCopy = messageCatalog['pt-BR'].trendingPage;
+  protected readonly copy = watchlistMessages;
+  protected readonly homeCopy = homeMessages;
+  protected readonly trendingCopy = trendingMessages;
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly error = signal('');
   protected readonly syncState = signal<WatchlistSyncState>('current');

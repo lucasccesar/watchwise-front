@@ -10,7 +10,7 @@ import { PageSkeletonComponent } from '../../../../shared/components/page-skelet
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { SharePreviewComponent, type ShareCardModel } from '../../../../shared/components/share-preview/share-preview.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { profileMessages } from '../../../../shared/i18n/catalogs/profile.messages';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { SearchApiService, type SearchUserView } from '../../../search-content/data-access/search-api.service';
 import { ProfileApiService, type ProfileIdentity } from '../../data-access/profile-api.service';
@@ -56,7 +56,7 @@ export class ProfileShellComponent {
   private routeKey: string | null = null;
   private lookupStarted = false;
 
-  protected readonly copy = messageCatalog['pt-BR'].profilePage;
+  protected readonly copy = profileMessages;
   protected readonly username = this.state.username;
   protected readonly section = this.state.activeSection;
   protected readonly profile = this.state.identity;

@@ -5,7 +5,7 @@ import { concatMap, defer, from, Observable, Subscription, tap, toArray } from '
 import { ContentApiService, ContentEpisodeSelection, ContentSeasonSelection } from '../../../content/data-access/content-api.service';
 import { ListsApiService, ListContentReference, ListDetailItem, ListDetailView, ListEditorCard, ListEditorFields, ListEditorItem, ListVisibility } from '../../data-access/lists-api.service';
 import { SearchApiService, SearchContentView } from '../../../search-content/data-access/search-api.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { listDetailPageMessages, listsMessages, publicationMessages } from '../../../../shared/i18n/catalogs/lists.messages';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { PublicationAttempt } from '../../../../core/publication/publication-attempt';
@@ -33,8 +33,8 @@ type ListComposerItem = {
   styleUrl: './list-create.component.css',
 })
 export class ListCreateComponent implements OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].listsPage;
-  protected readonly detailCopy = messageCatalog['pt-BR'].listDetailPage;
+  protected readonly copy = listsMessages;
+  protected readonly detailCopy = listDetailPageMessages;
   protected readonly name = signal('');
   protected readonly description = signal('');
   protected readonly visibility = signal<ListVisibility>('PUBLIC');
@@ -111,7 +111,7 @@ export class ListCreateComponent implements OnDestroy {
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
   protected readonly publication = new PublicationAttempt<ListPublication>('list', () => this.session.user()?.id);
-  protected readonly publicationCopy = messageCatalog['pt-BR'].publication;
+  protected readonly publicationCopy = publicationMessages;
   private searchTimer?: ReturnType<typeof setTimeout>;
   private searchRequest?: Subscription;
   private selectionRequest?: Subscription;

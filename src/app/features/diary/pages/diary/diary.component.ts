@@ -25,7 +25,8 @@ import {
   ContentImageActionsComponent,
   ContentListTarget,
 } from '../../../../shared/components/content-image-actions/content-image-actions.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { diaryMessages } from '../../../../shared/i18n/catalogs/diary.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
@@ -88,8 +89,8 @@ interface DiaryGridEntry extends HomeRecentlyWatched {
   styleUrl: './diary.component.css',
 })
 export class DiaryComponent implements OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].diaryPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = diaryMessages;
+  protected readonly homeCopy = homeMessages;
   protected readonly route = inject(ActivatedRoute);
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly errorMessage = signal('');

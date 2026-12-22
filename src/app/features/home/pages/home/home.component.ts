@@ -24,7 +24,8 @@ import { toContentListTarget } from '../../../../shared/utils/content-list-targe
 import { formatPtBrNumber, formatPtBrScore } from '../../../../shared/utils/formatters';
 import { Observable, Subscription } from 'rxjs';
 import { formatHomeHeroDate, homeContentRoute } from './home-display.utils';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
+import { socialMessages } from '../../../../shared/i18n/catalogs/social.messages';
 import { movieMessages } from '../../../content/i18n/movie.messages';
 import { episodeContentNavigationState } from '../../../../shared/utils/episode-content-route';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -110,8 +111,8 @@ const USER_SCORE_FORMATTER = new Intl.NumberFormat('pt-BR', { maximumFractionDig
   styleUrl: './home.component.css',
 })
 export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].home;
-  protected readonly socialCopy = messageCatalog['pt-BR'].socialPage;
+  protected readonly copy = homeMessages;
+  protected readonly socialCopy = socialMessages;
   protected readonly copyrightYear = new Date().getFullYear();
   protected readonly contentRoute = homeContentRoute;
   protected readonly upcomingContentActions: readonly ContentImageAction[] = [

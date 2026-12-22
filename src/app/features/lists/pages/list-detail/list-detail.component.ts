@@ -23,7 +23,9 @@ import { ContentApiService, type ContentPageResult, type SeriesDiaryBulkRequest,
 import { contentPickerRightOffset } from '../../../../shared/components/content-image-actions/content-picker-position';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { listDetailPageMessages, listsMessages } from '../../../../shared/i18n/catalogs/lists.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
+import { trendingMessages } from '../../../../shared/i18n/catalogs/trending.messages';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
@@ -50,10 +52,10 @@ export class ListDetailComponent implements OnDestroy {
   @ViewChild('reorderSentinel') set reorderSentinel(ref: ElementRef<HTMLElement> | undefined) {
     this.orderSession.observe(ref?.nativeElement);
   }
-  protected readonly copy = messageCatalog['pt-BR'].listDetailPage;
-  protected readonly listCopy = messageCatalog['pt-BR'].listsPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
-  protected readonly trendingCopy = messageCatalog['pt-BR'].trendingPage;
+  protected readonly copy = listDetailPageMessages;
+  protected readonly listCopy = listsMessages;
+  protected readonly homeCopy = homeMessages;
+  protected readonly trendingCopy = trendingMessages;
   protected readonly listId = signal('');
   protected readonly detail = signal<ListDetailView | null>(null);
   protected readonly owner = signal<ListOwner | null>(null);

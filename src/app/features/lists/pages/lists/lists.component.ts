@@ -8,7 +8,8 @@ import { finalize, Subscription } from 'rxjs';
 import { ListsApiService, ListCardPreview, ListItemType, ListOrderItem, ListSource, UserListCard } from '../../data-access/lists-api.service';
 import { OrderSessionController } from '../../data-access/order-session.controller';
 import { AuthSessionService } from '../../../../core/session/session.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { listDetailPageMessages, listsMessages } from '../../../../shared/i18n/catalogs/lists.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { TooltipWhenTruncatedDirective } from '../../../../shared/directives/tooltip-when-truncated.directive';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
@@ -48,9 +49,9 @@ export class ListsComponent implements OnDestroy {
       menuBounds.bottom > visibleBottom && trigger.getBoundingClientRect().top >= menuBounds.height);
   }
 
-  protected readonly copy = messageCatalog['pt-BR'].listsPage;
-  protected readonly detailCopy = messageCatalog['pt-BR'].listDetailPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = listsMessages;
+  protected readonly detailCopy = listDetailPageMessages;
+  protected readonly homeCopy = homeMessages;
   private readonly route = inject(ActivatedRoute);
   protected readonly isCommunity = this.route.snapshot.data['mode'] === 'community';
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');

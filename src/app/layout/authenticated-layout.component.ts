@@ -15,7 +15,7 @@ import { AuthApiService } from '../features/auth/data-access/auth-api.service';
 import { ImportProgressMonitorService } from '../features/imports/data-access/import-progress-monitor.service';
 import { HeaderSearchComponent } from '../features/search-content/components/header-search/header-search.component';
 import { HomeFooterComponent } from '../shared/components/home-footer/home-footer.component';
-import { messageCatalog } from '../shared/i18n/messages';
+import { homeMessages } from '../shared/i18n/catalogs/home.messages';
 import { ToastNotificationsService } from '../shared/components/toast-notifications/toast-notifications.service';
 
 @Component({
@@ -26,7 +26,7 @@ import { ToastNotificationsService } from '../shared/components/toast-notificati
   templateUrl: './authenticated-layout.component.html',
 })
 export class AuthenticatedLayoutComponent {
-  protected readonly copy = messageCatalog['pt-BR'].home;
+  protected readonly copy = homeMessages;
   protected readonly isMenuOpen = signal(false);
   protected readonly isAccountMenuOpen = signal(false);
   protected readonly isSigningOut = signal(false);

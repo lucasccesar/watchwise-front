@@ -5,7 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { catchError, distinctUntilChanged, EMPTY, finalize, from, map, mergeMap, Subscription, tap } from 'rxjs';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksOptionView, PicksOptionViewPage, PicksTemplateDetail, PicksTemplatePickView } from '../../data-access/picks-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
@@ -29,9 +30,9 @@ type CommunitySort = 'RECENT' | 'POPULAR';
   styleUrl: './pick-template.component.css',
 })
 export class PickTemplateComponent {
-  protected readonly copy = messageCatalog['pt-BR'].pickTemplatePage;
-  protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = pickTemplatePageMessages;
+  protected readonly picksCopy = picksMessages;
+  protected readonly homeCopy = homeMessages;
   protected templateId = '';
   protected readonly status = signal<PickTemplateStatus>('loading');
   protected readonly detail = signal<PicksTemplateDetail | null>(null);

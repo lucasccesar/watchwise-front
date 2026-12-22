@@ -15,7 +15,8 @@ import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { contentPickerRightOffset } from '../../../../shared/components/content-image-actions/content-picker-position';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { trendingMessages } from '../../../../shared/i18n/catalogs/trending.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import {
   ContentImageAction,
   ContentImageActionSelection,
@@ -71,8 +72,8 @@ function emptySection(loading = false): SectionState {
   styleUrl: './trending.component.css',
 })
 export class TrendingComponent implements OnInit, OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].trendingPage;
-  protected readonly footerCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = trendingMessages;
+  protected readonly footerCopy = homeMessages;
   protected readonly period = signal<TrendingWindow>('week');
   protected readonly view = signal<'grid' | 'list'>(
     typeof window !== 'undefined' && window.matchMedia('(max-width: 800px)').matches ? 'list' : 'grid',

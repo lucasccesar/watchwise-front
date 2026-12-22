@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authenticatedGuard } from './core/session/authenticated.guard';
-import { movieMessages } from './features/content/i18n/movie.messages';
+import { layoutMessages } from './shared/i18n/catalogs/layout.messages';
 import { ProfileShellState } from './features/profile/state/profile-shell.state';
 
 const loadProfileShell = () => import('./features/profile/pages/profile-shell/profile-shell.component').then(
@@ -338,7 +338,7 @@ export const routes: Routes = [
         children: [
           {
             path: 'movie/:tmdbId',
-            title: movieMessages['pt-BR'].pageTitle,
+            title: layoutMessages.movieDetailTitle,
             loadComponent: () =>
               import('./features/content/pages/movie/movie.component').then(
                 (module) => module.MovieComponent,

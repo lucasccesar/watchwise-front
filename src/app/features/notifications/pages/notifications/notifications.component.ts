@@ -11,7 +11,7 @@ import {
   NotificationTargetType,
   WatchwiseNotificationType,
 } from '../../data-access/notifications-api.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { notificationsMessages } from '../../../../shared/i18n/catalogs/notifications.messages';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
@@ -39,7 +39,7 @@ interface NotificationGroup {
   styleUrl: './notifications.component.css',
 })
 export class NotificationsComponent {
-  protected readonly copy = messageCatalog['pt-BR'].notificationsPage;
+  protected readonly copy = notificationsMessages;
   protected readonly filter = signal<NotificationFilter>('all');
   protected readonly status = signal<LoadStatus>('loading');
   protected readonly notifications = signal<NotificationView[]>([]);

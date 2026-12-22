@@ -8,7 +8,8 @@ import { SessionLifecycleService } from '../../../core/session/session-lifecycle
 import { DiaryRecord } from '../../diary/data-access/diary-api.service';
 import { ToastNotificationsService } from '../../../shared/components/toast-notifications/toast-notifications.service';
 import { ProfileApiService, ProfileContentCard, ProfileContentMode, ProfileDiaryPreview } from '../data-access/profile-api.service';
-import { messageCatalog } from '../../../shared/i18n/messages';
+import { profileMessages } from '../../../shared/i18n/catalogs/profile.messages';
+import { homeMessages } from '../../../shared/i18n/catalogs/home.messages';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../shared/utils/tmdb-image-url';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../shared/utils/episode-content-route';
 import { parseTimestampSafe, toLocalDateKey } from '../../../shared/utils/date';
@@ -34,8 +35,8 @@ export abstract class ProfileTab implements OnDestroy {
   private tabKey: string | null = null;
 
   protected readonly toasts = inject(ToastNotificationsService);
-  protected readonly copy = messageCatalog['pt-BR'].profilePage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = profileMessages;
+  protected readonly homeCopy = homeMessages;
   protected readonly currentPage = signal(1);
   protected readonly pageSize = 20;
   protected readonly userName = computed(() => this.profile()?.name || this.foundUser()?.name || this.profile()?.username || this.foundUser()?.username || this.username());

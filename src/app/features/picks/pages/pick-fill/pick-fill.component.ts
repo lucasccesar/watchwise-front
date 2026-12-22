@@ -8,7 +8,8 @@ import { distinctUntilChanged, map, Observable, shareReplay, Subscription } from
 import { ContentApiService, ContentEpisodeSelection, ContentSeasonSelection } from '../../../content/data-access/content-api.service';
 import { SearchApiService, SearchContentView, SearchPersonView, SearchView } from '../../../search-content/data-access/search-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { pickFillPageMessages, pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { PickCreationSelection, PicksApiService, PicksOptionView, PicksOptionViewPage, PicksTargetSearch, PicksTemplateCategory, PicksTemplateDetail } from '../../data-access/picks-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -31,10 +32,10 @@ type SearchState = { contents: SearchContentView[]; people: SearchPersonView[] }
   styleUrl: './pick-fill.component.css',
 })
 export class PickFillComponent implements OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].pickFillPage;
-  protected readonly templateCopy = messageCatalog['pt-BR'].pickTemplatePage;
-  protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = pickFillPageMessages;
+  protected readonly templateCopy = pickTemplatePageMessages;
+  protected readonly picksCopy = picksMessages;
+  protected readonly homeCopy = homeMessages;
   private templateId = '';
   protected readonly template = signal<PicksTemplateDetail | null>(null);
   protected readonly loading = signal(true);

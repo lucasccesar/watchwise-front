@@ -9,7 +9,8 @@ import { SearchApiService, SearchContentView, SearchPersonView, SearchView } fro
 import { PicksApiService, PickCreationSelection, PicksTemplateCategoryInput, PicksTemplateCreation } from '../../data-access/picks-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { PublicationAttempt } from '../../../../core/publication/publication-attempt';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { pickCreatePageMessages, pickImportPageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
+import { publicationMessages } from '../../../../shared/i18n/catalogs/lists.messages';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
 import { hasValidPickDateRange, isPickCoverUrl, pickTemplateLimits } from './pick-template-limits';
@@ -30,9 +31,9 @@ type ImportedData = { title: string; description: string; coverImage: string; el
   styleUrl: './pick-create.component.css',
 })
 export class PickCreateComponent implements OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].pickCreatePage;
-  protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
-  protected readonly importCopy = messageCatalog['pt-BR'].pickImportPage;
+  protected readonly copy = pickCreatePageMessages;
+  protected readonly picksCopy = picksMessages;
+  protected readonly importCopy = pickImportPageMessages;
   protected readonly step = signal(1);
   protected readonly name = signal('');
   protected readonly description = signal('');
@@ -66,7 +67,7 @@ export class PickCreateComponent implements OnDestroy {
   private readonly session = inject(AuthSessionService);
   protected readonly publication = new PublicationAttempt<PicksTemplateCreation>('picks-template', () => this.session.user()?.id);
   protected readonly creating = this.publication.busy;
-  protected readonly publicationCopy = messageCatalog['pt-BR'].publication;
+  protected readonly publicationCopy = publicationMessages;
   protected readonly limits = pickTemplateLimits;
   private nextCategoryId = 0;
   private nextOptionId = 0;

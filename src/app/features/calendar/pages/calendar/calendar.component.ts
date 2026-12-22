@@ -6,7 +6,8 @@ import { readViewOption, writeViewQuery } from '../../../../shared/utils/view-qu
 import { Subscription } from 'rxjs';
 import { CalendarApiService, CalendarEventType, CalendarMonthResponse, CalendarReleaseEvent } from '../../data-access/calendar-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { calendarMessages } from '../../../../shared/i18n/catalogs/calendar.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { formatReleaseTime, toLocalDateKey } from '../../../../shared/utils/date';
@@ -35,7 +36,7 @@ interface CalendarDay {
   styleUrl: './calendar.component.css',
 })
 export class CalendarComponent {
-  protected readonly copy = messageCatalog['pt-BR'].calendarPage;
+  protected readonly copy = calendarMessages;
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly error = signal('');
   protected readonly heroBackdropPath = signal<string | null | undefined>(undefined);
@@ -108,8 +109,8 @@ export class CalendarComponent {
       error: (error: unknown) => {
         this.status.set('error');
         this.error.set(error instanceof HttpErrorResponse && error.status === 0
-          ? messageCatalog['pt-BR'].home.actionConnectionError
-          : messageCatalog['pt-BR'].home.genericError);
+          ? homeMessages.actionConnectionError
+          : homeMessages.genericError);
       },
     });
   }

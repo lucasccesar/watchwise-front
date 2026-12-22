@@ -20,7 +20,7 @@ import { AuthApiService, isAlreadyAuthenticated } from '../../data-access/auth-a
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { GoogleIdentityService } from '../../data-access/google-identity.service';
 import { GOOGLE_OAUTH_CLIENT_ID } from '../../auth.config';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { authMessages } from '../../../../shared/i18n/catalogs/auth.messages';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,7 +33,7 @@ import { messageCatalog } from '../../../../shared/i18n/messages';
 export class LoginComponent implements AfterViewInit, OnDestroy {
   private readonly destroyed = new ReplaySubject<void>(1);
   private readonly googleRender = new AbortController();
-  protected readonly copy = messageCatalog['pt-BR'].auth.login;
+  protected readonly copy = authMessages.login;
   protected readonly googleClientId = GOOGLE_OAUTH_CLIENT_ID;
   protected readonly showPassword = signal(false);
   protected readonly isSubmitting = signal(false);

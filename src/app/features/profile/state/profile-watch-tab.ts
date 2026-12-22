@@ -6,7 +6,7 @@ import { DiaryApiService, DiaryRecord } from '../../diary/data-access/diary-api.
 import { ContentApiService, type ContentViewerState } from '../../content/data-access/content-api.service';
 import { ConfirmationDialogService } from '../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ProfileContentCard } from '../data-access/profile-api.service';
-import { messageCatalog } from '../../../shared/i18n/messages';
+import { trendingMessages } from '../../../shared/i18n/catalogs/trending.messages';
 import { movieMessages } from '../../content/i18n/movie.messages';
 import { WatchLogSubmission } from '../../../shared/components/watch-log-dialog/watch-log-dialog.component';
 import { type RatingDialogCompanion, type RatingDialogLabels, type RatingDialogSubmission, type RatingDialogValue } from '../../../shared/components/rating-dialog/rating-dialog.component';
@@ -223,7 +223,7 @@ export abstract class ProfileWatchTab extends ProfileTab {
         this.profileWatchTarget.set(null);
         this.profilePostWatchOpener.set(this.profileWatchOpener());
         this.profilePostWatchRatingTarget.set(this.profileRatingTargetForWatchedContent(target));
-        this.toasts.success(this.profileWatchIsRewatch() ? messageCatalog['pt-BR'].trendingPage.watchAgainSuccess : messageCatalog['pt-BR'].trendingPage.markWatchedSuccess);
+        this.toasts.success(this.profileWatchIsRewatch() ? trendingMessages.watchAgainSuccess : trendingMessages.markWatchedSuccess);
         this.loadSectionData(true);
       },
       error: (error: unknown) => {
@@ -321,8 +321,8 @@ export abstract class ProfileWatchTab extends ProfileTab {
         this.profileWatchSaving.set(false);
         this.closeProfileWatchDialog();
         this.toasts.success(this.profileWatchIsRewatch()
-          ? messageCatalog['pt-BR'].trendingPage.watchAgainSuccess
-          : messageCatalog['pt-BR'].trendingPage.markWatchedSuccess);
+          ? trendingMessages.watchAgainSuccess
+          : trendingMessages.markWatchedSuccess);
         this.loadSectionData(true);
       },
       error: (error: unknown) => {

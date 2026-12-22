@@ -13,7 +13,7 @@ import { SearchApiService } from '../../../search-content/data-access/search-api
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { connectionsPageMessages } from '../../../../shared/i18n/catalogs/profile.messages';
 import { ProfileShellState } from '../../state/profile-shell.state';
 
 type ConnectionsMode = 'followers' | 'following';
@@ -40,7 +40,7 @@ export class ConnectionsComponent {
   private routeKey: string | null = null;
   private requestedPage = 1;
 
-  protected readonly copy = messageCatalog['pt-BR'].connectionsPage;
+  protected readonly copy = connectionsPageMessages;
   protected readonly mode = signal<ConnectionsMode>('followers');
   protected readonly username = signal('');
   protected readonly page = signal<ContentPageResult<FollowingUser> | null>(null);

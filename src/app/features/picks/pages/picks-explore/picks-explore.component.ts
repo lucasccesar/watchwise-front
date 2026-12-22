@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { PicksApiService, PicksOrigin, PicksTemplatePage, PicksTemplatePreview, PicksTemplateSort } from '../../data-access/picks-api.service';
 import { PicksPageHeroComponent } from '../../shared/picks-page-hero.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
@@ -24,7 +24,7 @@ type PicksLoadState = 'loading' | 'ready' | 'error';
   styleUrls: ['./picks-explore.component.css', '../../shared/picks-shared.css'],
 })
 export class PicksExploreComponent {
-  protected readonly copy = messageCatalog['pt-BR'].picksPage;
+  protected readonly copy = picksMessages;
   protected readonly status = signal<PicksLoadState>('loading');
   protected readonly section = signal<PicksSection>('explore');
   protected readonly myTemplatesOnly = signal(false);

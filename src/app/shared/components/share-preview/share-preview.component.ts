@@ -1,7 +1,7 @@
 import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, ViewChild, computed, inject, input, output, signal } from '@angular/core';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
-import { messageCatalog } from '../../i18n/messages';
+import { shareMessages, shareProfilePreviewMessages, shareRatingsMapPreviewMessages } from '../../i18n/catalogs/share.messages';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 import { WATCHWISE_STAR_PATH } from '../../utils/watchwise-star';
 import { safeCssUrl } from '../../utils/safe-css-url';
@@ -78,9 +78,9 @@ export class SharePreviewComponent implements OnDestroy {
   readonly shareUrl = input('');
   readonly returnFocusTarget = input<HTMLElement | null>(null);
   protected readonly closed = output<void>();
-  protected readonly listCopy = messageCatalog['pt-BR'].shareListPreview;
-  protected readonly profileCopy = messageCatalog['pt-BR'].shareProfilePreview;
-  protected readonly ratingsMapCopy = messageCatalog['pt-BR'].shareRatingsMapPreview;
+  protected readonly listCopy = shareMessages;
+  protected readonly profileCopy = shareProfilePreviewMessages;
+  protected readonly ratingsMapCopy = shareRatingsMapPreviewMessages;
   protected readonly listBackgroundUrl = signal<string | null>(null);
   protected readonly listBackgroundPickerOpen = signal(false);
   protected readonly listShowDescription = signal(true);

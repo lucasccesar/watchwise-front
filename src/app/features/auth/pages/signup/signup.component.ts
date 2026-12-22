@@ -11,7 +11,7 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, Subject, finalize, takeUntil } from 'rxjs';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { authMessages } from '../../../../shared/i18n/catalogs/auth.messages';
 import { AuthApiService, isAlreadyAuthenticated } from '../../data-access/auth-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
 
@@ -37,7 +37,7 @@ function maxUtf8Bytes(maxBytes: number): ValidatorFn {
 })
 export class SignupComponent implements OnDestroy {
   private readonly destroyed = new Subject<void>();
-  protected readonly copy = messageCatalog['pt-BR'].auth.signup;
+  protected readonly copy = authMessages.signup;
   protected readonly showPassword = signal(false);
   protected readonly hasSubmitted = signal(false);
   protected readonly isSubmitting = signal(false);

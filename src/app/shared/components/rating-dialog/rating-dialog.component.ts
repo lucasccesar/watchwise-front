@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
-import { messageCatalog } from '../../i18n/messages';
+import { homeMessages } from '../../i18n/catalogs/home.messages';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 import { DialogBackdropComponent } from '../dialog-backdrop/dialog-backdrop.component';
 import { parseCalendarDate, toLocalDateKey } from '../../utils/date';
@@ -106,7 +106,7 @@ export class RatingDialogComponent {
   readonly retryLoad = output<void>();
   readonly dismiss = output<void>();
 
-  protected readonly copy = messageCatalog['pt-BR'].home;
+  protected readonly copy = homeMessages;
   protected readonly ratingStarPath = WATCHWISE_STAR_PATH;
   protected readonly score = signal<number | null>(null);
   protected readonly comment = signal('');

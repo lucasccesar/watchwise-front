@@ -7,7 +7,8 @@ import { distinctUntilChanged, map, Subscription } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { pickDetailPageMessages, pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksPickView } from '../../data-access/picks-api.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
@@ -30,10 +31,10 @@ type PickVisibility = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
   styleUrl: './pick-detail.component.css',
 })
 export class PickDetailComponent {
-  protected readonly copy = messageCatalog['pt-BR'].pickDetailPage;
-  protected readonly templateCopy = messageCatalog['pt-BR'].pickTemplatePage;
-  protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = pickDetailPageMessages;
+  protected readonly templateCopy = pickTemplatePageMessages;
+  protected readonly picksCopy = picksMessages;
+  protected readonly homeCopy = homeMessages;
   protected pickId = '';
   protected readonly pick = signal<PicksPickView | null>(null);
   protected readonly comments = signal<PicksCommentPreview[]>([]);

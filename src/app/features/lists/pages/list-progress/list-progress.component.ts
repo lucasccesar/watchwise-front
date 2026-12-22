@@ -7,7 +7,8 @@ import { readViewOption, writeViewQuery } from '../../../../shared/utils/view-qu
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
 import { ContentImageAction, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { listProgressPageMessages } from '../../../../shared/i18n/catalogs/lists.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { toLocalDateKey } from '../../../../shared/utils/date';
@@ -29,8 +30,8 @@ type PendingMark = { seasonNumber: number; episodeNumber: number; uncertain: boo
   styleUrl: './list-progress.component.css',
 })
 export class ListProgressComponent implements OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].listProgressPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = listProgressPageMessages;
+  protected readonly homeCopy = homeMessages;
   protected readonly listId = signal('');
   protected readonly data = signal<ListProgressData | null>(null);
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');

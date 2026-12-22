@@ -9,7 +9,7 @@ import { ContentImageAction, ContentImageActionSelection, ContentImageActionsCom
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { PostWatchRatingPromptComponent } from '../../../../shared/components/post-watch-rating-prompt/post-watch-rating-prompt.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { progressMessages } from '../../../../shared/i18n/catalogs/progress.messages';
 import { WatchLogDialogComponent } from '../../../../shared/components/watch-log-dialog/watch-log-dialog.component';
 import { RatingDialogComponent, type RatingDialogSubmission } from '../../../../shared/components/rating-dialog/rating-dialog.component';
 import { SeriesBulkWatchDialogComponent } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
@@ -26,7 +26,7 @@ import type { ProfilePageMetadata } from '../../state/profile-tab';
 })
 export class ProfileProgressComponent extends ProfileWatchTab {
 
-  protected readonly progressCopy = messageCatalog['pt-BR'].progressPage;
+  protected readonly progressCopy = progressMessages;
 
   protected readonly progress = signal<SeriesInProgressPage | null>(null);
 

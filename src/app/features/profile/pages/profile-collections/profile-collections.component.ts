@@ -8,7 +8,9 @@ import { ContentImageAction, ContentImageActionsComponent, ContentListTarget } f
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { listsMessages } from '../../../../shared/i18n/catalogs/lists.messages';
+import { watchlistMessages } from '../../../../shared/i18n/catalogs/watchlist.messages';
+import { picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { resolveRating } from '../../../../shared/utils/community-rating';
 import { ProfileTab } from '../../state/profile-tab';
 import type { ProfilePageMetadata } from '../../state/profile-tab';
@@ -24,11 +26,11 @@ type ProfileListSort = '' | 'name' | 'likesCount' | 'itemsCount' | 'commentsCoun
   imports: [RouterLink, DecimalPipe, ContentImageActionsComponent, ResponsiveBannerComponent, DialogBackdropComponent, ModalFocusDirective],
 })
 export class ProfileCollectionsComponent extends ProfileTab {
-  protected readonly listsCopy = messageCatalog['pt-BR'].listsPage;
+  protected readonly listsCopy = listsMessages;
 
-  protected readonly watchlistCopy = messageCatalog['pt-BR'].watchlistPage;
+  protected readonly watchlistCopy = watchlistMessages;
 
-  protected readonly picksCopy = messageCatalog['pt-BR'].picksPage;
+  protected readonly picksCopy = picksMessages;
 
   protected readonly lists = signal<UserListCardPage | null>(null);
 

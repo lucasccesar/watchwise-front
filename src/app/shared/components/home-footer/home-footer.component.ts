@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { messageCatalog } from '../../i18n/messages';
+import { homeMessages } from '../../i18n/catalogs/home.messages';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -11,6 +11,6 @@ import { messageCatalog } from '../../i18n/messages';
   styleUrl: './home-footer.component.css',
 })
 export class HomeFooterComponent {
-  protected readonly copy = messageCatalog['pt-BR'].home;
+  protected readonly copy = homeMessages;
   protected readonly copyrightYear = new Date().getFullYear();
 }

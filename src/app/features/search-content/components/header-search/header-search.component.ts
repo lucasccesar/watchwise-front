@@ -22,7 +22,8 @@ import {
   SearchUserView,
   SearchView,
 } from '../../data-access/search-api.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
+import { searchMessages } from '../../../../shared/i18n/catalogs/search.messages';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
@@ -62,7 +63,7 @@ type SearchResult =
   templateUrl: './header-search.component.html',
 })
 export class HeaderSearchComponent {
-  protected readonly copy = messageCatalog['pt-BR'].home;
+  protected readonly copy = homeMessages;
   protected readonly isOpen = signal(false);
   protected readonly isAnimatedIn = signal(false);
   protected readonly isClosing = signal(false);
@@ -274,7 +275,7 @@ export class HeaderSearchComponent {
       this.isLoading.set(false);
       this.hasSearched.set(false);
       this.results.set([]);
-      this.errorMessage.set(this.isOpen() && query.length > 100 ? messageCatalog['pt-BR'].searchResults.queryLength : null);
+      this.errorMessage.set(this.isOpen() && query.length > 100 ? searchMessages.queryLength : null);
       this.searchRequests.next(null);
       return;
     }

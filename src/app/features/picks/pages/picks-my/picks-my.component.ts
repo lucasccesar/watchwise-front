@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, distinctUntilChanged, map } from 'rxjs';
 import { readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { PicksApiService, PicksMyListCard, PicksMyListPage, PicksTemplatePage, PicksTemplatePreview } from '../../data-access/picks-api.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { PicksPageHeroComponent } from '../../shared/picks-page-hero.component';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
@@ -22,8 +22,8 @@ type PicksLoadState = 'loading' | 'ready' | 'error';
   styleUrls: ['./picks-my.component.css', '../../shared/picks-shared.css'],
 })
 export class PicksMyComponent {
-  protected readonly copy = messageCatalog['pt-BR'].picksPage;
-  protected readonly pickCopy = messageCatalog['pt-BR'].pickTemplatePage;
+  protected readonly copy = picksMessages;
+  protected readonly pickCopy = pickTemplatePageMessages;
   protected readonly status = signal<PicksLoadState>('loading');
   protected readonly page = signal(1);
   protected readonly picks = signal<PicksMyListPage | null>(null);

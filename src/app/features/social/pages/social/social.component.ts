@@ -10,7 +10,8 @@ import { FeedActivity, FeedApiService, FeedCommentPreview, FeedPage } from '../.
 import { ProfileApiService } from '../../../profile/data-access/profile-api.service';
 import { SettingsApiService } from '../../../settings/data-access/settings-api.service';
 import { ReportApiService, SocialReportReason, SocialReportTargetType } from '../../data-access/report-api.service';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { socialMessages } from '../../../../shared/i18n/catalogs/social.messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -61,8 +62,8 @@ interface SocialUserActionConfirmation {
   styleUrl: './social.component.css',
 })
 export class SocialComponent implements OnInit, OnDestroy {
-  protected readonly copy = messageCatalog['pt-BR'].socialPage;
-  protected readonly homeCopy = messageCatalog['pt-BR'].home;
+  protected readonly copy = socialMessages;
+  protected readonly homeCopy = homeMessages;
   protected readonly loadingItems = [1, 2, 3];
   protected readonly status = signal<SocialStatus>('loading');
   protected readonly data = signal<FeedPage | null>(null);

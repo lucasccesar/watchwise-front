@@ -10,7 +10,7 @@ import { SessionLifecycleService } from '../../../../core/session/session-lifecy
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
-import { messageCatalog } from '../../../../shared/i18n/messages';
+import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import {
   ContentApiService,
@@ -50,7 +50,7 @@ type EpisodeDialog = 'watch' | 'videos' | null;
 export class EpisodeComponent implements OnDestroy {
   protected readonly watchCopy = movieMessages['pt-BR'];
   protected readonly shareCopy = this.watchCopy;
-  protected readonly dialogCopy = messageCatalog['pt-BR'].home;
+  protected readonly dialogCopy = homeMessages;
   protected readonly page = signal<EpisodeContentPage | null>(null);
   protected readonly reviews = signal<ContentReview[]>([]);
   protected readonly comments = signal<ContentComment[]>([]);

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { messageCatalog } from '../i18n/messages';
+import { authMessages } from '../i18n/catalogs/auth.messages';
 
-type RouteMessageKey = keyof typeof messageCatalog['pt-BR']['auth']['routes'];
+type RouteMessageKey = keyof typeof authMessages['routes'];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -14,7 +14,7 @@ type RouteMessageKey = keyof typeof messageCatalog['pt-BR']['auth']['routes'];
 })
 export class RoutePlaceholderComponent {
   private readonly route = inject(ActivatedRoute);
-  protected readonly copy = messageCatalog['pt-BR'].auth.routes;
+  protected readonly copy = authMessages.routes;
   protected readonly title = this.copy[
     this.route.snapshot.data['titleKey'] as RouteMessageKey
   ];
