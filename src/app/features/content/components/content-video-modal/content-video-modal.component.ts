@@ -9,7 +9,7 @@ import { getExternalVideoUrl, getVideoPlatformLabel, getYoutubeEmbedUrl, getYout
 
 @Component({
   selector: 'app-content-video-modal',
-  imports: [ModalFocusDirective, ModalScrollLockDirective],
+  imports: [ModalFocusDirective],
   templateUrl: './content-video-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -344,7 +344,7 @@
     @if (dialog() === 'videos') {
       <app-content-video-modal [videos]="seriesPage.details.videos" [title]="seriesPage.details.title || copy.untitled" [returnFocus]="modalOpener" (dismissed)="closeDialog()" />
     } @else if (dialog(); as currentDialog) {
-      <div class="movie-modal-backdrop series-modal-backdrop" appModalScrollLock (click)="closeDialog()">
+      <div class="movie-modal-backdrop series-modal-backdrop" (click)="closeDialog()">
         @if (currentDialog === 'confirm-mark-dropped') {
           <section class="movie-dialog series-action-confirm-dialog" role="alertdialog" appModalFocus [modalReturnFocus]="modalOpener" (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="series-dropped-confirm-title" tabindex="-1" (click)="$event.stopPropagation()">
             <header><h2 id="series-dropped-confirm-title">{{ copy.markDropped }}</h2></header>

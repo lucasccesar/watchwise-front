@@ -318,7 +318,7 @@
 }
 
 @if (watchDialogOpen()) {
-  <div class="movie-modal-backdrop series-modal-backdrop season-modal-backdrop" appModalScrollLock (click)="closeDialog()">
+  <div class="movie-modal-backdrop series-modal-backdrop season-modal-backdrop" (click)="closeDialog()">
     <section #seasonDialog class="series-bulk-dialog" role="dialog" aria-modal="true" aria-labelledby="season-watch-title" tabindex="-1" appModalFocus (modalDismiss)="closeDialog()" (click)="$event.stopPropagation()">
       <header class="movie-dialog-header">
         <div class="movie-dialog-heading">
@@ -345,7 +345,7 @@
 }
 
 @if (seasonHistoryConfirmOpen()) {
-  <div class="movie-modal-backdrop series-modal-backdrop season-modal-backdrop" appModalScrollLock (click)="closeDialog()">
+  <div class="movie-modal-backdrop series-modal-backdrop season-modal-backdrop" (click)="closeDialog()">
     <section #seasonHistoryDialog class="movie-dialog series-action-confirm-dialog series-history-confirm-dialog season-history-confirm-dialog" role="alertdialog" appModalFocus (modalDismiss)="closeDialog()" aria-modal="true" aria-labelledby="season-history-confirm-title" tabindex="-1" (click)="$event.stopPropagation()">
       <header><h2 id="season-history-confirm-title">{{ copy.removeSeasonHistory }}</h2></header>
       <p>{{ copy.removeSeasonHistoryConfirm.replace('{title}', seasonName()) }}</p>

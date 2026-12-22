@@ -7,7 +7,7 @@ import { ModalScrollLockDirective } from '../../directives/modal-scroll-lock.dir
 @Component({
   selector: 'app-post-watch-rating-prompt',
   standalone: true,
-  imports: [CheckIconComponent, ModalFocusDirective, ModalScrollLockDirective, NgTemplateOutlet],
+  imports: [CheckIconComponent, ModalFocusDirective, NgTemplateOutlet],
   templateUrl: './post-watch-rating-prompt.component.html',
   styleUrl: './post-watch-rating-prompt.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

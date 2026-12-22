@@ -1,7 +1,7 @@
 @if (embedded()) {
   <ng-container [ngTemplateOutlet]="promptDialog" />
 } @else {
-  <div class="movie-modal-backdrop series-modal-backdrop ww-post-watch-rating-backdrop" appModalScrollLock (click)="dismiss.emit()">
+  <div class="movie-modal-backdrop series-modal-backdrop ww-post-watch-rating-backdrop" (click)="dismiss.emit()">
     <ng-container [ngTemplateOutlet]="promptDialog" />
   </div>
 }

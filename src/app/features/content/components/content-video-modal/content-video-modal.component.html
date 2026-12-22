@@ -1,4 +1,4 @@
-<div class="movie-modal-backdrop" appModalScrollLock (click)="dismissed.emit()">
+<div class="movie-modal-backdrop" (click)="dismissed.emit()">
   <section class="movie-dialog" role="dialog" aria-modal="true" aria-labelledby="content-video-modal-title" tabindex="-1"
     appModalFocus [modalReturnFocus]="returnFocus()" (modalDismiss)="dismissed.emit()" (click)="$event.stopPropagation()">
     <header class="movie-dialog-header">

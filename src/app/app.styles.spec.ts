@@ -41,6 +41,20 @@ describe('list picker dialogs', () => {
   });
 });
 
+describe('modal scroll ownership', () => {
+  it.each([
+    'features/content/components/content-video-modal/content-video-modal',
+    'features/content/pages/season/season',
+    'features/content/pages/series/series',
+    'shared/components/post-watch-rating-prompt/post-watch-rating-prompt',
+    'shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog',
+  ])('locks scrolling once for dialogs in %s', (path) => {
+    const template = readFileSync(`src/app/${path}.component.html`, 'utf8');
+    expect(template.includes('appModalFocus')).toBe(true);
+    expect(template.includes('appModalScrollLock')).toBe(false);
+  });
+});
+
 describe('profile stylesheets', () => {
   it('loads every feature and skeleton stylesheet through a local source reference', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' });

@@ -61,7 +61,7 @@ type EpisodeWatchTarget = { episode: SeasonEpisodeCard; isRewatch: boolean };
 @Component({
   selector: 'app-season-content',
   standalone: true,
-  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, DialogBackdropComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ContentCommentsSectionComponent, ContentImageActionsComponent, ContentListSkeletonComponent, ContentSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, WatchLogDialogComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, DialogBackdropComponent, ModalFocusDirective, CheckIconComponent, ContentCommentsSectionComponent, ContentImageActionsComponent, ContentListSkeletonComponent, ContentSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, WatchLogDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './season.component.html',
   styleUrl: './season.component.css',

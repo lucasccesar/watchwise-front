@@ -68,7 +68,7 @@ type EpisodeWatchTarget = { episode: SeriesEpisodeSummary; isRewatch: boolean };
 @Component({
   selector: 'app-series-content',
   standalone: true,
-  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, ContentImageActionsComponent, ContentSkeletonComponent, ContentListSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ContentCommentsSectionComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, WatchLogDialogComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, ContentImageActionsComponent, ContentSkeletonComponent, ContentListSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ContentCommentsSectionComponent, ModalFocusDirective, CheckIconComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, WatchLogDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './series.component.html',
 })

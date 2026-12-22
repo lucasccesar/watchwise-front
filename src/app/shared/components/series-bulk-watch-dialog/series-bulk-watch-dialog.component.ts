@@ -13,7 +13,7 @@ export interface SeriesBulkWatchSubmission {
 @Component({
   selector: 'app-series-bulk-watch-dialog',
   standalone: true,
-  imports: [CheckIconComponent, ModalFocusDirective, ModalScrollLockDirective],
+  imports: [CheckIconComponent, ModalFocusDirective],
   templateUrl: './series-bulk-watch-dialog.component.html',
   styleUrl: './series-bulk-watch-dialog.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
