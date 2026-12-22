@@ -239,7 +239,10 @@
   touch-action: pan-y;
 }
 
-:where(app-profile-shell) .profile-top-five-editor-card.cdk-drag-preview {
+.profile-top-five-editor-card.cdk-drag-preview {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
   z-index: 1300;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);

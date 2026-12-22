@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('initial stylesheet', () => {
@@ -23,5 +24,27 @@ describe('initial stylesheet', () => {
     expect(switchIndex).toBeGreaterThan(0);
     expect(loadingIndex).toBeGreaterThan(switchIndex);
     expect(template).toContain('<app-profile-skeleton variant="profile" [showHero]="false"');
+  });
+});
+
+describe('profile stylesheets', () => {
+  it('loads every feature and skeleton stylesheet through a local source reference', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' });
+    const references = new Set<string>();
+    for (const file of files.filter(path => /\.(?:ts|css)$/.test(path) && !path.endsWith('.spec.ts'))) {
+      const source = readFileSync(resolve('src', file), 'utf8');
+      for (const [, target] of source.matchAll(/['"](\.{1,2}\/[^'"]+\.css)['"]/g)) {
+        references.add(resolve('src', file, '..', target));
+      }
+    }
+    const required = files.filter(file =>
+      /^app[\\/](?:features[\\/]profile|shared[\\/]components[\\/]page-skeleton)[\\/].*\.css$/.test(file));
+    expect(required.length).toBeGreaterThan(0);
+    expect(required.filter(file => !references.has(resolve('src', file)))).toEqual([]);
+  });
+
+  it('styles the Top 5 preview outside of the profile shell', () => {
+    const source = readFileSync('src/app/features/profile/pages/profile-overview/profile-overview.component.css', 'utf8');
+    expect(/^\.profile-top-five-editor-card\.cdk-drag-preview\s*\{/m.test(source)).toBe(true);
   });
 });

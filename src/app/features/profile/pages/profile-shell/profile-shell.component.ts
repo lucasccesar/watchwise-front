@@ -38,7 +38,7 @@ function followState(ownedByViewer?: boolean, status?: 'ACCEPTED' | 'PENDING' | 
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   templateUrl: './profile-shell.component.html',
-  styleUrl: './profile-shell.component.css',
+  styleUrls: ['./profile-loading-skeleton.css', './profile-shared.css', './profile-shell.component.css'],
 })
 export class ProfileShellComponent {
   protected readonly state = inject(ProfileShellState);
