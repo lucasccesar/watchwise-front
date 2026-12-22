@@ -36,7 +36,7 @@
         </header>
         <div class="settings-panel settings-profile-panel">
           <h3>Prévia</h3>
-          <div class="settings-profile-preview" [style.background-image]="bannerImage() ? 'linear-gradient(180deg, transparent, rgba(10, 12, 17, .84)), url(' + bannerImage() + ')' : null">
+          <div class="settings-profile-preview" [style.background-image]="bannerBackgroundImage()">
             @if (profilePhoto()) { <img class="settings-preview-avatar" [src]="profilePhoto()" alt="" /> }
             @else { <img class="settings-preview-avatar" src="/default-user-avatar.png" alt="" /> }
             <strong>{{ displayName() || 'Seu nome' }}</strong>

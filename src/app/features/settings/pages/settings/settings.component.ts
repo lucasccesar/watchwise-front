@@ -24,6 +24,7 @@ import {
   UserSettingsUpdate,
 } from '../../data-access/settings-api.service';
 import { settingsMessages } from '../../i18n/settings.messages';
+import { safeCssUrl } from '../../../../shared/utils/safe-css-url';
 
 type SettingsSection = 'profile' | 'privacy' | 'imports' | 'content' | 'account';
 type SettingsDialog = 'delete' | 'all-sessions' | null;
@@ -72,6 +73,10 @@ export class SettingsComponent {
   protected readonly bio = signal('');
   protected readonly profilePhoto = signal<string | null>(null);
   protected readonly bannerImage = signal<string | null>(null);
+  protected readonly bannerBackgroundImage = computed(() => {
+    const background = safeCssUrl(this.bannerImage());
+    return background ? `linear-gradient(180deg, transparent, rgba(10, 12, 17, .84)), ${background}` : null;
+  });
   protected readonly settingsLoaded = signal(false);
   protected readonly removeBannerRequested = signal(false);
   protected readonly visibility = signal<'PUBLIC' | 'PRIVATE'>('PRIVATE');

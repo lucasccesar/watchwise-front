@@ -299,7 +299,7 @@
                   <div class="diary-grouped-card">
                     <article class="diary-grouped-entry" [attr.aria-label]="groupedLabel(entry)">
                       @if (backdrop) {
-                        <div class="diary-grouped-summary-backdrop" [style.background-image]="'url(' + backdrop + ')'" aria-hidden="true"></div>
+                        <div class="diary-grouped-summary-backdrop" [style.background-image]="safeCssUrl(backdrop)" aria-hidden="true"></div>
                         <div class="diary-grouped-summary-scrim"
                           [style.--diary-grouped-scrim-top-opacity]="scrimStops.topOpacity"
                           [style.--diary-grouped-scrim-soft-position]="scrimStops.softPosition"

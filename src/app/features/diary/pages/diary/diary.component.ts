@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
+import { safeCssUrl } from '../../../../shared/utils/safe-css-url';
 import { forkJoin, Observable, of, Subscription } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -119,6 +120,7 @@ type DiaryTimelineEntry = DiaryGridEntry | DiaryGroupedGridEntry;
   styleUrl: './diary.component.css',
 })
 export class DiaryComponent implements OnDestroy {
+  protected readonly safeCssUrl = safeCssUrl;
   protected readonly copy = messageCatalog['pt-BR'].diaryPage;
   protected readonly homeCopy = messageCatalog['pt-BR'].home;
   protected readonly route = inject(ActivatedRoute);
