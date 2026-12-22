@@ -66,6 +66,15 @@ function createComponent(api: Record<string, unknown>, query = new BehaviorSubje
 }
 
 describe('ListDetailComponent continuous item reordering', () => {
+  it('drops the bulk watch retry key when the watch dialog is dismissed', () => {
+    const component = createComponent({
+      getDetail: () => of(detail),
+      getComments: () => of({ content: [], page: 1, hasNext: false }),
+    });
+    component['bulkWatchRetryKey'] = { key: 'prior-dialog', body: 'prior-body' };
+    component['closeWatchDialog']();
+    expect(component['bulkWatchRetryKey']).toBeUndefined();
+  });
   it('loads history entries from the URL and only replaces the entry for filters', () => {
     const query = new BehaviorSubject(convertToParamMap({ page: '5' }));
     const router = { navigateByUrl: vi.fn(), navigate: vi.fn().mockResolvedValue(true) };

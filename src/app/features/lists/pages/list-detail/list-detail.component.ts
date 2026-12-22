@@ -73,7 +73,7 @@ export class ListDetailComponent implements OnDestroy {
   protected readonly activeImageMenu = signal<string | null>(null);
   protected readonly listPickerItem = signal<ListDetailItem | null>(null);
   protected readonly listPickerRight = signal<number | null>(null);
-  private listPickerOpener: HTMLButtonElement | null = null;
+  protected listPickerOpener: HTMLButtonElement | null = null;
   protected readonly userLists = signal<UserListPickerOption[]>([]);
   protected readonly userListsPage = signal<ContentPageResult<UserListPickerOption> | null>(null);
   protected readonly userListsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -462,11 +462,8 @@ export class ListDetailComponent implements OnDestroy {
     this.loadUserLists(1);
   }
 
-  protected closeListPicker(restoreFocus = false): void {
-    if (this.busyListId() !== null) return;
-    const opener = this.listPickerOpener;
-    this.resetListPicker();
-    if (restoreFocus) opener?.focus();
+  protected closeListPicker(): void {
+    if (this.busyListId() === null) this.resetListPicker();
   }
 
   private resetListPicker(): void {
@@ -558,6 +555,7 @@ export class ListDetailComponent implements OnDestroy {
 
   protected closeWatchDialog(): void {
     if (this.watchDialogSaving()) return;
+    this.bulkWatchRetryKey = undefined;
     this.watchDialogItem.set(null);
     const opener = this.watchDialogOpener();
     this.watchDialogOpener.set(null);
@@ -895,13 +893,6 @@ export class ListDetailComponent implements OnDestroy {
     if (target instanceof Element && target.closest('.content-menu-anchor, .list-detail-list-picker')) return;
     this.activeImageMenu.set(null);
     if (this.busyListId() === null) this.closeListPicker();
-  }
-
-  @HostListener('document:keydown.escape', ['$event'])
-  protected dismissListPickerOnEscape(event: Event): void {
-    if (!this.listPickerItem()) return;
-    event.stopPropagation();
-    this.closeListPicker(true);
   }
 
   protected statusText(item: ListDetailItem): string | null {

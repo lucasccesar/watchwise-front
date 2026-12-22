@@ -27,6 +27,20 @@ describe('initial stylesheet', () => {
   });
 });
 
+describe('list picker dialogs', () => {
+  it.each([
+    ['trending/pages/trending/trending', 'tr-list-picker'],
+    ['lists/pages/list-detail/list-detail', 'list-detail-list-picker'],
+  ])('delegates keyboard and return focus to the dialog directive in %s', (path, className) => {
+    const template = readFileSync(`src/app/features/${path}.component.html`, 'utf8');
+    const picker = Array.from(template.matchAll(/<section\b[^>]+>/g), ([tag]) => tag)
+      .find(tag => tag.includes(`class="${className}"`));
+    expect(picker).toEqual(expect.stringContaining('appModalFocus'));
+    expect(picker).toEqual(expect.stringContaining('[modalReturnFocus]'));
+    expect(picker).toEqual(expect.stringContaining('(modalDismiss)'));
+  });
+});
+
 describe('profile stylesheets', () => {
   it('loads every feature and skeleton stylesheet through a local source reference', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' });

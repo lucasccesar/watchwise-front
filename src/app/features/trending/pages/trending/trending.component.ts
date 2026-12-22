@@ -1,3 +1,4 @@
+import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -67,7 +68,7 @@ function emptySection(loading = false): SectionState {
   selector: 'app-trending',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
+  imports: [ModalFocusDirective, RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
   templateUrl: './trending.component.html',
   styleUrl: './trending.component.css',
 })
@@ -569,15 +570,6 @@ export class TrendingComponent implements OnInit, OnDestroy {
     const target = event.target;
     if (target instanceof Element && target.closest('.tr-list-picker, .content-menu-anchor')) return;
     this.closeListDialog();
-  }
-
-  @HostListener('document:keydown.escape', ['$event'])
-  protected closeListPickerOnEscape(event: Event): void {
-    if (!this.listDialogCard()) return;
-    event.stopPropagation();
-    const opener = this.listDialogOpener();
-    this.closeListDialog();
-    opener?.focus();
   }
 
   private loadUserLists(pageNumber: number): void {

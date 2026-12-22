@@ -96,6 +96,9 @@
                         <section
                           class="tr-list-picker"
                           role="dialog"
+                          appModalFocus
+                          [modalReturnFocus]="listDialogOpener()"
+                          (modalDismiss)="closeListDialog()"
                           aria-labelledby="tr-list-picker-title"
                           [style.right.px]="listPickerRight()"
                           (click)="$event.stopPropagation()"
