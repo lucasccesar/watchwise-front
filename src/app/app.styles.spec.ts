@@ -71,8 +71,8 @@ describe('profile stylesheets', () => {
     expect(required.filter(file => !references.has(resolve('src', file)))).toEqual([]);
   });
 
-  it('styles the Top 5 preview outside of the profile shell', () => {
-    const source = readFileSync('src/app/features/profile/pages/profile-overview/profile-overview.component.css', 'utf8');
-    expect(/^\.profile-top-five-editor-card\.cdk-drag-preview\s*\{/m.test(source)).toBe(true);
+  it('keeps the Top 5 preview inside the profile shell so descendant styles apply', () => {
+    const template = readFileSync('src/app/features/profile/pages/profile-overview/profile-overview.component.html', 'utf8');
+    expect(template).toMatch(/<article class="profile-top-five-editor-card"[^>]*\bcdkDragPreviewContainer="parent"/);
   });
 });

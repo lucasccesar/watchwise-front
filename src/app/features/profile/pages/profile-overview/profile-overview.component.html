@@ -115,7 +115,7 @@
               </header>
               <div class="profile-top-five-editor-grid" cdkDropList cdkDropListOrientation="horizontal" cdkDropListLockAxis="x" [cdkDropListData]="topFiveEditorItems()" [cdkDropListDisabled]="topFiveSaving() || topFiveEditorItems().length < 2" (cdkDropListDropped)="dropTopFiveEntry($event)" role="list">
                 @for (entry of topFiveEditorItems(); track entry.id) {
-                  <article class="profile-top-five-editor-card" cdkDrag [cdkDragData]="entry" [cdkDragStartDelay]="topFiveEditorDragStartDelay" role="listitem" [attr.aria-label]="copy.topFiveDragItem.replace('{position}', entry.position.toString()).replace('{title}', entry.title || copy.unavailable)">
+                  <article class="profile-top-five-editor-card" cdkDrag cdkDragPreviewContainer="parent" [cdkDragData]="entry" [cdkDragStartDelay]="topFiveEditorDragStartDelay" role="listitem" [attr.aria-label]="copy.topFiveDragItem.replace('{position}', entry.position.toString()).replace('{title}', entry.title || copy.unavailable)">
                     <div class="profile-top-five-editor-media">
                       <div class="profile-top-five-editor-poster" cdkDragHandle>
                         @if (imageUrl(entry.posterPath, 'w342'); as poster) { <img [src]="poster" alt="" /> }
