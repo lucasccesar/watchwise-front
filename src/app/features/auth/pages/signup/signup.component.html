@@ -142,9 +142,9 @@
           />
           <label for="signup-terms">
             {{ copy.termsPrefix }}
-            <a class="auth-legal-link" routerLink="/terms">{{ copy.termsLink }}</a>
+            <a class="auth-legal-link ww-nav-link" routerLink="/terms">{{ copy.termsLink }}</a>
             {{ copy.termsAnd }}
-            <a class="auth-legal-link" routerLink="/privacy">{{ copy.privacyLink }}</a>
+            <a class="auth-legal-link ww-nav-link" routerLink="/privacy">{{ copy.privacyLink }}</a>
           </label>
         </div>
         @if (termsError(); as error) {
@@ -228,6 +228,6 @@
 
   <p class="auth-switch-prompt">
     {{ copy.alreadyAccount }}
-    <a class="auth-link" routerLink="/login">{{ copy.logIn }}</a>
+    <a class="auth-link ww-nav-link" routerLink="/login">{{ copy.logIn }}</a>
   </p>
 </section>

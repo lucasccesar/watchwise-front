@@ -9,7 +9,7 @@ import { ContentApiService } from '../../../content/data-access/content-api.serv
 import { ContentImageAction, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { listProgressPageMessages } from '../../../../shared/i18n/catalogs/lists.messages';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { toLocalDateKey } from '../../../../shared/utils/date';
 import { formatPtBrShortDate } from '../../../../shared/utils/formatters';
@@ -24,7 +24,7 @@ type PendingMark = { seasonNumber: number; episodeNumber: number; uncertain: boo
 @Component({
   selector: 'app-list-progress',
   standalone: true,
-  imports: [DecimalPipe, LowerCasePipe, RouterLink, ContentImageActionsComponent, PageSkeletonComponent],
+  imports: [DecimalPipe, LowerCasePipe, RouterLink, ContentImageActionsComponent, FeedSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list-progress.component.html',
   styleUrl: './list-progress.component.css',

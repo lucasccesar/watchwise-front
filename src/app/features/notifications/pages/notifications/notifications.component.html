@@ -27,7 +27,7 @@
     </div>
 
     @if (status() === 'loading') {
-      <app-page-skeleton variant="list" [label]="copy.loading" />
+      <app-feed-skeleton variant="list" [label]="copy.loading" />
     } @else if (status() === 'error') {
       <div class="notifications-empty" role="alert">
         <h2>{{ copy.errorTitle }}</h2>

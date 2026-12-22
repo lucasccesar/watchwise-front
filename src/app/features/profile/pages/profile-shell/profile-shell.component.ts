@@ -6,7 +6,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from 
 import { Observable, Subscription, catchError, filter, map, of, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ProfileSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/profile-skeleton.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { SharePreviewComponent, type ShareCardModel } from '../../../../shared/components/share-preview/share-preview.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -34,7 +34,7 @@ function followState(ownedByViewer?: boolean, status?: 'ACCEPTED' | 'PENDING' | 
 @Component({
   selector: 'app-profile-shell',
   standalone: true,
-  imports: [DecimalPipe, RouterLink, RouterOutlet, PageSkeletonComponent, ResponsiveBannerComponent, SharePreviewComponent],
+  imports: [DecimalPipe, RouterLink, RouterOutlet, ProfileSkeletonComponent, ResponsiveBannerComponent, SharePreviewComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   templateUrl: './profile-shell.component.html',

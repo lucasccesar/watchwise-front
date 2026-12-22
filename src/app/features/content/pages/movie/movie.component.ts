@@ -38,7 +38,7 @@ import {
 } from '../../data-access/content-api.service';
 import { movieMessages } from '../../i18n/movie.messages';
 import { sortCrewByRole } from '../../utils/crew-order';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ContentSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/content-skeleton.component';
 import { ContentReviewsSectionComponent } from '../../components/content-reviews-section/content-reviews-section.component';
 import { ContentListSkeletonComponent } from '../../../../shared/components/content-list-skeleton/content-list-skeleton.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
@@ -68,7 +68,7 @@ type WatchForm = FormGroup<{
   selector: 'app-movie-content',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, ReactiveFormsModule, NgTemplateOutlet, PageSkeletonComponent, ContentListSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, ContentCommentsSectionComponent, ModalFocusDirective, CheckIconComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, ReactiveFormsModule, NgTemplateOutlet, ContentSkeletonComponent, ContentListSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, ContentCommentsSectionComponent, ModalFocusDirective, CheckIconComponent],
   templateUrl: './movie.component.html',
   styleUrl: './movie.component.css',
 })

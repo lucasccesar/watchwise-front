@@ -9,7 +9,7 @@ import { AuthSessionService } from '../../../../core/session/session.service';
 import { calendarMessages } from '../../../../shared/i18n/catalogs/calendar.messages';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { HomeSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/home-skeleton.component';
 import { formatReleaseTime, toLocalDateKey } from '../../../../shared/utils/date';
 
 const WEEKDAY_FORMATTER = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
@@ -30,7 +30,7 @@ interface CalendarDay {
 @Component({
   selector: 'app-calendar',
   standalone: true,
-  imports: [ResponsiveBannerComponent, PageSkeletonComponent],
+  imports: [ResponsiveBannerComponent, HomeSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './calendar.component.html',
   styleUrl: './calendar.component.css',

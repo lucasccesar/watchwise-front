@@ -22,7 +22,7 @@
     }
 
     @if (status() === 'loading') {
-      <app-page-skeleton variant="connections" [label]="copy.loading" />
+      <app-feed-skeleton variant="connections" [label]="copy.loading" />
     } @else if (status() === 'error') {
       <div class="connections-state connections-state--error">
         <p>{{ errorMessage() || copy.loadError }}</p>

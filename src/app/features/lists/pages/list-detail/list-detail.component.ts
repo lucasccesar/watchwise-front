@@ -1,10 +1,11 @@
+import { ListOrderLayoutComponent } from '../../components/list-order-layout/list-order-layout.component';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { TooltipWhenTruncatedDirective } from '../../../../shared/directives/tooltip-when-truncated.directive';
 import { NgTemplateOutlet } from '@angular/common';
 import { SocialActionsMenuComponent, SocialActionMenuEvent } from '../../../../shared/components/social-actions-menu/social-actions-menu.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
 import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { canAddContentToWatchlist, isContentFullyWatched, shouldShowContentWatchlistAction } from '../../../../shared/utils/content-watch-status';
@@ -42,10 +43,10 @@ type DetailMenu = 'type' | 'genre' | 'sort' | 'status' | null;
 @Component({
   selector: 'app-list-detail',
   standalone: true,
-    imports: [NgTemplateOutlet, ModalFocusDirective, TooltipWhenTruncatedDirective, RouterLink, CdkDrag, CdkDropList, ContentImageActionsComponent, SharePreviewComponent, PageSkeletonComponent, ResponsiveBannerComponent, SocialActionsMenuComponent, CommentItemComponent, CheckIconComponent, WatchLogDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
+    imports: [ListOrderLayoutComponent, NgTemplateOutlet, ModalFocusDirective, TooltipWhenTruncatedDirective, RouterLink, CdkDrag, CdkDropList, ContentImageActionsComponent, SharePreviewComponent, FeedSkeletonComponent, ResponsiveBannerComponent, SocialActionsMenuComponent, CommentItemComponent, CheckIconComponent, WatchLogDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list-detail.component.html',
-  styleUrl: './list-detail.component.css',
+  styleUrls: ['./list-detail.component.css', './list-detail-layout.css', './list-detail-loading.css'],
 })
 export class ListDetailComponent implements OnDestroy {
   @ViewChild('listMenuButton') protected listMenuTrigger?: ElementRef<HTMLElement>;

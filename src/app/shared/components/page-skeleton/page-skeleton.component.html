@@ -1,0 +1,15 @@
+@let current = variant();
+@if (current === 'profile' || current === 'profile-progress' || current === 'profile-episode-ratings-map') {
+  <app-profile-skeleton [variant]="current" [label]="label()" [compact]="compact()">
+    <ng-content select="[profile-skeleton-tabs]" />
+    <ng-content select="[profile-skeleton-type-switch]" />
+  </app-profile-skeleton>
+} @else if (current === 'calendar') {
+  <app-home-skeleton [label]="label()" [compact]="compact()" />
+} @else if (current === 'content' || current === 'episode-content') {
+  <app-content-skeleton [variant]="current" [label]="label()" [compact]="compact()" />
+} @else if (current === 'cards' || current === 'settings' || current === 'detail') {
+  <app-list-skeleton [variant]="current" [label]="label()" [compact]="compact()" />
+} @else {
+  <app-feed-skeleton [variant]="current" [label]="label()" [compact]="compact()" />
+}

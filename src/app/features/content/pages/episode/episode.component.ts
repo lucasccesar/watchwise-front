@@ -22,7 +22,7 @@ import {
   UserListDetail,
   UserListPickerOption,
 } from '../../data-access/content-api.service';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ContentSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/content-skeleton.component';
 import { ContentReviewsSectionComponent } from '../../components/content-reviews-section/content-reviews-section.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ContentCommentsSectionComponent } from '../../components/content-comments-section/content-comments-section.component';
@@ -42,7 +42,7 @@ type EpisodeDialog = 'watch' | 'videos' | null;
 @Component({
   selector: 'app-episode-content',
   standalone: true,
-  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, DialogBackdropComponent, ModalFocusDirective, RouterLink, ShareReviewDialogComponent, PageSkeletonComponent, ContentListSkeletonComponent, WatchLogDialogComponent, ResponsiveBannerComponent, ContentCommentsSectionComponent, CheckIconComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, DialogBackdropComponent, ModalFocusDirective, RouterLink, ShareReviewDialogComponent, ContentSkeletonComponent, ContentListSkeletonComponent, WatchLogDialogComponent, ResponsiveBannerComponent, ContentCommentsSectionComponent, CheckIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './episode.component.html',
   styleUrl: './episode.component.css',

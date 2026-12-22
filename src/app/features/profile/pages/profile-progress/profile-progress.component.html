@@ -4,7 +4,7 @@
     <button type="button" (click)="retry()">{{ copy.retry }}</button>
   </section>
 } @else if (status() === 'ready' && progressLoading() && !progress()) {
-  <app-page-skeleton variant="profile-progress" [label]="copy.loading" />
+  <app-profile-skeleton variant="profile-progress" [label]="copy.loading" />
 } @else if (status() === 'ready') {
   <section class="profile-content profile-section-page profile-progress-page">
     @if (progress(); as data) {

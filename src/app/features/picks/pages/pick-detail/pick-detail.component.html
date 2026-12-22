@@ -1,8 +1,8 @@
 <main class="pick-detail-page">
-  @if (status() === 'loading') { <app-page-skeleton variant="detail" [label]="copy.loading" /> }
+  @if (status() === 'loading') { <app-list-skeleton variant="detail" [label]="copy.loading" /> }
   @else if (status() === 'error') { <section class="pick-detail-state"><h1>{{ copy.errorTitle }}</h1><p>{{ error() }}</p><button type="button" (click)="load()">{{ picksCopy.retry }}</button></section> }
   @else if (pick(); as pick) {
-    <nav class="pick-detail-breadcrumb" aria-label="{{ copy.breadcrumb }}"><a routerLink="/picks">{{ picksCopy.title }}</a><span>/</span><a [routerLink]="templateRoute()">{{ pick.picksTemplate.name }}</a><span>/</span><span>{{ copy.categories }}</span></nav>
+    <nav class="pick-detail-breadcrumb" aria-label="{{ copy.breadcrumb }}"><a class="ww-nav-link" routerLink="/picks">{{ picksCopy.title }}</a><span>/</span><a [routerLink]="templateRoute()">{{ pick.picksTemplate.name }}</a><span>/</span><span>{{ copy.categories }}</span></nav>
     <header class="pick-detail-header">
       <a class="pick-detail-author" [routerLink]="authorRoute()"><span class="pick-detail-avatar">@if (pick.user.profilePicture) { <img [src]="pick.user.profilePicture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }</span><span><strong>{{ pick.user.name || copy.unknownUser }}</strong><small>@{{ pick.user.username }}</small></span></a>
       <h1>{{ pick.picksTemplate.name }}</h1>
@@ -36,7 +36,7 @@
             @if (node.replies.length) { <div comment-replies>@for (reply of node.replies; track reply.comment.id) { <ng-container [ngTemplateOutlet]="pickDetailCommentNode" [ngTemplateOutletContext]="{$implicit: reply, depth: depth + 1, parentName: comment.user.name || comment.user.username}"></ng-container> }</div> }
           </app-comment-item>
         </ng-template>
-        @if (commentsLoading() && !commentThreads().length) { <app-page-skeleton variant="rows" [compact]="true" [label]="copy.commentsLoading" /> }
+        @if (commentsLoading() && !commentThreads().length) { <app-feed-skeleton variant="rows" [compact]="true" [label]="copy.commentsLoading" /> }
         @else if (commentThreads().length) { <div class="pick-detail-comment-list ww-comment-list">@for (thread of commentThreads(); track thread.comment.id) { <ng-container [ngTemplateOutlet]="pickDetailCommentNode" [ngTemplateOutletContext]="{$implicit: thread, depth: 0, parentName: null}"></ng-container> }</div> }
         @else if (!commentsLoadError()) { <p class="pick-detail-empty ww-empty-message">{{ copy.noComments }}</p> }
         @if (commentsLoadError()) { <p role="alert">{{ copy.commentsLoadError }}</p> }

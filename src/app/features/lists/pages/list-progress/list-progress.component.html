@@ -1,7 +1,7 @@
 <main class="list-progress-page" aria-labelledby="list-progress-title">
   @if (data(); as list) {
     <header class="list-progress-heading">
-      <nav class="list-progress-breadcrumb" aria-label="Navegação estrutural"><a routerLink="/lists">{{ list.name }}</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg><a [routerLink]="['/lists', listId()]">{{ copy.breadcrumb }}</a></nav>
+      <nav class="list-progress-breadcrumb" aria-label="Navegação estrutural"><a class="ww-nav-link" routerLink="/lists">{{ list.name }}</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg><a [routerLink]="['/lists', listId()]">{{ copy.breadcrumb }}</a></nav>
       <h1 id="list-progress-title">{{ list.name }}</h1>
       @if (list.description) { <p>{{ list.description }}</p> }
     </header>
@@ -17,7 +17,7 @@
   }
 
   @if (status() === 'loading') {
-    <app-page-skeleton variant="list" [label]="copy.loading" />
+    <app-feed-skeleton variant="list" [label]="copy.loading" />
   } @else if (status() === 'error') {
     <section class="list-progress-state" role="alert"><h2>{{ copy.errorTitle }}</h2><p>{{ errorMessage() }}</p><button type="button" (click)="load()">{{ copy.retry }}</button></section>
   } @else if (data(); as list) {

@@ -5,6 +5,7 @@ import { NavigationStart, Router, RouterOutlet, RoutesRecognized, TitleStrategy 
 import { ConfirmationDialogComponent } from './shared/components/confirmation-dialog/confirmation-dialog.component';
 import { ToastNotificationsComponent } from './shared/components/toast-notifications/toast-notifications.component';
 import { ImportProgressPopupComponent } from './features/imports/components/import-progress-popup/import-progress-popup.component';
+import { AuthSessionService } from './core/session/session.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -14,6 +15,7 @@ import { ImportProgressPopupComponent } from './features/imports/components/impo
   templateUrl: './app.component.html',
 })
 export class AppComponent {
+  protected readonly session = inject(AuthSessionService);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly titleStrategy = inject(TitleStrategy);

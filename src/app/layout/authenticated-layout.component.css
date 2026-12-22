@@ -775,10 +775,6 @@ a.navigation-link:not(.navigation-link--active):hover {
     background: rgb(24 24 24 / 80%);
   }
 
-  .product-header app-header-search {
-    right: calc(6px + 44px + var(--space-1));
-  }
-
   .mobile-bottom-navigation {
     position: fixed;
     z-index: 29;

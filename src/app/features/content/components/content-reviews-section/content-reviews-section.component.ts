@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, type TemplateRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { parseCalendarDate } from '../../../../shared/utils/date';
 import { formatPtBrNumber, formatPtBrShortDate } from '../../../../shared/utils/formatters';
 import type { ContentReview, ReviewSort } from '../../data-access/content-api.service';
@@ -30,7 +30,7 @@ type ReviewedContent = 'movie' | 'series' | 'season' | 'episode';
 
 @Component({
   selector: 'app-content-reviews-section',
-  imports: [NgTemplateOutlet, PageSkeletonComponent, RouterLink],
+  imports: [NgTemplateOutlet, FeedSkeletonComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './content-reviews-section.component.html',
   styles: ':host { display: contents; }',

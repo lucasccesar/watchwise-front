@@ -26,7 +26,7 @@ import { ContentCommentsSectionComponent } from '../../components/content-commen
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ContentListSkeletonComponent } from '../../../../shared/components/content-list-skeleton/content-list-skeleton.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ContentSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/content-skeleton.component';
 import { ContentReviewsSectionComponent } from '../../components/content-reviews-section/content-reviews-section.component';
 import { PostWatchRatingPromptComponent } from '../../../../shared/components/post-watch-rating-prompt/post-watch-rating-prompt.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
@@ -59,7 +59,7 @@ type EpisodeWatchTarget = { episode: SeasonEpisodeCard; isRewatch: boolean };
 @Component({
   selector: 'app-season-content',
   standalone: true,
-  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, DialogBackdropComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ContentCommentsSectionComponent, ContentImageActionsComponent, ContentListSkeletonComponent, PageSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, WatchLogDialogComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, DialogBackdropComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ContentCommentsSectionComponent, ContentImageActionsComponent, ContentListSkeletonComponent, ContentSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, WatchLogDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './season.component.html',
   styleUrl: './season.component.css',

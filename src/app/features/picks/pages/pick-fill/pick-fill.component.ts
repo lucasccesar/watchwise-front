@@ -11,7 +11,7 @@ import { ContentImageAction, ContentImageActionSelection, ContentImageActionsCom
 import { pickFillPageMessages, pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { PickCreationSelection, PicksApiService, PicksOptionView, PicksOptionViewPage, PicksTargetSearch, PicksTemplateCategory, PicksTemplateDetail } from '../../data-access/picks-api.service';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ListSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/list-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
@@ -26,7 +26,7 @@ type SearchState = { contents: SearchContentView[]; people: SearchPersonView[] }
 @Component({
   selector: 'app-pick-fill',
   standalone: true,
-  imports: [DialogBackdropComponent, ModalFocusDirective, RouterLink, ContentImageActionsComponent, PageSkeletonComponent, CheckIconComponent],
+  imports: [DialogBackdropComponent, ModalFocusDirective, RouterLink, ContentImageActionsComponent, ListSkeletonComponent, CheckIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pick-fill.component.html',
   styleUrl: './pick-fill.component.css',

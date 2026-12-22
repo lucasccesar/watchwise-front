@@ -5,7 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, Subject, switchMap } from 'rxjs';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
+import { ListSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/list-skeleton.component';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { searchMessages } from '../../../../shared/i18n/catalogs/search.messages';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
@@ -128,7 +129,7 @@ function presentResults(page: SearchView): SearchRow[] {
 @Component({
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, PageSkeletonComponent],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, FeedSkeletonComponent, ListSkeletonComponent],
   templateUrl: './search-results.component.html',
   styleUrl: './search-results.component.css',
 })

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, signal } from '@
 import { RouterLink } from '@angular/router';
 import { SeriesInProgressPage } from '../../../diary/data-access/diary-api.service';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ProfileSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/profile-skeleton.component';
 import { EpisodeRatingsMapItem } from '../../data-access/profile-api.service';
 import { ProfileTab } from '../../state/profile-tab';
 import type { ProfilePageMetadata } from '../../state/profile-tab';
@@ -14,7 +14,7 @@ import type { ProfilePageMetadata } from '../../state/profile-tab';
   encapsulation: ViewEncapsulation.None,
   templateUrl: './profile-episode-map.component.html',
   styleUrls: ['./profile-episode-map-layout.css', './profile-episode-map.component.css'],
-  imports: [RouterLink, DecimalPipe, ResponsiveBannerComponent, PageSkeletonComponent],
+  imports: [RouterLink, DecimalPipe, ResponsiveBannerComponent, ProfileSkeletonComponent],
 })
 export class ProfileEpisodeMapComponent extends ProfileTab {
   protected readonly progress = signal<SeriesInProgressPage | null>(null);

@@ -32,7 +32,7 @@ function maxUtf8Bytes(maxBytes: number): ValidatorFn {
   imports: [ReactiveFormsModule, RouterLink],
   selector: 'app-signup',
   standalone: true,
-  styleUrl: './signup.component.css',
+  styleUrls: ['../../auth-shared.css', './signup.component.css'],
   templateUrl: './signup.component.html',
 })
 export class SignupComponent implements OnDestroy {

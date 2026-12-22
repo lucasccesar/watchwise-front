@@ -11,7 +11,7 @@ import { AuthApiService } from '../../data-access/auth-api.service';
   imports: [ReactiveFormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './password-recovery.component.html',
-  styleUrl: './password-recovery.component.css',
+  styleUrls: ['../../auth-shared.css', './password-recovery.component.css'],
 })
 export class PasswordRecoveryComponent implements OnDestroy {
   private readonly destroyed = new Subject<void>();

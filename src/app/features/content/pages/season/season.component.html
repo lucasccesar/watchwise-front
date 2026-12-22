@@ -7,7 +7,7 @@
 
 <main class="movie-page series-page season-page">
   @if (status() === 'loading') {
-    <app-page-skeleton variant="content" label="Carregando temporada…" />
+    <app-content-skeleton variant="content" label="Carregando temporada…" />
   } @else if (status() === 'error') {
     <section class="movie-state movie-state--error" role="alert"><h1>{{ pageError() }}</h1><button class="movie-button movie-button--primary" type="button" (click)="reload()" data-ww-button="primary">Tentar novamente</button></section>
   } @else if (page(); as seasonPage) {
@@ -60,9 +60,9 @@
             </section>
           }
           <nav class="movie-external-links" aria-label="Links externos da série">
-            @if (seasonPage.metadata.imdbUrl; as imdbUrl) { <a [href]="imdbUrl" target="_blank" rel="noopener noreferrer">IMDb</a> }
-            @if (seasonPage.metadata.tmdbUrl; as tmdbUrl) { <a [href]="tmdbUrl" target="_blank" rel="noopener noreferrer">TMDB</a> }
-            @if (seasonPage.metadata.homepageUrl; as homepageUrl) { <a [href]="homepageUrl" target="_blank" rel="noopener noreferrer">Site oficial</a> }
+            @if (seasonPage.metadata.imdbUrl; as imdbUrl) { <a class="ww-nav-link" [href]="imdbUrl" target="_blank" rel="noopener noreferrer">IMDb</a> }
+            @if (seasonPage.metadata.tmdbUrl; as tmdbUrl) { <a class="ww-nav-link" [href]="tmdbUrl" target="_blank" rel="noopener noreferrer">TMDB</a> }
+            @if (seasonPage.metadata.homepageUrl; as homepageUrl) { <a class="ww-nav-link" [href]="homepageUrl" target="_blank" rel="noopener noreferrer">Site oficial</a> }
           </nav>
         </aside>
 
@@ -71,9 +71,9 @@
           <div class="movie-title-line"><h1 id="season-title" class="ww-detail-hero-title">{{ seasonName() }}</h1>@if (parentYear()) { <span class="movie-title-year">{{ parentYear() }}</span> }</div>
           <div class="movie-head-stats" aria-label="Resumo da temporada">
             <div class="movie-head-rating"><span class="movie-head-star"><ng-container [ngTemplateOutlet]="ratingStar" /></span><span class="movie-head-rating-value"><span class="movie-head-rating-number"><strong>{{ formatRating(averageRating(seasonPage.stats)) }}</strong><span>/10</span></span><small>{{ averageRatingCaption(seasonPage.stats) }}</small></span></div>
-            <a href="#season-reviews" class="movie-head-stat"><strong>{{ formatNumber(seasonPage.stats.playsCount, 0) }}</strong><span>reproduções</span></a>
-            <a href="#season-reviews" class="movie-head-stat"><strong>{{ formatNumber(reviewCount(), 0) }}</strong><span>avaliações</span></a>
-            <a href="#season-comments" class="movie-head-stat"><strong>{{ formatNumber(seasonPage.stats.commentsCount, 0) }}</strong><span>comentários</span></a>
+            <a href="#season-reviews" class="movie-head-stat ww-nav-link"><strong>{{ formatNumber(seasonPage.stats.playsCount, 0) }}</strong><span>reproduções</span></a>
+            <a href="#season-reviews" class="movie-head-stat ww-nav-link"><strong>{{ formatNumber(reviewCount(), 0) }}</strong><span>avaliações</span></a>
+            <a href="#season-comments" class="movie-head-stat ww-nav-link"><strong>{{ formatNumber(seasonPage.stats.commentsCount, 0) }}</strong><span>comentários</span></a>
           </div>
         </header>
 

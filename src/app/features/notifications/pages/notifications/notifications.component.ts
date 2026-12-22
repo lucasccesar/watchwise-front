@@ -14,7 +14,7 @@ import {
 import { notificationsMessages } from '../../../../shared/i18n/catalogs/notifications.messages';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
 import { parseTimestampSafe, toLocalDateKey } from '../../../../shared/utils/date';
@@ -33,7 +33,7 @@ interface NotificationGroup {
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [RouterLink, ResponsiveBannerComponent, PageSkeletonComponent],
+  imports: [RouterLink, ResponsiveBannerComponent, FeedSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notifications.component.html',
   styleUrl: './notifications.component.css',

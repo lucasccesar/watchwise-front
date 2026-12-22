@@ -3,10 +3,10 @@
     <div class="home-footer-primary">
       <img class="home-footer-brand" src="/watchwise-logo.svg" alt="Watchwise" width="105" height="20" />
       <nav class="home-footer-nav" aria-label="{{ copy.footerNavigation }}">
-        <a routerLink="/terms">{{ copy.terms }}</a>
-        <a routerLink="/privacy">{{ copy.privacy }}</a>
-        <a routerLink="/community-guidelines">{{ copy.communityGuidelines }}</a>
-        <a routerLink="/help-contact">{{ copy.helpContact }}</a>
+        <a class="ww-nav-link" routerLink="/terms">{{ copy.terms }}</a>
+        <a class="ww-nav-link" routerLink="/privacy">{{ copy.privacy }}</a>
+        <a class="ww-nav-link" routerLink="/community-guidelines">{{ copy.communityGuidelines }}</a>
+        <a class="ww-nav-link" routerLink="/help-contact">{{ copy.helpContact }}</a>
       </nav>
       <nav class="home-footer-social" aria-label="{{ copy.socialLinks }}">
         <a href="#" [attr.aria-label]="copy.instagramLabel">

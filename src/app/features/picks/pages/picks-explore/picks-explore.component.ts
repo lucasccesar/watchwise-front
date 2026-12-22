@@ -8,7 +8,7 @@ import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared
 import { picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { PicksApiService, PicksOrigin, PicksTemplatePage, PicksTemplatePreview, PicksTemplateSort } from '../../data-access/picks-api.service';
 import { PicksPageHeroComponent } from '../../shared/picks-page-hero.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ListSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/list-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { formatPtBrNumber } from '../../../../shared/utils/formatters';
 
@@ -18,7 +18,7 @@ type PicksLoadState = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-picks-explore',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, NgTemplateOutlet, PicksPageHeroComponent, PageSkeletonComponent],
+  imports: [RouterLink, DecimalPipe, NgTemplateOutlet, PicksPageHeroComponent, ListSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './picks-explore.component.html',
   styleUrls: ['./picks-explore.component.css', '../../shared/picks-shared.css'],

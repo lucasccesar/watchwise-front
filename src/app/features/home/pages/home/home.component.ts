@@ -108,7 +108,7 @@ const USER_SCORE_FORMATTER = new Intl.NumberFormat('pt-BR', { maximumFractionDig
   selector: 'app-home',
   standalone: true,
   templateUrl: './home.component.html',
-  styleUrl: './home.component.css',
+  styleUrls: ['./home.component.css', './home-activity-and-dialogs.css', './home-responsive.css'],
 })
 export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly copy = homeMessages;

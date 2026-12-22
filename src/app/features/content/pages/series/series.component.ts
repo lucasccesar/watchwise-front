@@ -36,7 +36,7 @@ import { movieMessages } from '../../i18n/movie.messages';
 import { sortCrewByRole } from '../../utils/crew-order';
 import { formatSeriesNumber, getReportedSeriesWatchProgress, getSeriesWatchProgress } from './series-page.utils';
 import { canAddContentToWatchlist } from '../../../../shared/utils/content-watch-status';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ContentSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/content-skeleton.component';
 import { ContentReviewsSectionComponent } from '../../components/content-reviews-section/content-reviews-section.component';
 import { PostWatchRatingPromptComponent } from '../../../../shared/components/post-watch-rating-prompt/post-watch-rating-prompt.component';
 import { ContentListSkeletonComponent } from '../../../../shared/components/content-list-skeleton/content-list-skeleton.component';
@@ -67,7 +67,7 @@ type EpisodeWatchTarget = { episode: SeriesEpisodeSummary; isRewatch: boolean };
 @Component({
   selector: 'app-series-content',
   standalone: true,
-  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, ContentImageActionsComponent, PageSkeletonComponent, ContentListSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ContentCommentsSectionComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, WatchLogDialogComponent],
+  imports: [ContentReviewsSectionComponent, ContentVideoModalComponent, NgTemplateOutlet, RouterLink, ContentImageActionsComponent, ContentSkeletonComponent, ContentListSkeletonComponent, PostWatchRatingPromptComponent, ResponsiveBannerComponent, ContentCommentsSectionComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, WatchLogDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './series.component.html',
 })

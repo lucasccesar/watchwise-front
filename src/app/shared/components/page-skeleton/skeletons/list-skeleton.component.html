@@ -1,0 +1,19 @@
+<div class="ww-page-skeleton" [class]="'ww-page-skeleton ww-page-skeleton--' + variant()" [class.ww-page-skeleton--compact]="compact()" role="status" [attr.aria-label]="label()" aria-busy="true">
+  @if (!compact()) {
+    <span class="ww-skeleton-shape ww-skeleton-title" aria-hidden="true"></span>
+    <span class="ww-skeleton-shape ww-skeleton-subtitle" aria-hidden="true"></span>
+  }
+  @switch (variant()) {
+    @case ('cards') {
+      <div class="ww-skeleton-toolbar" aria-hidden="true"><span class="ww-skeleton-shape ww-skeleton-pill"></span><span class="ww-skeleton-shape ww-skeleton-pill"></span></div>
+      <div class="ww-skeleton-card-grid" aria-hidden="true">@for (card of cards; track card) { <div class="ww-skeleton-card"><span class="ww-skeleton-shape ww-skeleton-poster"></span><span class="ww-skeleton-shape ww-skeleton-line ww-skeleton-line--wide"></span><span class="ww-skeleton-shape ww-skeleton-line"></span></div> }</div>
+    }
+    @case ('settings') {
+      <div class="ww-skeleton-settings" aria-hidden="true"><div class="ww-skeleton-settings-nav">@for (row of compactCards; track row) { <span class="ww-skeleton-shape ww-skeleton-pill"></span> }</div><div class="ww-skeleton-settings-panel">@for (row of rows; track row) { <span class="ww-skeleton-shape ww-skeleton-line ww-skeleton-line--wide"></span><span class="ww-skeleton-shape ww-skeleton-control"></span> }</div></div>
+    }
+    @case ('detail') {
+      <span class="ww-skeleton-shape ww-skeleton-banner" aria-hidden="true"></span>
+      <div class="ww-skeleton-detail-panel" aria-hidden="true"><span class="ww-skeleton-shape ww-skeleton-line ww-skeleton-line--wide"></span><span class="ww-skeleton-shape ww-skeleton-line"></span><span class="ww-skeleton-shape ww-skeleton-line ww-skeleton-line--short"></span><span class="ww-skeleton-shape ww-skeleton-control"></span></div>
+    }
+  }
+</div>

@@ -8,7 +8,7 @@ import { readViewPage, writeViewQuery } from '../../../../shared/utils/view-quer
 import { PicksApiService, PicksMyListCard, PicksMyListPage, PicksTemplatePage, PicksTemplatePreview } from '../../data-access/picks-api.service';
 import { pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { PicksPageHeroComponent } from '../../shared/picks-page-hero.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ListSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/list-skeleton.component';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 
 type PicksLoadState = 'loading' | 'ready' | 'error';
@@ -16,7 +16,7 @@ type PicksLoadState = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-picks-my',
   standalone: true,
-  imports: [RouterLink, PicksPageHeroComponent, PageSkeletonComponent, CheckIconComponent],
+  imports: [RouterLink, PicksPageHeroComponent, ListSkeletonComponent, CheckIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './picks-my.component.html',
   styleUrls: ['./picks-my.component.css', '../../shared/picks-shared.css'],

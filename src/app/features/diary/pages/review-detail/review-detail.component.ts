@@ -11,7 +11,8 @@ import {
   DiaryEntryRecord,
 } from '../../../content/data-access/content-api.service';
 import { ProfileApiService, PublicUserProfile } from '../../../profile/data-access/profile-api.service';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ListSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/list-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../shared/components/share-review-dialog/share-review-dialog.component';
 import { RatingDialogComponent, type RatingDialogContentType, type RatingDialogSubmission, type RatingDialogValue } from '../../../../shared/components/rating-dialog/rating-dialog.component';
@@ -37,7 +38,7 @@ interface ReviewCommentThread {
 @Component({
   selector: 'app-diary-review-detail',
   standalone: true,
-  imports: [RouterLink, NgTemplateOutlet, PageSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, RatingDialogComponent, SocialActionsMenuComponent, CommentItemComponent],
+  imports: [RouterLink, NgTemplateOutlet, ListSkeletonComponent, FeedSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, RatingDialogComponent, SocialActionsMenuComponent, CommentItemComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './review-detail.component.html',
   styleUrl: './review-detail.component.css',

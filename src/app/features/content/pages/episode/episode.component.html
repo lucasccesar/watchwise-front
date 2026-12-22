@@ -12,7 +12,7 @@
 
 <main class="movie-page episode-page">
   @if (status() === 'loading') {
-    <app-page-skeleton variant="episode-content" label="Carregando episódio…" />
+    <app-content-skeleton variant="episode-content" label="Carregando episódio…" />
   } @else if (status() === 'error') {
     <section class="movie-state movie-state--error" role="alert">
       <h1>{{ actionError() }}</h1>
@@ -103,13 +103,13 @@
 
           <nav class="movie-external-links" aria-label="Links do episódio">
             @if (episode.metadata.imdbUrl; as url) {
-              <a [href]="url" target="_blank" rel="noopener noreferrer">IMDb</a>
+              <a class="ww-nav-link" [href]="url" target="_blank" rel="noopener noreferrer">IMDb</a>
             }
             @if (episode.metadata.tmdbUrl; as url) {
-              <a [href]="url" target="_blank" rel="noopener noreferrer">TMDB</a>
+              <a class="ww-nav-link" [href]="url" target="_blank" rel="noopener noreferrer">TMDB</a>
             }
             @if (episode.metadata.homepageUrl; as url) {
-              <a [href]="url" target="_blank" rel="noopener noreferrer">Site oficial</a>
+              <a class="ww-nav-link" [href]="url" target="_blank" rel="noopener noreferrer">Site oficial</a>
             }
           </nav>
         </aside>
@@ -135,15 +135,15 @@
                 <small>{{ communityRatingCaption() }}</small>
               </span>
             </div>
-            <a href="#episode-reviews" class="movie-head-stat">
+            <a href="#episode-reviews" class="movie-head-stat ww-nav-link">
               <strong>{{ episode.stats.playsCount }}</strong>
               <span>Vezes assistido</span>
             </a>
-            <a href="#episode-reviews" class="movie-head-stat">
+            <a href="#episode-reviews" class="movie-head-stat ww-nav-link">
               <strong>{{ episode.visibleReviewsCount }}</strong>
               <span>Avaliações</span>
             </a>
-            <a href="#episode-comments" class="movie-head-stat">
+            <a href="#episode-comments" class="movie-head-stat ww-nav-link">
               <strong>{{ episode.stats.commentsCount }}</strong>
               <span>Comentários</span>
             </a>
@@ -217,9 +217,9 @@
                   </button>
                 }
                 <nav class="movie-external-links" aria-label="Links do episódio">
-                  @if (episode.metadata.imdbUrl; as url) { <a [href]="url" target="_blank" rel="noopener noreferrer">IMDb</a> }
-                  @if (episode.metadata.tmdbUrl; as url) { <a [href]="url" target="_blank" rel="noopener noreferrer">TMDB</a> }
-                  @if (episode.metadata.homepageUrl; as url) { <a [href]="url" target="_blank" rel="noopener noreferrer">Site oficial</a> }
+                  @if (episode.metadata.imdbUrl; as url) { <a class="ww-nav-link" [href]="url" target="_blank" rel="noopener noreferrer">IMDb</a> }
+                  @if (episode.metadata.tmdbUrl; as url) { <a class="ww-nav-link" [href]="url" target="_blank" rel="noopener noreferrer">TMDB</a> }
+                  @if (episode.metadata.homepageUrl; as url) { <a class="ww-nav-link" [href]="url" target="_blank" rel="noopener noreferrer">Site oficial</a> }
                 </nav>
               }
             </section>

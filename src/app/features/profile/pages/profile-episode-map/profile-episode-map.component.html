@@ -4,7 +4,7 @@
     <button type="button" (click)="retry()">{{ copy.retry }}</button>
   </section>
 } @else if (status() === 'ready' && episodeMapLoading() && !episodeMap()) {
-  <app-page-skeleton variant="profile-episode-ratings-map" [label]="copy.loading" />
+  <app-profile-skeleton variant="profile-episode-ratings-map" [label]="copy.loading" />
 } @else if (status() === 'ready') {
   <section class="profile-content profile-section-page profile-map-page">
     <header class="profile-subpage-hero profile-map-hero" aria-labelledby="profile-map-title">

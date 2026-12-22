@@ -7,7 +7,7 @@
 
 <main class="movie-page series-page">
   @if (pageStatus() === 'loading') {
-    <app-page-skeleton variant="content" label="Carregando série…" />
+    <app-content-skeleton variant="content" label="Carregando série…" />
   } @else if (pageStatus() === 'error') {
     <section class="movie-state movie-state--error" role="alert"><h1>{{ pageError() }}</h1><button class="movie-button movie-button--primary" type="button" (click)="reload()" data-ww-button="primary">{{ copy.retry }}</button></section>
   } @else if (page(); as seriesPage) {
@@ -65,9 +65,9 @@
             <button class="movie-side-video" type="button" (click)="openVideos($event)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5V19.5L19 12L7 4.5Z"></path></svg><span>{{ copy.videos }}</span><span class="movie-video-count">{{ formatNumber(seriesPage.details.videos.length, 0) }}</span></button>
           }
           <nav class="movie-external-links" aria-label="Links da série">
-            @if (seriesPage.metadata.imdbUrl; as imdbUrl) { <a [href]="imdbUrl" target="_blank" rel="noopener noreferrer">{{ copy.imdbChip }}</a> }
-            @if (seriesPage.metadata.tmdbUrl; as tmdbUrl) { <a [href]="tmdbUrl" target="_blank" rel="noopener noreferrer">{{ copy.tmdbChip }}</a> }
-            @if (seriesPage.metadata.homepageUrl; as homepageUrl) { <a [href]="homepageUrl" target="_blank" rel="noopener noreferrer">{{ copy.officialSite }}</a> }
+            @if (seriesPage.metadata.imdbUrl; as imdbUrl) { <a class="ww-nav-link" [href]="imdbUrl" target="_blank" rel="noopener noreferrer">{{ copy.imdbChip }}</a> }
+            @if (seriesPage.metadata.tmdbUrl; as tmdbUrl) { <a class="ww-nav-link" [href]="tmdbUrl" target="_blank" rel="noopener noreferrer">{{ copy.tmdbChip }}</a> }
+            @if (seriesPage.metadata.homepageUrl; as homepageUrl) { <a class="ww-nav-link" [href]="homepageUrl" target="_blank" rel="noopener noreferrer">{{ copy.officialSite }}</a> }
           </nav>
         </aside>
 
@@ -85,9 +85,9 @@
           </p>
           <div class="movie-head-stats" aria-label="Resumo de avaliações">
             <div class="movie-head-rating"><span class="movie-head-star"><ng-container [ngTemplateOutlet]="ratingStar" /></span><span class="movie-head-rating-value"><span class="movie-head-rating-number"><strong>{{ formatRating(averageRating(seriesPage.stats)) }}</strong><span>/10</span></span><small>{{ averageRatingCaption(seriesPage.stats) }}</small></span></div>
-            <a href="#series-reviews" class="movie-head-stat"><strong>{{ formatNumber(seriesPage.stats.playsCount, 0) }}</strong><span>{{ copy.plays }}</span></a>
-            <a href="#series-reviews" class="movie-head-stat"><strong>{{ formatNumber(reviewCount(), 0) }}</strong><span>{{ copy.reviews }}</span></a>
-            <a href="#series-comments" class="movie-head-stat"><strong>{{ formatNumber(seriesPage.stats.commentsCount, 0) }}</strong><span>{{ copy.comments }}</span></a>
+            <a href="#series-reviews" class="movie-head-stat ww-nav-link"><strong>{{ formatNumber(seriesPage.stats.playsCount, 0) }}</strong><span>{{ copy.plays }}</span></a>
+            <a href="#series-reviews" class="movie-head-stat ww-nav-link"><strong>{{ formatNumber(reviewCount(), 0) }}</strong><span>{{ copy.reviews }}</span></a>
+            <a href="#series-comments" class="movie-head-stat ww-nav-link"><strong>{{ formatNumber(seriesPage.stats.commentsCount, 0) }}</strong><span>{{ copy.comments }}</span></a>
           </div>
         </header>
 

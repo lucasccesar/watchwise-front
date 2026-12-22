@@ -44,7 +44,7 @@
       <app-responsive-banner [path]="heroBackdrop()" fallbackPath="/kEMHy177TS3JkpHRRuI00Kufoge.jpg" />
       <div class="list-detail-header">
         <nav class="list-detail-breadcrumb" aria-label="Navegação estrutural">
-          <a routerLink="/lists"><span aria-hidden="true">←</span>{{ copy.backToLists }}</a><span aria-hidden="true">/</span><span>{{ list.name }}</span>
+          <a class="ww-nav-link" routerLink="/lists"><span aria-hidden="true">←</span>{{ copy.backToLists }}</a><span aria-hidden="true">/</span><span>{{ list.name }}</span>
         </nav>
         <div class="list-detail-hero-copy">
           @if (owner(); as author) {
@@ -117,7 +117,7 @@
         <div class="list-detail-reorder-banner-actions"><button type="button" [disabled]="savingItemOrder()" (click)="cancelItemOrder()" data-ww-button="secondary">{{ copy.cancel }}</button><button type="button" [disabled]="savingItemOrder() || reorderLoading() || !reorderHasChanges()" (click)="saveItemOrder()" data-ww-button="primary">{{ savingItemOrder() ? copy.savingOrder : copy.saveOrder }}</button></div>
       </section>
       @if (reorderError()) { <section class="list-detail-empty" role="alert"><p>{{ copy.reorderLoadError }}</p><button type="button" (click)="loadMoreOrder()">{{ copy.retry }}</button></section> }
-      <ol class="list-detail-order-items" aria-label="Itens da lista" cdkDropList cdkDropListOrientation="vertical" cdkDropListLockAxis="y" [cdkDropListData]="reorderDraft()" [cdkDropListDisabled]="savingItemOrder() || reorderLoading()" (cdkDropListDropped)="dropOrderItem($event)">
+      <ol appListOrderLayout class="list-detail-order-items" aria-label="Itens da lista" cdkDropList cdkDropListOrientation="vertical" cdkDropListLockAxis="y" [cdkDropListData]="reorderDraft()" [cdkDropListDisabled]="savingItemOrder() || reorderLoading()" (cdkDropListDropped)="dropOrderItem($event)">
         @for (item of reorderDraft(); track item.id; let itemIndex = $index) {
           <li class="list-detail-order-item" [class.list-detail-order-item--locked]="!item.movable" cdkDrag cdkDragLockAxis="y" [cdkDragData]="item" [cdkDragDisabled]="!item.movable || savingItemOrder() || reorderLoading()" [cdkDragStartDelay]="reorderDragStartDelay">
             <span class="list-detail-order-position" aria-hidden="true">{{ itemIndex + 1 }}</span>
@@ -216,7 +216,7 @@
           </div>
         </div>
       </form>
-      @if (commentsLoading() && !comments().length) { <app-page-skeleton variant="rows" [compact]="true" label="Carregando comentários…" /> }
+      @if (commentsLoading() && !comments().length) { <app-feed-skeleton variant="rows" [compact]="true" label="Carregando comentários…" /> }
       @else if (commentThreads().length) {
         <div class="review-comment-list ww-comment-list">
           <ng-template #listCommentNode let-node let-depth="depth" let-parentName="parentName">

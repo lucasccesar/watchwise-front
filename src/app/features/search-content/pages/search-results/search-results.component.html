@@ -31,8 +31,11 @@
     @if (current.kind === 'idle' || current.kind === 'invalid') {
       <p class="result-feedback" role="status">{{ copy.queryLength }}</p>
     } @else if (current.kind === 'loading') {
-      <app-page-skeleton [variant]="filters().scope === 'LIST' || filters().scope === 'PICKS_TEMPLATE' ? 'rows' : 'cards'"
-        [label]="common.searching" [compact]="true" />
+      @if (filters().scope === 'LIST' || filters().scope === 'PICKS_TEMPLATE') {
+        <app-feed-skeleton variant="rows" [label]="common.searching" [compact]="true" />
+      } @else {
+        <app-list-skeleton variant="cards" [label]="common.searching" [compact]="true" />
+      }
     } @else if (current.kind === 'error') {
       <div class="result-feedback" role="alert">
         <p>{{ current.message }}</p>

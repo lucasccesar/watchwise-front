@@ -1,5 +1,5 @@
 <main class="pick-import-page">
-  <nav class="pick-import-breadcrumb" aria-label="{{ copy.breadcrumb }}"><a routerLink="/picks">{{ picksCopy.title }}</a><span>/</span><a routerLink="/picks/create">{{ copy.title }}</a><span>/</span><span>{{ copy.title }}</span></nav>
+  <nav class="pick-import-breadcrumb" aria-label="{{ copy.breadcrumb }}"><a class="ww-nav-link" routerLink="/picks">{{ picksCopy.title }}</a><span>/</span><a class="ww-nav-link" routerLink="/picks/create">{{ copy.title }}</a><span>/</span><span>{{ copy.title }}</span></nav>
   <header class="pick-import-heading"><div><h1>{{ copy.title }}</h1><p>{{ copy.intro }}</p></div></header>
 
   <div class="pick-import-layout">
@@ -35,5 +35,5 @@
     </aside>
   </div>
 
-  <footer class="pick-import-actions"><a routerLink="/picks/create">{{ copy.cancel }}</a><span>{{ copy.draftNotice }}</span><button type="button" [disabled]="!validation().valid" (click)="importTemplate()">{{ copy.import }}<span aria-hidden="true">→</span></button></footer>
+  <footer class="pick-import-actions"><a class="ww-nav-link" routerLink="/picks/create">{{ copy.cancel }}</a><span>{{ copy.draftNotice }}</span><button type="button" [disabled]="!validation().valid" (click)="importTemplate()">{{ copy.import }}<span aria-hidden="true">→</span></button></footer>
 </main>

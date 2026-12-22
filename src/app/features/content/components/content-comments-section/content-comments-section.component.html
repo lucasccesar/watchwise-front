@@ -82,7 +82,7 @@
 </form>
 
 @if (showSkeleton()) {
-  <app-page-skeleton variant="rows" [compact]="true" [label]="copy.commentsLoading" />
+  <app-feed-skeleton variant="rows" [compact]="true" [label]="copy.commentsLoading" />
 } @else if (failed()) {
   <div class="movie-section-state" role="alert">
     <p>{{ error() }}</p>

@@ -86,7 +86,7 @@ interface DiaryGridEntry extends HomeRecentlyWatched {
   imports: [RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, CheckIconComponent, ShareReviewDialogComponent, WatchLogDialogComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './diary.component.html',
-  styleUrl: './diary.component.css',
+  styleUrls: ['./diary.component.css', './diary-entries-and-responsive.css'],
 })
 export class DiaryComponent implements OnDestroy {
   protected readonly copy = diaryMessages;

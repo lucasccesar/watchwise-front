@@ -61,6 +61,7 @@ type SearchResult =
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './header-search.component.html',
+  styleUrl: './header-search.component.css',
 })
 export class HeaderSearchComponent {
   protected readonly copy = homeMessages;

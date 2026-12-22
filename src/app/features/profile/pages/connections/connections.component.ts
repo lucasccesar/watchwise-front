@@ -11,7 +11,7 @@ import {
 import { ProfileApiService } from '../../data-access/profile-api.service';
 import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { connectionsPageMessages } from '../../../../shared/i18n/catalogs/profile.messages';
 import { ProfileShellState } from '../../state/profile-shell.state';
@@ -21,7 +21,7 @@ type ConnectionsMode = 'followers' | 'following';
 @Component({
   selector: 'app-profile-connections',
   standalone: true,
-  imports: [RouterLink, PageSkeletonComponent],
+  imports: [RouterLink, FeedSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './connections.component.html',
   styleUrl: './connections.component.css',

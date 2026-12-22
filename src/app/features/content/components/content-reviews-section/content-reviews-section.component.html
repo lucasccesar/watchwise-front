@@ -11,7 +11,7 @@
 </div>
 
 @if (loadingWithoutRows()) {
-  <app-page-skeleton variant="rows" [compact]="true" [label]="copy.reviewLoading" />
+  <app-feed-skeleton variant="rows" [compact]="true" [label]="copy.reviewLoading" />
 } @else if (error() && (!isEpisode() || !reviews().length)) {
   <div class="movie-section-state" role="alert">
     <p>{{ error() }}</p>

@@ -1,5 +1,5 @@
 <main class="pick-create-page">
-  <nav class="pick-create-breadcrumb" aria-label="{{ copy.breadcrumb }}"><a routerLink="/picks">{{ picksCopy.title }}</a><span>/</span><span>{{ copy.title }}</span></nav>
+  <nav class="pick-create-breadcrumb" aria-label="{{ copy.breadcrumb }}"><a class="ww-nav-link" routerLink="/picks">{{ picksCopy.title }}</a><span>/</span><span>{{ copy.title }}</span></nav>
   <header class="pick-create-header"><div><h1>{{ copy.title }}</h1><p>{{ copy.intro }}</p></div><a routerLink="/picks/import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>{{ copy.importJson }}</a></header>
   <nav class="pick-create-steps" aria-label="{{ copy.breadcrumb }}">
     <button type="button" [class.active]="step() === 1" [class.complete]="step() > 1" [attr.aria-current]="step() === 1 ? 'step' : null" (click)="goToStep(1)"><span>1</span><strong>{{ copy.stepGeneral }}</strong></button>

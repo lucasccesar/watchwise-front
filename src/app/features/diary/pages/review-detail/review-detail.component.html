@@ -1,7 +1,7 @@
 @if (status() === 'loading') {
-  <app-page-skeleton variant="detail" label="Carregando resenha…" />
+  <app-list-skeleton variant="detail" label="Carregando resenha…" />
 } @else if (status() === 'error') {
-  <main class="review-detail-state"><h1>Não foi possível abrir a resenha</h1><p>{{ errorMessage() }}</p><div><button type="button" (click)="retry()">Tentar novamente</button><a routerLink="/diary/reviews">Voltar às resenhas</a></div></main>
+  <main class="review-detail-state"><h1>Não foi possível abrir a resenha</h1><p>{{ errorMessage() }}</p><div><button type="button" (click)="retry()">Tentar novamente</button><a class="ww-nav-link" routerLink="/diary/reviews">Voltar às resenhas</a></div></main>
 } @else if (entry(); as review) {
   <main class="review-detail-page">
     <header class="review-detail-hero">
@@ -15,7 +15,7 @@
       </div>
     </header>
     <nav class="review-detail-breadcrumb" aria-label="Caminho da página">
-      <a routerLink="/diary">‹ <span>Diário</span></a><span aria-hidden="true">/</span><a [routerLink]="reviewerReviewsRoute()">Resenhas</a><span aria-hidden="true">/</span><span>{{ episodeLabel() || contentTitle() }}</span>
+      <a class="ww-nav-link" routerLink="/diary">‹ <span>Diário</span></a><span aria-hidden="true">/</span><a [routerLink]="reviewerReviewsRoute()">Resenhas</a><span aria-hidden="true">/</span><span>{{ episodeLabel() || contentTitle() }}</span>
     </nav>
 
     <section class="review-detail-body" aria-labelledby="review-content-title">
@@ -89,7 +89,7 @@
         </div>
       </form>
       @if (commentError()) { <p class="review-comment-error" role="alert">{{ commentError() }}</p> }
-      @if (commentsStatus() === 'loading') { <app-page-skeleton variant="rows" [compact]="true" label="Carregando comentários…" /> }
+      @if (commentsStatus() === 'loading') { <app-feed-skeleton variant="rows" [compact]="true" label="Carregando comentários…" /> }
       @else if (commentsStatus() === 'error') {
         <button type="button" data-ww-button="secondary" (click)="retryComments()">{{ shareCopy.retrySection }}</button>
       }

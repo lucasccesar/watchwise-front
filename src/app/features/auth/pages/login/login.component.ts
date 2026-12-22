@@ -27,7 +27,7 @@ import { authMessages } from '../../../../shared/i18n/catalogs/auth.messages';
   imports: [ReactiveFormsModule, RouterLink],
   selector: 'app-login',
   standalone: true,
-  styleUrl: './login.component.css',
+  styleUrls: ['../../auth-shared.css', './login.component.css'],
   templateUrl: './login.component.html',
 })
 export class LoginComponent implements AfterViewInit, OnDestroy {

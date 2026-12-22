@@ -290,3 +290,18 @@
   line-height: var(--line-height-sm);
   text-align: center;
 }
+
+.auth-loading-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--color-text) 45%, transparent);
+  border-top-color: var(--color-text);
+  border-radius: 50%;
+  animation: auth-spinner-spin 700ms linear infinite;
+}
+
+@keyframes auth-spinner-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

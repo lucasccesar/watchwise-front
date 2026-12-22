@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, viewChild, type ElementRef } from '@angular/core';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
 import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { parseCalendarDate } from '../../../../shared/utils/date';
 import { formatPtBrNumber, formatPtBrShortDate } from '../../../../shared/utils/formatters';
 import type { ContentComment } from '../../data-access/content-api.service';
@@ -13,7 +13,7 @@ const longDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long
 @Component({
   selector: 'section[appContentComments]',
   standalone: true,
-  imports: [CommentItemComponent, NgTemplateOutlet, PageSkeletonComponent],
+  imports: [CommentItemComponent, NgTemplateOutlet, FeedSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './content-comments-section.component.html',
   host: { '[id]': 'sectionId()', '[attr.aria-labelledby]': 'sectionId() + "-title"' },

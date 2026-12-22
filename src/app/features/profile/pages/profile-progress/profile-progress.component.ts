@@ -7,7 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProgressSortBy, SeriesInProgressPage, SeriesInProgressRecord } from '../../../diary/data-access/diary-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ProfileSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/profile-skeleton.component';
 import { PostWatchRatingPromptComponent } from '../../../../shared/components/post-watch-rating-prompt/post-watch-rating-prompt.component';
 import { progressMessages } from '../../../../shared/i18n/catalogs/progress.messages';
 import { WatchLogDialogComponent } from '../../../../shared/components/watch-log-dialog/watch-log-dialog.component';
@@ -22,7 +22,7 @@ import type { ProfilePageMetadata } from '../../state/profile-tab';
   encapsulation: ViewEncapsulation.None,
   templateUrl: './profile-progress.component.html',
   styleUrls: ['./profile-progress.component.css'],
-  imports: [RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, PageSkeletonComponent, PostWatchRatingPromptComponent, WatchLogDialogComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent],
+  imports: [RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, ProfileSkeletonComponent, PostWatchRatingPromptComponent, WatchLogDialogComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent],
 })
 export class ProfileProgressComponent extends ProfileWatchTab {
 

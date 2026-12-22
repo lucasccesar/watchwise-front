@@ -10,7 +10,8 @@ import { ShareCardModel, SharePreviewComponent } from '../../../../shared/compon
 import { pickDetailPageMessages, pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { PicksApiService, PicksAnswer, PicksCommentPreview, PicksPickView } from '../../data-access/picks-api.service';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ListSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/list-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
 import { buildCommentTree } from '../../../../shared/components/comment-item/comment-tree';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -25,7 +26,7 @@ type PickVisibility = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
 @Component({
   selector: 'app-pick-detail',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, ContentImageActionsComponent, SharePreviewComponent, PageSkeletonComponent, CommentItemComponent],
+  imports: [NgTemplateOutlet, RouterLink, ContentImageActionsComponent, SharePreviewComponent, ListSkeletonComponent, FeedSkeletonComponent, CommentItemComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pick-detail.component.html',
   styleUrl: './pick-detail.component.css',

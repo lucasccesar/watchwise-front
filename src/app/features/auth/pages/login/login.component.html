@@ -102,7 +102,7 @@
             }
           </button>
         </div>
-        <a class="text-link password-forgot-link" routerLink="/forgot-password">
+        <a class="text-link password-forgot-link ww-nav-link" routerLink="/forgot-password">
           {{ copy.forgotPassword }}
         </a>
         @if (passwordError(); as error) {
@@ -168,6 +168,6 @@
 
   <p class="sign-up-prompt">
     {{ copy.noAccount }}
-    <a class="text-link" routerLink="/register">{{ copy.signUp }}</a>
+    <a class="text-link ww-nav-link" routerLink="/register">{{ copy.signUp }}</a>
   </p>
 </section>

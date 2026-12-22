@@ -20,9 +20,9 @@
 
     @if (status() === 'loading') {
       @switch (section()) {
-        @case ('progress') { <app-page-skeleton variant="profile-progress" [label]="copy.loading" /> }
-        @case ('episode-ratings-map') { <app-page-skeleton variant="profile-episode-ratings-map" [label]="copy.loading" /> }
-        @default { <app-page-skeleton variant="profile" [label]="copy.loading" /> }
+        @case ('progress') { <app-profile-skeleton variant="profile-progress" [label]="copy.loading" /> }
+        @case ('episode-ratings-map') { <app-profile-skeleton variant="profile-episode-ratings-map" [label]="copy.loading" /> }
+        @default { <app-profile-skeleton variant="profile" [label]="copy.loading" /> }
       }
     } @else if (status() === 'error') {
       <section class="profile-state profile-state--error">

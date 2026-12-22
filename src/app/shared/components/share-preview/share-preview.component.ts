@@ -70,7 +70,7 @@ export interface ShareCardModel {
   imports: [DecimalPipe, ModalFocusDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './share-preview.component.html',
-  styleUrl: './share-preview.component.css',
+  styleUrls: ['./share-ratings-map.css', './share-preview.component.css', './share-preview-profile-and-ratings.css'],
 })
 export class SharePreviewComponent implements OnDestroy {
   protected readonly safeCssUrl = safeCssUrl;

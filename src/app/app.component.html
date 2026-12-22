@@ -1,4 +1,8 @@
 <router-outlet />
-<app-toast-notifications />
-<app-confirmation-dialog />
-<app-import-progress-popup />
+@defer (on immediate) {
+  <app-toast-notifications />
+  <app-confirmation-dialog />
+}
+@defer (when session.user()) {
+  <app-import-progress-popup />
+}

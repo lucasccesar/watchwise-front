@@ -11,7 +11,7 @@ import { SearchApiService, SearchContentView, SearchView } from '../../../search
 import { type ContentReviewSource } from '../../../content/data-access/content-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ProfileSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/profile-skeleton.component';
 import { PostWatchRatingPromptComponent } from '../../../../shared/components/post-watch-rating-prompt/post-watch-rating-prompt.component';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { ShareCardModel, type ShareProfileContentType, type ShareProfileContentVariant } from '../../../../shared/components/share-preview/share-preview.component';
@@ -58,7 +58,7 @@ type RecentSeriesCard = {
   encapsulation: ViewEncapsulation.None,
   templateUrl: './profile-overview.component.html',
   styleUrls: ['./profile-overview.component.css', './profile-overview-layout.css', './profile-overview-responsive.css'],
-  imports: [DecimalPipe, RouterLink, CdkDrag, CdkDragHandle, CdkDropList, ContentImageActionsComponent, DialogBackdropComponent, ModalFocusDirective, PageSkeletonComponent, ShareReviewDialogComponent, PostWatchRatingPromptComponent, WatchLogDialogComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent],
+  imports: [DecimalPipe, RouterLink, CdkDrag, CdkDragHandle, CdkDropList, ContentImageActionsComponent, DialogBackdropComponent, ModalFocusDirective, ProfileSkeletonComponent, ShareReviewDialogComponent, PostWatchRatingPromptComponent, WatchLogDialogComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent],
 })
 export class ProfileOverviewComponent extends ProfileWatchTab implements AfterViewInit {
 

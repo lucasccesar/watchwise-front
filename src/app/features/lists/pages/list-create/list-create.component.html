@@ -2,7 +2,7 @@
   <header class="list-create-heading">
     <div class="list-create-shell">
       <nav class="list-create-breadcrumb" aria-label="Navegação estrutural">
-        <a routerLink="/lists"><span aria-hidden="true">←</span> {{ copy.title }}</a>
+        <a class="ww-nav-link" routerLink="/lists"><span aria-hidden="true">←</span> {{ copy.title }}</a>
         <span aria-hidden="true">/</span>
         <span>{{ isEditing() ? copy.editListTitle : copy.newList }}</span>
       </nav>

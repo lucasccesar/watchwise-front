@@ -59,7 +59,7 @@
                 @default { <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5C14.3 8.6 13.2 8 12 8C9.791 8 8 9.791 8 12C8 14.209 9.791 16 12 16C13.2 16 14.3 15.4 15 14.5"/></svg> }
               }
             </span>
-            <div class="help-contact-card-body"><h3>{{ contact.title }}</h3><p>{{ contact.description }}</p><p class="help-contact-channel"><a [href]="'mailto:' + legalDocument.contact">{{ legalDocument.contact }}</a></p></div>
+            <div class="help-contact-card-body"><h3>{{ contact.title }}</h3><p>{{ contact.description }}</p><p class="help-contact-channel"><a class="ww-nav-link" [href]="'mailto:' + legalDocument.contact">{{ legalDocument.contact }}</a></p></div>
           </article>
         }
       </div>
@@ -88,7 +88,7 @@
           <dl class="legal-meta">
             <div class="legal-meta-entry"><dt>{{ copy.updatedAt }}</dt><dd>{{ legalDocument.updatedAt }}</dd></div>
             <div class="legal-meta-entry"><dt>{{ legalDocument.responsibleLabel }}</dt><dd>{{ legalDocument.responsible }}</dd></div>
-            <div class="legal-meta-entry"><dt>{{ legalDocument.contactLabel }}</dt><dd><a [href]="'mailto:' + legalDocument.contact">{{ legalDocument.contact }}</a></dd></div>
+            <div class="legal-meta-entry"><dt>{{ legalDocument.contactLabel }}</dt><dd><a class="ww-nav-link" [href]="'mailto:' + legalDocument.contact">{{ legalDocument.contact }}</a></dd></div>
           </dl>
         </div>
 
@@ -118,7 +118,7 @@
       @if (segment.routerLink) {
         <a [routerLink]="segment.routerLink">{{ segment.text }}</a>
       } @else if (segment.href) {
-        <a [href]="segment.href" [attr.target]="segment.external ? '_blank' : null" [attr.rel]="segment.external ? 'noopener noreferrer' : null">{{ segment.text }}</a>
+        <a class="ww-nav-link" [href]="segment.href" [attr.target]="segment.external ? '_blank' : null" [attr.rel]="segment.external ? 'noopener noreferrer' : null">{{ segment.text }}</a>
       } @else if (segment.bold) {
         <strong>{{ segment.text }}</strong>
       } @else {

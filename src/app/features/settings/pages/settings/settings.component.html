@@ -81,7 +81,7 @@
         <div class="settings-panel settings-list-panel">
           <header><div><h3>{{ copy.followRequests }}</h3><p>{{ copy.followRequestsIntro }}</p></div><span>{{ followRequestCount() }} {{ followRequestCount() === 1 ? copy.requestPending : copy.requestsPending }}</span></header>
           @if (followRequestsStatus() === 'loading') {
-            <app-page-skeleton variant="rows" [compact]="true" [label]="copy.loadingRequests" />
+            <app-feed-skeleton variant="rows" [compact]="true" [label]="copy.loadingRequests" />
           } @else if (followRequestsStatus() === 'error') {
             <p class="settings-empty" role="alert">{{ followRequestsError() }}</p><button class="settings-secondary-button" type="button" (click)="retryFollowRequests()" data-ww-button="secondary">{{ copy.retry }}</button>
           } @else if (followRequests().length) {
@@ -109,7 +109,7 @@
         <div class="settings-panel settings-list-panel">
           <header><div><h3>{{ copy.blockedUsers }}</h3><p>{{ copy.blockedUsersIntro }}</p></div><span>{{ blockedUserCount() }} {{ blockedUserCount() === 1 ? copy.blockedUserCount : copy.blockedUsersCount }}</span></header>
           @if (blockedUsersStatus() === 'loading') {
-            <app-page-skeleton variant="rows" [compact]="true" [label]="copy.loadingBlocked" />
+            <app-feed-skeleton variant="rows" [compact]="true" [label]="copy.loadingBlocked" />
           } @else if (blockedUsersStatus() === 'error') {
             <p class="settings-empty" role="alert">{{ blockedUsersError() }}</p><button class="settings-secondary-button" type="button" (click)="retryBlockedUsers()" data-ww-button="secondary">{{ copy.retry }}</button>
           } @else if (blockedUsers().length) {

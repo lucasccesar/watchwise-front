@@ -1,3 +1,4 @@
+import { ListOrderLayoutComponent } from '../../components/list-order-layout/list-order-layout.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,7 +15,7 @@ import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.d
 import { TooltipWhenTruncatedDirective } from '../../../../shared/directives/tooltip-when-truncated.directive';
 import { ShareCardModel, SharePreviewComponent } from '../../../../shared/components/share-preview/share-preview.component';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { ListSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/list-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
@@ -26,7 +27,7 @@ type ListSort = 'updatedAt' | 'rank' | 'name' | 'likesCount' | 'itemsCount' | 'c
 @Component({
   selector: 'app-lists',
   standalone: true,
-  imports: [RouterLink, CdkDrag, CdkDropList, ResponsiveBannerComponent, PageSkeletonComponent, ModalFocusDirective, TooltipWhenTruncatedDirective, SharePreviewComponent, CheckIconComponent],
+  imports: [ListOrderLayoutComponent, RouterLink, CdkDrag, CdkDropList, ResponsiveBannerComponent, ListSkeletonComponent, ModalFocusDirective, TooltipWhenTruncatedDirective, SharePreviewComponent, CheckIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lists.component.html',
   styleUrl: './lists.component.css',

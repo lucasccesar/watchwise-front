@@ -22,7 +22,7 @@
             @if (embedUrl()) {
               <button class="movie-video-feature-play" type="button" [attr.aria-label]="copy.playVideo.replace('{video}', video.name)" (click)="playing.set(true)">&#9654;</button>
             } @else if (externalUrl(); as url) {
-              <a class="movie-video-feature-play" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="copy.playVideo.replace('{video}', video.name)">&#9654;</a>
+              <a class="movie-video-feature-play ww-nav-link" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="copy.playVideo.replace('{video}', video.name)">&#9654;</a>
             }
           }
         </div>

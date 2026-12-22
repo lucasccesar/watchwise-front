@@ -1,6 +1,6 @@
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
-import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
+import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -47,9 +47,9 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: s
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-settings',
   standalone: true,
-  imports: [DialogBackdropComponent, ModalFocusDirective, RouterLink, PageSkeletonComponent, SettingsImportComponent],
+  imports: [DialogBackdropComponent, ModalFocusDirective, RouterLink, FeedSkeletonComponent, SettingsImportComponent],
   templateUrl: './settings.component.html',
-  styleUrl: './settings.component.css',
+  styleUrls: ['./settings.component.css', './settings-responsive.css'],
 })
 export class SettingsComponent {
   private readonly destroyRef = inject(DestroyRef);

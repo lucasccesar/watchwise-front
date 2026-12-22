@@ -15,7 +15,7 @@
     </header>
 
     @if (status() === 'loading') {
-      <app-page-skeleton variant="cards" [label]="copy.loadingPicks" />
+      <app-list-skeleton variant="cards" [label]="copy.loadingPicks" />
     } @else if (status() === 'error') {
       <section class="picks-state"><h3>{{ copy.errorTitle }}</h3><p>{{ error() }}</p><button type="button" (click)="load()">{{ copy.retry }}</button></section>
     } @else if (picks()?.content?.length) {
@@ -85,11 +85,11 @@
           <h2 id="my-templates-heading">{{ copy.myTemplatesTitle }}</h2>
           <p>{{ countLabel(templateCount() ?? 0) }}</p>
         </div>
-        <a class="picks-see-all" routerLink="/picks/templates" [queryParams]="{ scope: 'mine' }">{{ copy.seeAll }} <span aria-hidden="true">→</span></a>
+        <a class="picks-see-all ww-nav-link" routerLink="/picks/templates" [queryParams]="{ scope: 'mine' }">{{ copy.seeAll }} <span aria-hidden="true">→</span></a>
       </header>
 
       @if (templatesStatus() === 'loading') {
-        <app-page-skeleton variant="cards" [compact]="true" [label]="copy.loading" />
+        <app-list-skeleton variant="cards" [compact]="true" [label]="copy.loading" />
       } @else if (templatesStatus() === 'error') {
         <section class="picks-state"><h3>{{ copy.errorTitle }}</h3><p>{{ templatesError() }}</p><button type="button" (click)="loadTemplates()">{{ copy.retry }}</button></section>
       } @else if (templates()?.content?.length) {
