@@ -66,7 +66,7 @@
                 <button class="list-progress-expand" type="button" [attr.aria-expanded]="seasonsExpanded(item.id)" (click)="toggleSeasons(item.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="seasonsExpanded(item.id) ? 'm6 14 6-6 6 6' : 'm6 10 6 6 6-6'" /></svg>{{ seasonsExpanded(item.id) ? copy.hideSeasons : copy.viewSeasons }}</button>
                 @if (seasonsExpanded(item.id)) {
                   <div class="list-progress-season-list" [attr.aria-label]="copy.seasons">
-                    @for (season of seasonsForSeries(progress); track season.seasonNumber) {
+                    @for (season of seasonsForSeries(item.id); track season.seasonNumber) {
                       <div class="list-progress-season"><span>{{ copy.season }} {{ season.seasonNumber }}</span><span>{{ season.watchedEpisodeCount | number }}/{{ season.totalEpisodeCount | number }} {{ copy.episodes }}</span><div class="list-progress-season-track" role="progressbar" [attr.aria-valuenow]="season.watchedPercentage" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="season.watchedPercentage"></span></div><strong>{{ season.watchedPercentage | number:'1.0-0' }}%</strong></div>
                     } @empty { <p>{{ copy.noSeasonProgress }}</p> }
                   </div>
@@ -80,7 +80,7 @@
                     <button class="list-progress-mark" type="button" [disabled]="markDisabled(item)" (click)="markWatched(item)">{{ savingSeriesId() === item.id ? copy.saving : copy.markWatched }}</button>
                   </div>
                 } @else if (progress.watchedPercentage === 100) {
-                  <p class="list-progress-caught-up">{{ copy.allCaughtUp }} · {{ copy.finished.replace('{date}', progress.lastWatchedDate ? date(progress.lastWatchedDate) : copy.releaseUnknown) }}</p>
+                  <p class="list-progress-caught-up">{{ copy.allCaughtUp }} · {{ copy.finished.replace('{date}', date(progress.lastWatchedDate)) }}</p>
                 }
               </div>
             </article>

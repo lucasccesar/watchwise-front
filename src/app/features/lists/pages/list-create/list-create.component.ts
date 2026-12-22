@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { concatMap, from, Subscription, toArray } from 'rxjs';
+import { concatMap, defer, from, Observable, Subscription, tap, toArray } from 'rxjs';
 import { ContentApiService, ContentEpisodeSelection, ContentSeasonSelection } from '../../../content/data-access/content-api.service';
 import { ListsApiService, ListContentReference, ListDetailItem, ListDetailView, ListEditorCard, ListEditorFields, ListEditorItem, ListVisibility } from '../../data-access/lists-api.service';
 import { SearchApiService, SearchContentView } from '../../../search-content/data-access/search-api.service';
@@ -102,6 +103,7 @@ export class ListCreateComponent implements OnDestroy {
   protected readonly cancelRoute = computed(() => this.editListId() ? ['/lists', this.editListId()!] : ['/lists']);
 
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly listsApi = inject(ListsApiService);
   private readonly searchApi = inject(SearchApiService);
@@ -118,11 +120,33 @@ export class ListCreateComponent implements OnDestroy {
   private importVersion = 0;
 
   constructor() {
-    const listId = this.route.pathFromRoot.map((route) => route.snapshot.paramMap.get('listId')).find((value) => value !== null) ?? null;
-    if (!listId) return;
-    this.editListId.set(listId);
-    this.loadingList.set(true);
-    this.loadEditor(listId);
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const listId = params.get('listId');
+      if (listId === this.editListId()) return;
+      this.listRequest?.unsubscribe();
+      this.importVersion++;
+      this.clearSearch();
+      this.selectionRequest?.unsubscribe();
+      this.selectedSeries.set(null);
+      this.seasons.set([]);
+      this.selectedSeason.set(null);
+      this.episodes.set([]);
+      this.selectedEpisode.set(null);
+      this.formError.set('');
+      this.loadError.set('');
+      this.creating.set(false);
+      this.name.set('');
+      this.description.set('');
+      this.visibility.set('PUBLIC');
+      this.kind.set('MOVIES_AND_SERIES');
+      this.selectedItems.set([]);
+      this.itemDraftsByKind.set(new Map());
+      this.originalItemIds.set(new Set());
+      this.nestedListEdit.set(false);
+      this.editListId.set(listId);
+      this.loadingList.set(listId !== null);
+      if (listId) this.loadEditor(listId);
+    });
   }
 
   protected updateName(event: Event): void {
@@ -184,6 +208,9 @@ export class ListCreateComponent implements OnDestroy {
   }
 
   protected selectSeries(series: SearchContentView): void {
+    this.searchRequest?.unsubscribe();
+    clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
     this.searchResults.set([]);
     this.selectedSeries.set(series);
     this.seasons.set([]);
@@ -281,6 +308,7 @@ export class ListCreateComponent implements OnDestroy {
 
   protected returnToSeriesSearch(): void {
     this.selectionRequest?.unsubscribe();
+    clearTimeout(this.searchTimer);
     this.selectedSeries.set(null);
     this.seasons.set([]);
     this.selectedSeason.set(null);
@@ -502,32 +530,47 @@ export class ListCreateComponent implements OnDestroy {
   }
 
   private saveExistingList(listId: string, request: { name: string; description: string; visibility: ListVisibility }): void {
-    this.listsApi.updateList(listId, request).subscribe({
-      next: () => {
+    this.listRequest?.unsubscribe();
+    const save = new Subscription();
+    this.listRequest = save;
+    save.add(this.listsApi.updateList(listId, request).pipe(
+      concatMap(() => {
         const selectedExistingIds = new Set(this.selectedItems().flatMap((item) => item.existingListItemId ? [item.existingListItemId] : []));
         const removedIds = [...this.originalItemIds()].filter((id) => !selectedExistingIds.has(id));
-        const newReferences = this.selectedItems().flatMap((item) => !item.existingListItemId && item.reference ? [item.reference] : []);
-        const changes = [
-          ...removedIds.map((id) => this.listsApi.removeItem(listId, id)),
-          ...newReferences.map((reference) => this.listsApi.addItem(listId, reference)),
-        ];
-        from(changes).pipe(concatMap((change) => change), toArray()).subscribe({
-          next: () => {
-            this.creating.set(false);
-            this.toasts.success(this.copy.listSaved);
-            void this.router.navigate(['/lists', listId]);
-          },
-          error: () => {
-            this.creating.set(false);
-            this.toasts.error(this.copy.updateListError);
-          },
-        });
+        const changes: Observable<unknown>[] = removedIds.map(id => defer(() => this.listsApi.removeItem(listId, id)).pipe(
+          tap(() => this.originalItemIds.update(current => {
+            const next = new Set(current);
+            next.delete(id);
+            return next;
+          })),
+        ));
+        for (const { key, reference, existingListItemId } of this.selectedItems()) {
+          if (existingListItemId || !reference) continue;
+          changes.push(defer(() => this.listsApi.addItem(listId, reference)).pipe(
+            tap(created => {
+              if (typeof created !== 'object' || !created || !('id' in created) || typeof created.id !== 'string' || !created.id) return;
+              const id = created.id;
+              this.originalItemIds.update(current => new Set(current).add(id));
+              this.selectedItems.update(items => items.map(item =>
+                item.key === key ? { ...item, existingListItemId: id } : item,
+              ));
+            }),
+          ));
+        }
+        return from(changes).pipe(concatMap(change => change), toArray());
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: () => {
+        this.creating.set(false);
+        this.toasts.success(this.copy.listSaved);
+        void this.router.navigate(['/lists', listId]);
       },
       error: () => {
         this.creating.set(false);
         this.toasts.error(this.copy.updateListError);
       },
-    });
+    }));
   }
 
   protected responsiveImageUrl(path: string | null | undefined, size: 'w780' | 'w1280'): string | null {

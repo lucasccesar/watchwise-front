@@ -1,8 +1,8 @@
 import '@angular/compiler';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -28,17 +28,20 @@ function setup(response: ReturnType<typeof of> | Subject<unknown> = of(ready(0))
     addItem: vi.fn().mockReturnValue(of({})) };
   const router = { navigate: vi.fn() };
   const toast = {success:vi.fn(),error:vi.fn()};
+  const params = new BehaviorSubject(convertToParamMap({ listId: 'list-1' }));
+  const search = vi.fn();
+  const getSeriesSeasons = vi.fn().mockReturnValue(of([]));
   const injector = Injector.create({ providers: [
-    { provide: ActivatedRoute, useValue: { pathFromRoot:[{snapshot:{ paramMap:{get:()=> 'list-1'} }}] } },
+    { provide: ActivatedRoute, useValue: { paramMap: params, pathFromRoot: [{ snapshot: { paramMap: params.value } }] } },
     { provide: Router, useValue: router },
     { provide: ListsApiService, useValue: api },
-    { provide: ContentApiService, useValue: {} },
-    { provide: SearchApiService, useValue: {} },
+    { provide: ContentApiService, useValue: { getSeriesSeasons } },
+    { provide: SearchApiService, useValue: { search } },
     { provide: AuthSessionService, useValue: {user:()=>({id:'viewer'})} },
     { provide: ToastNotificationsService, useValue: toast },
   ] });
   const page = runInInjectionContext(injector,()=>new ListCreateComponent()) as any;
-  return {page,api,router,toast};
+  return { page, api, router, toast, params, search, injector };
 }
 
 describe('List editor read model', () => {
@@ -104,6 +107,106 @@ describe('List editor read model', () => {
     api.getEditor('list/a');
     api.getDetail('list/a',{page:2,size:30});
     expect(http.get.mock.calls.map(([url])=>url)).toEqual(['/api/v1/lists/list%2Fa/editor','/api/v1/lists/list%2Fa/view']);
+  });
+
+  it('retries only unfinished item writes after a later addition fails', () => {
+    const { page, api, router, toast } = setup(of(ready(1)));
+    page.removeItem('existing-item-1');
+    page.selectSearchResult({ type: 'MOVIE', tmdbId: '20', title: 'A' });
+    page.selectSearchResult({ type: 'MOVIE', tmdbId: '21', title: 'B' });
+    api.addItem.mockReturnValueOnce(of({ id: 'saved-20' }))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+      .mockReturnValueOnce(of({ id: 'saved-21' }));
+
+    page.submit(new Event('submit'));
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(router.navigate).not.toHaveBeenCalled();
+    page.submit(new Event('submit'));
+
+    expect(api.removeItem).toHaveBeenCalledExactlyOnceWith('list-1', 'item-1');
+    expect(api.addItem.mock.calls).toEqual([
+      ['list-1', { type: 'MOVIE', tmdbId: '20' }],
+      ['list-1', { type: 'MOVIE', tmdbId: '21' }],
+      ['list-1', { type: 'MOVIE', tmdbId: '21' }],
+    ]);
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/lists', 'list-1']);
+  });
+
+  it('cancels a pending edit save when the route is reused for another list', () => {
+    const { page, api, router, params } = setup(of(ready(1)));
+    const addition = new Subject<unknown>();
+    api.addItem.mockReturnValueOnce(addition);
+    page.selectSearchResult({ type: 'MOVIE', tmdbId: '20', title: 'New' });
+    page.submit(new Event('submit'));
+    expect(addition.observed).toBe(true);
+
+    api.getEditor.mockReturnValueOnce(of({ ...ready(0), name: 'Another list' }));
+    params.next(convertToParamMap({ listId: 'list-2' }));
+    addition.next({ id: 'old-list-item' });
+
+    expect(addition.observed).toBe(false);
+    expect(api.getEditor).toHaveBeenLastCalledWith('list-2');
+    expect(page.name()).toBe('Another list');
+    expect(page.selectedItems()).toEqual([]);
+    expect(page.creating()).toBe(false);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending edit save and route observation on destruction', () => {
+    const { page, api, params, injector, router } = setup(of(ready(0)));
+    const update = new Subject<unknown>();
+    api.updateList.mockReturnValueOnce(update);
+    page.submit(new Event('submit'));
+    expect(update.observed).toBe(true);
+
+    page.ngOnDestroy();
+    injector.destroy();
+    update.next({});
+    params.next(convertToParamMap({ listId: 'list-2' }));
+
+    expect(update.observed).toBe(false);
+    expect(params.observed).toBe(false);
+    expect(api.getEditor).toHaveBeenCalledOnce();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('cancels an in-flight search when the user selects a series', () => {
+    vi.useFakeTimers();
+    try {
+      const { page, search } = setup();
+      const results = new Subject<unknown>();
+      search.mockReturnValue(results);
+      page.setKind('SEASONS');
+      page.updateSearch({ target: { value: 'Sci-fi' } });
+      vi.runAllTimers();
+      expect(results.observed).toBe(true);
+
+      page.selectSeries({ type: 'SERIES', tmdbId: '20', title: 'A' });
+      results.next({ contents: [{ type: 'SERIES', tmdbId: '21' }] });
+
+      expect(results.observed).toBe(false);
+      expect(page.searchResults()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('schedules one fresh search when returning from the series picker', () => {
+    vi.useFakeTimers();
+    try {
+      const { page, search } = setup();
+      search.mockReturnValue(of({ contents: [] }));
+      page.setKind('SEASONS');
+      page.updateSearch({ target: { value: 'Sci-fi' } });
+      page.selectSeries({ type: 'SERIES', tmdbId: '20', title: 'A' });
+      page.returnToSeriesSearch();
+      page.returnToSeriesSearch();
+      vi.runAllTimers();
+
+      expect(search).toHaveBeenCalledExactlyOnceWith('Sci-fi', 'SERIES');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

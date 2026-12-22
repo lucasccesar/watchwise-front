@@ -10,6 +10,8 @@ import { ContentImageAction, ContentImageActionsComponent, ContentListTarget } f
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
+import { toLocalDateKey } from '../../../../shared/utils/date';
+import { formatPtBrShortDate } from '../../../../shared/utils/formatters';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { ListProgressData, ListSeriesProgress, ListsApiService } from '../../data-access/lists-api.service';
 
@@ -68,6 +70,16 @@ export class ListProgressComponent implements OnDestroy {
     });
     return ordered;
   });
+  private readonly seasonsByItemId = computed(() => {
+    const seasons = new Map<string, ListSeriesProgress['seasonProgress']>();
+    for (const { id, seriesProgress } of this.data()?.items ?? []) {
+      if (!seriesProgress) continue;
+      seasons.set(id, [...seriesProgress.seasonProgress, ...(seriesProgress.completedSeasonProgress ?? [])]
+        .sort((a, b) => a.seasonNumber - b.seasonNumber),
+      );
+    }
+    return seasons;
+  });
   protected readonly posterActions: readonly ContentImageAction[] = [
     { id: 'open-series', label: this.copy.series, icon: 'eye' },
   ];
@@ -102,15 +114,10 @@ export class ListProgressComponent implements OnDestroy {
   }
 
   private openList(id: string): void {
-    if (!id || !this.session.user()) {
-      this.cancelRequests();
-      this.data.set(null);
-      void this.router.navigateByUrl('/login');
-      return;
-    }
-    if (id === this.listId()) return;
+    const user = this.session.user();
+    if (id && user && id === this.listId()) return;
     this.cancelRequests();
-    this.listId.set(id);
+    this.listId.set(user ? id : '');
     this.data.set(null);
     this.sort.set('watched');
     this.descending.set(true);
@@ -118,6 +125,10 @@ export class ListProgressComponent implements OnDestroy {
     this.savingSeriesId.set(null);
     this.pendingMarks.set(new Map());
     this.syncState.set('current');
+    if (!id || !user) {
+      void this.router.navigateByUrl(id ? '/login' : '/lists');
+      return;
+    }
     this.load();
   }
 
@@ -235,15 +246,16 @@ export class ListProgressComponent implements OnDestroy {
     return `${remainder}m`;
   }
   protected lastWatched(progress: ListSeriesProgress): string {
-    if (!progress.lastWatchedDate) return this.copy.notStarted;
-    return this.date(progress.lastWatchedDate);
+    return this.date(progress.lastWatchedDate, this.copy.notStarted);
   }
   protected lastEpisodeLabel(progress: ListSeriesProgress): string {
     if (progress.lastWatchedSeasonNumber === null || progress.lastWatchedEpisodeNumber === null) return 'T0 · E0';
     return `T${progress.lastWatchedSeasonNumber} · E${progress.lastWatchedEpisodeNumber} “${progress.lastWatchedEpisodeTitle || this.copy.episodeUnavailable}”`;
   }
-  protected date(value: string): string { return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)); }
-  protected episodeDate(value: string | null): string { return value ? this.date(value) : this.copy.releaseUnknown; }
+  protected date(value: string | null | undefined, fallback: string = this.copy.releaseUnknown): string {
+    return formatPtBrShortDate(value, fallback);
+  }
+  protected episodeDate(value: string | null): string { return this.date(value); }
   protected episodeRoute(item: ListProgressItem): string[] | null {
     const episode = item.seriesProgress?.nextEpisode;
     const seriesId = item.seriesProgress?.seriesTmdbId;
@@ -256,7 +268,8 @@ export class ListProgressComponent implements OnDestroy {
   }
   protected markDisabled(item: ListProgressItem): boolean {
     const state = this.syncState();
-    return this.status() !== 'ready' || this.savingSeriesId() !== null || this.pendingMarks().has(item.id)
+    return this.status() !== 'ready' || this.savingSeriesId() !== null
+      || (state !== 'unconfirmed' && this.pendingMarks().has(item.id))
       || state === 'confirmed-read-failed' || state === 'uncertain-read-failed'
       || item.seriesProgress?.nextEpisode?.availableToWatch === false;
   }
@@ -269,6 +282,12 @@ export class ListProgressComponent implements OnDestroy {
     if (!current || !progress || !episode || this.markDisabled(current)) return;
 
     this.savingSeriesId.set(current.id);
+    if (this.pendingMarks().has(current.id)) {
+      const pending = new Map(this.pendingMarks());
+      pending.delete(current.id);
+      this.pendingMarks.set(pending);
+      if (!pending.size) this.syncState.set('current');
+    }
     this.writeRequest = this.contentApi.createSeriesDiaryEntry({
       content: {
         type: 'EPISODE',
@@ -276,7 +295,7 @@ export class ListProgressComponent implements OnDestroy {
         seasonNumber: episode.seasonNumber,
         episodeNumber: episode.episodeNumber,
       },
-      watchedDate: new Date().toISOString().slice(0, 10),
+      watchedDate: toLocalDateKey(new Date()),
     }).pipe(take(1)).subscribe({
       next: () => this.refreshAfterMark(current.id, episode.seasonNumber, episode.episodeNumber, false),
       error: (error: unknown) => {
@@ -296,9 +315,8 @@ export class ListProgressComponent implements OnDestroy {
     this.readProgress(true);
   }
 
-  protected seasonsForSeries(progress: ListSeriesProgress) {
-    return [...progress.seasonProgress, ...(progress.completedSeasonProgress ?? [])]
-      .sort((a, b) => a.seasonNumber - b.seasonNumber);
+  protected seasonsForSeries(itemId: string) {
+    return this.seasonsByItemId().get(itemId) ?? [];
   }
 
   protected hierarchyItemRoute(item: ListProgressItem): (string | number)[] | null {

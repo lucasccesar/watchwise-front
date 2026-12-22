@@ -9,6 +9,7 @@ function createDeletion() {
   const list = { id: 'own-list', ownedByMe: true };
   const deleteList = vi.fn();
   const reload = vi.fn();
+  const navigate = vi.fn().mockResolvedValue(true);
   const toasts = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
   const target = signal<typeof list | null>(list);
   const page = signal(2);
@@ -17,20 +18,22 @@ function createDeletion() {
     deletingList: signal(false),
     pageData: signal({ content: [list] }),
     page,
+    router: { navigate },
+    route: {},
     api: { deleteList },
     toasts,
     copy: { deleteListSuccess: 'Lista excluída.', deleteListUnavailable: 'A lista não está mais disponível.' },
     detailCopy: { actionError: 'Falha na ação.' },
     load: reload,
   });
-  return { component, deleteList, reload, page, target, toasts };
+  return { component, deleteList, reload, navigate, page, target, toasts };
 }
 
 const failure = (status: number) => throwError(() => new HttpErrorResponse({ status, error: { status } }));
 
 describe('list deletion recovery', () => {
   it('refreshes the previous page after a lost response followed by a confirmed 404', () => {
-    const { component, deleteList, reload, page, target, toasts } = createDeletion();
+    const { component, deleteList, reload, navigate, page, target, toasts } = createDeletion();
     deleteList.mockReturnValueOnce(failure(503)).mockReturnValueOnce(failure(404));
 
     component.confirmDeleteList();
@@ -42,6 +45,12 @@ describe('list deletion recovery', () => {
     expect(deleteList.mock.calls).toEqual([['own-list'], ['own-list']]);
     expect(target()).toBeNull();
     expect(page()).toBe(1);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith([], {
+      relativeTo: component.route,
+      queryParams: { page: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     expect(reload).toHaveBeenCalledExactlyOnceWith(true);
     expect(toasts.info).toHaveBeenCalledOnce();
     expect(toasts.success).not.toHaveBeenCalled();

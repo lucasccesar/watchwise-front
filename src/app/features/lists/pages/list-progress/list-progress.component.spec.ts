@@ -74,7 +74,7 @@ describe('ListProgressComponent content scope', () => {
     const entry = { ...item('SERIES', 1), seriesProgress: progress };
     const { page, api } = testPage([entry]);
     expect(page['progressHasRows']()).toBe(true);
-    expect(page['seasonsForSeries'](progress).map(x => [x.seasonNumber, x.watchedPercentage]))
+    expect(page['seasonsForSeries'](entry.id).map(x => [x.seasonNumber, x.watchedPercentage]))
       .toEqual([[1, 100], [2, 50], [3, 0]]);
     expect(progress.seasonProgress.map(x => x.seasonNumber)).toEqual([2, 3]);
     expect(page['seasonsExpanded'](entry.id)).toBe(true);
@@ -132,7 +132,7 @@ function writesPage() {
   const a = card(1);
   const b = card(2);
   reads[0].next(payload([a, b]));
-  return { page, reads, writes, route, api, diary, toast, a, b, payload };
+  return { page, reads, writes, route, navigation, api, diary, toast, a, b, payload };
 }
 
 describe('ListProgressComponent persistence and recovery', () => {
@@ -182,19 +182,67 @@ describe('ListProgressComponent persistence and recovery', () => {
     expect(writes).toHaveLength(1);
   });
 
-  it('holds an ambiguous coordinate as long as the GET still reports the same next episode', () => {
+  it('allows manually retrying an ambiguous write only after the GET reports the same next episode', () => {
+    const { page, a, b, reads, writes, payload } = writesPage();
+    page['markWatched'](a);
+    writes[0].error(new HttpErrorResponse({ status: 0 }));
+    expect(page['markDisabled'](a)).toBe(true);
+    reads[1].next(payload([a, b]));
+    expect(page['syncState']()).toBe('unconfirmed');
+    expect(writes).toHaveLength(1);
+    expect(page['markDisabled'](a)).toBe(false);
+    expect(page['markDisabled'](b)).toBe(false);
+    page['markWatched'](a);
+    expect(writes).toHaveLength(2);
+    writes[1].error(new HttpErrorResponse({ status: 422 }));
+    expect(page['markDisabled'](a)).toBe(false);
+    expect(page['syncState']()).toBe('current');
+  });
+
+  it('recognizes a delayed confirmation by manually refreshing progress without another write', () => {
     const { page, a, b, reads, writes, payload } = writesPage();
     page['markWatched'](a);
     writes[0].error(new HttpErrorResponse({ status: 0 }));
     reads[1].next(payload([a, b]));
-    expect(page['syncState']()).toBe('unconfirmed');
-    page['markWatched'](a);
-    expect(writes).toHaveLength(1);
-    expect(page['markDisabled'](b)).toBe(false);
     page['refreshProgress']();
     reads[2].next(payload([card(1, 3), b], 1));
     expect(page['syncState']()).toBe('checked');
     expect(page['markDisabled'](card(1, 3))).toBe(false);
+    expect(writes).toHaveLength(1);
+  });
+
+  it('records the local calendar date when UTC has rolled over to the next day', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-01T01:00:00Z'));
+    const localMonth = vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0);
+    const localDay = vi.spyOn(Date.prototype, 'getDate').mockReturnValue(31);
+    try {
+      const { page, a, diary } = writesPage();
+      page['markWatched'](a);
+      expect(diary.createSeriesDiaryEntry).toHaveBeenCalledWith(expect.objectContaining({
+        watchedDate: '2027-01-31',
+      }));
+    } finally {
+      localMonth.mockRestore();
+      localDay.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles malformed release dates without disrupting the progress view', () => {
+    const { page } = writesPage();
+    expect(page['episodeDate']('invalid-date')).toBe(page['copy'].releaseUnknown);
+  });
+
+  it('returns to lists when the progress route has no list ID', () => {
+    const { page, a, route, navigation, writes, api } = writesPage();
+    page['markWatched'](a);
+    route.next(convertToParamMap({}));
+    expect(navigation.navigateByUrl).toHaveBeenCalledWith('/lists');
+    expect(page['data']()).toBeNull();
+    expect(writes[0].observed).toBe(false);
+    route.next(convertToParamMap({ listId: 'list-1' }));
+    expect(api.getProgress).toHaveBeenCalledTimes(2);
   });
 
   it('retains the confirmed-writing failure state until a manual GET succeeds', () => {

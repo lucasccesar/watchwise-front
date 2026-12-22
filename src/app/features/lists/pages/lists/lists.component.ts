@@ -3,9 +3,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, c
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
-import { CdkDrag, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { finalize, Subscription } from 'rxjs';
-import { ListsApiService, ListCardPreview, ListItemType, ListOrderItem, ListSource, UserListCard, applyOrderMoves, buildOrderMoves } from '../../data-access/lists-api.service';
+import { ListsApiService, ListCardPreview, ListItemType, ListOrderItem, ListSource, UserListCard } from '../../data-access/lists-api.service';
+import { OrderSessionController } from '../../data-access/order-session.controller';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
@@ -31,13 +32,7 @@ type ListSort = 'updatedAt' | 'rank' | 'name' | 'likesCount' | 'itemsCount' | 'c
 })
 export class ListsComponent implements OnDestroy {
   @ViewChild('reorderSentinel') set reorderSentinel(ref: ElementRef<HTMLElement> | undefined) {
-    this.orderObserver?.disconnect();
-    this.orderObserver = undefined;
-    if (!ref || typeof IntersectionObserver === 'undefined') return;
-    this.orderObserver = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) this.loadMoreOrder();
-    }, { rootMargin: '240px 0px' });
-    this.orderObserver.observe(ref.nativeElement);
+    this.orderSession.observe(ref?.nativeElement);
   }
 
   @ViewChild('activeListCardMenu') set activeListCardMenu(ref: ElementRef<HTMLElement> | undefined) {
@@ -80,37 +75,42 @@ export class ListsComponent implements OnDestroy {
   protected readonly activePreviewListId = signal<string | null>(null);
   protected readonly activePreviewIndex = signal<number | null>(null);
   protected readonly reorderMode = signal(false);
-  protected readonly reorderDraft = signal<ListOrderItem[]>([]);
-  protected readonly reorderInitialIds = signal<string[]>([]);
-  protected readonly orderRevision = signal<string | null>(null);
-  protected readonly orderCursor = signal<string | null>(null);
-  protected readonly reorderLoading = signal(false);
-  protected readonly reorderError = signal(false);
-  protected readonly selectedOrderId = signal<string | null>(null);
-  protected readonly savingOrder = signal(false);
   protected readonly reorderDragStartDelay = { touch: 150, mouse: 0 };
-  protected readonly reorderHasChanges = computed(() => {
-    const current = this.reorderDraft().map((list) => list.id);
-    const initial = this.reorderInitialIds();
-    return current.length !== initial.length || current.some((id, index) => id !== initial[index]);
-  });
   protected readonly totalPages = computed(() => Math.max(1, this.pageData()?.totalPages ?? 1));
   protected readonly pageNumbers = computed(() => Array.from({ length: this.totalPages() }, (_, index) => index + 1));
   private readonly api = inject(ListsApiService);
   private readonly session = inject(AuthSessionService);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly orderSession = new OrderSessionController<ListOrderItem>({
+    fetchPage: (cursor) => this.api.getOwnedListOrder(cursor),
+    saveMoves: (request) => this.api.updateOwnedListOrder(request),
+    onConflict: () => this.toasts.error(this.copy.reorderConflict),
+    onSaveError: () => this.toasts.error(this.copy.reorderError),
+    onSaved: (complete) => {
+      if (!complete) {
+        this.toasts.success(this.copy.orderSavedContinue);
+        return;
+      }
+      this.toasts.success(this.copy.orderSaved);
+      this.finishReorderMode();
+      this.load(true);
+    },
+  });
+  protected readonly reorderDraft = this.orderSession.draft;
+  protected readonly orderCursor = this.orderSession.nextCursor;
+  protected readonly reorderLoading = this.orderSession.loading;
+  protected readonly reorderError = this.orderSession.error;
+  protected readonly selectedOrderId = this.orderSession.selectedId;
+  protected readonly savingOrder = this.orderSession.saving;
+  protected readonly reorderHasChanges = this.orderSession.hasChanges;
   private request?: Subscription;
-  private orderRequest?: Subscription;
-  private orderObserver?: IntersectionObserver;
   private deleteRequest?: Subscription;
   private deleteOutcomeUnknownFor?: string;
-  private refreshTargetIds: string[] | null = null;
-  private refreshBaselineIds: string[] | null = null;
-  private refreshExpectedRevision: string | null = null;
   private previousReorderState: { source: ListsPageSource; itemType: ListItemType | null; sort: ListSort; direction: 'asc' | 'desc'; page: number } | null = null;
 
   constructor() {
+    let viewInitialized = false;
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
       const defaultSort = this.isCommunity ? 'likesCount' : 'rank';
       const source = this.isCommunity ? 'OWNED' :
@@ -118,13 +118,23 @@ export class ListsComponent implements OnDestroy {
       const sorts = source === 'OWNED' && !this.isCommunity
         ? ['updatedAt', 'rank', 'name', 'likesCount', 'itemsCount', 'commentsCount'] as const
         : ['name', 'likesCount', 'itemsCount', 'commentsCount'] as const;
-      this.page.set(readViewPage(query.get('page')));
+      const page = readViewPage(query.get('page'));
+      const itemType = readViewOption(query.get('type'), ['MOVIE', 'SERIES', 'SEASON', 'EPISODE', 'LIST'] as const);
+      const sort = readViewOption(query.get('sort'), sorts, source === 'LIKED' ? 'likesCount' : defaultSort);
+      const direction = sort === 'rank' ? 'asc' :
+        readViewOption(query.get('direction'), ['asc', 'desc'] as const, this.isCommunity || source === 'LIKED' ? 'desc' : 'asc');
+      if (this.reorderMode()) {
+        this.previousReorderState = { source, itemType, sort, direction, page };
+        return;
+      }
+      if (viewInitialized && this.page() === page && this.source() === source && this.itemType() === itemType
+        && this.sort() === sort && this.sortDirection() === direction) return;
+      viewInitialized = true;
+      this.page.set(page);
       this.source.set(source);
-      this.itemType.set(readViewOption(query.get('type'), ['MOVIE', 'SERIES', 'SEASON', 'EPISODE', 'LIST'] as const));
-      this.sort.set(readViewOption(query.get('sort'), sorts,
-        source === 'LIKED' ? 'likesCount' : defaultSort));
-      this.sortDirection.set(this.sort() === 'rank' ? 'asc' :
-        readViewOption(query.get('direction'), ['asc', 'desc'] as const, this.isCommunity || source === 'LIKED' ? 'desc' : 'asc'));
+      this.itemType.set(itemType);
+      this.sort.set(sort);
+      this.sortDirection.set(direction);
       this.load();
     });
   }
@@ -132,7 +142,7 @@ export class ListsComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.request?.unsubscribe();
     this.deleteRequest?.unsubscribe();
-    this.clearOrderSession();
+    this.orderSession.clear();
   }
 
   protected onHeroBackdropLoaded(): void {
@@ -288,7 +298,7 @@ export class ListsComponent implements OnDestroy {
     else this.toasts.success(this.copy.deleteListSuccess);
     const cards = this.pageData()?.content;
     if (this.page() > 1 && cards?.length === 1 && cards[0].id === listId) {
-      this.page.update((page) => page - 1);
+      this.decrementPage();
     }
     this.load(true);
   }
@@ -310,7 +320,7 @@ export class ListsComponent implements OnDestroy {
         const refreshForSort = this.sort() === 'likesCount';
         if (refreshForMembership || refreshForSort) {
           if (refreshForMembership && this.page() > 1 && this.pageData()?.content.length === 1) {
-            this.page.update((page) => page - 1);
+            this.decrementPage();
           }
           this.load(true);
           return;
@@ -369,101 +379,40 @@ export class ListsComponent implements OnDestroy {
     this.sort.set('rank');
     this.sortDirection.set('asc');
     this.page.set(1);
-    this.beginOrderSession();
+    if (!this.session.user()) {
+      void this.router.navigateByUrl('/login');
+      return;
+    }
+    this.request?.unsubscribe();
+    this.orderSession.start();
   }
 
   protected cancelReorder(): void {
     if (this.savingOrder()) return;
-    const previous = this.previousReorderState;
-    this.clearOrderSession();
-    this.reorderMode.set(false);
-    this.reorderDraft.set([]);
-    this.reorderInitialIds.set([]);
-    this.selectedOrderId.set(null);
-    this.previousReorderState = null;
-    if (previous) {
-      this.source.set(previous.source);
-      this.itemType.set(previous.itemType);
-      this.sort.set(previous.sort);
-      this.sortDirection.set(previous.direction);
-      this.page.set(previous.page);
-    }
+    this.finishReorderMode();
     this.load();
   }
 
   protected saveReorder(): void {
-    if (!this.reorderHasChanges() || this.savingOrder()) return;
-    const revision = this.orderRevision();
-    if (!revision || this.reorderLoading()) return;
-    const baselineIds = this.reorderInitialIds();
-    const targetIds = this.reorderDraft().map((list) => list.id);
-    const allMoves = buildOrderMoves(baselineIds, targetIds);
-    const moves = allMoves.slice(0, 100);
-    if (!moves.length) return;
-    this.savingOrder.set(true);
-    this.api.updateOwnedListOrder({ revision, moves }).subscribe({
-      next: (response) => {
-        this.savingOrder.set(false);
-        const newBaseline = applyOrderMoves(baselineIds, moves);
-        if (moves.length < 100 || moves.length === allMoves.length) {
-          this.toasts.success(this.copy.orderSaved);
-          this.finishReorderMode();
-          this.restorePreviousReorderState();
-          this.load(true);
-          return;
-        }
-        this.reorderInitialIds.set(newBaseline);
-        this.toasts.success(this.copy.orderSavedContinue);
-        this.refreshLoadedPrefix(targetIds, newBaseline, response.revision);
-      },
-      error: () => {
-        this.savingOrder.set(false);
-        this.toasts.error(this.copy.reorderError);
-        this.resetOrderAfterConflict();
-      },
-    });
+    this.orderSession.save();
   }
 
   protected moveList(listId: string, offset: number): void {
-    const current = this.reorderDraft();
-    const fromIndex = current.findIndex((list) => list.id === listId);
-    const toIndex = Math.max(0, Math.min(current.length - 1, fromIndex + offset));
-    this.moveDraftList(fromIndex, toIndex);
+    const fromIndex = this.reorderDraft().findIndex((list) => list.id === listId);
+    this.orderSession.move(fromIndex, fromIndex + offset);
   }
 
   protected dropList(event: CdkDragDrop<ListOrderItem[]>): void {
-    if (!this.reorderMode() || this.savingOrder() || event.previousContainer !== event.container) return;
-    const reordered = [...this.reorderDraft()];
-    moveItemInArray(reordered, event.previousIndex, event.currentIndex);
-    this.reorderDraft.set(reordered);
+    if (event.previousContainer !== event.container) return;
+    this.orderSession.drop(event.previousIndex, event.currentIndex);
   }
 
   protected loadMoreOrder(): void {
-    if (!this.reorderMode() || this.reorderLoading() || this.savingOrder()) return;
-    if (this.orderRevision() !== null && this.orderCursor() === null) return;
-    this.loadOrderPage(this.orderCursor());
+    this.orderSession.loadMore();
   }
 
   protected selectOrDropAfter(id: string): void {
-    const selected = this.selectedOrderId();
-    if (!selected) {
-      if (this.reorderDraft().find((item) => item.id === id)?.movable) this.selectedOrderId.set(id);
-      return;
-    }
-    if (selected === id) {
-      this.selectedOrderId.set(null);
-      return;
-    }
-    const current = this.reorderDraft();
-    const fromIndex = current.findIndex((item) => item.id === selected);
-    const targetIndex = current.findIndex((item) => item.id === id);
-    if (fromIndex < 0 || targetIndex < 0 || current[targetIndex]?.movable !== true) return;
-    const reordered = [...current];
-    const [moved] = reordered.splice(fromIndex, 1);
-    const anchorIndex = reordered.findIndex((item) => item.id === id);
-    reordered.splice(anchorIndex + 1, 0, moved);
-    this.reorderDraft.set(reordered);
-    this.selectedOrderId.set(null);
+    this.orderSession.selectOrDropAfter(id);
   }
 
   protected typeLabel(): string {
@@ -532,123 +481,15 @@ export class ListsComponent implements OnDestroy {
     return 'likesCount';
   }
 
-  private beginOrderSession(): void {
-    if (!this.session.user()) {
-      void this.router.navigateByUrl('/login');
-      return;
-    }
-    this.request?.unsubscribe();
-    this.clearOrderSession();
-    this.reorderDraft.set([]);
-    this.reorderInitialIds.set([]);
-    this.orderRevision.set(null);
-    this.orderCursor.set(null);
-    this.loadOrderPage(null);
-  }
-
-  private loadOrderPage(cursor: string | null): void {
-    this.reorderLoading.set(true);
-    this.reorderError.set(false);
-    this.orderRequest?.unsubscribe();
-    this.orderRequest = this.api.getOwnedListOrder(cursor).subscribe({
-      next: (page) => {
-        if (this.refreshExpectedRevision && page.revision !== this.refreshExpectedRevision) {
-          this.resetOrderAfterConflict();
-          return;
-        }
-        if (this.orderRevision() && this.orderRevision() !== page.revision && !this.refreshExpectedRevision) {
-          this.resetOrderAfterConflict();
-          return;
-        }
-        this.orderRevision.set(page.revision);
-        this.orderCursor.set(page.nextCursor);
-        const existing = this.reorderDraft();
-        const known = new Set(existing.map((item) => item.id));
-        const additions = page.items.filter((item) => !known.has(item.id));
-        const combined = [...existing, ...additions];
-        this.reorderDraft.set(combined);
-
-        if (this.refreshTargetIds) {
-          if (combined.length >= this.refreshTargetIds.length || page.nextCursor === null) {
-            const actualIds = combined.map((item) => item.id).slice(0, this.refreshBaselineIds?.length ?? 0);
-            if (actualIds.length !== this.refreshBaselineIds?.length ||
-              actualIds.some((id, index) => id !== this.refreshBaselineIds?.[index])) {
-              this.resetOrderAfterConflict();
-              return;
-            }
-            const byId = new Map(combined.map((item) => [item.id, item]));
-            this.reorderDraft.set(this.refreshTargetIds.map((id) => byId.get(id)!).filter(Boolean));
-            this.reorderInitialIds.set(this.refreshBaselineIds ?? []);
-            this.refreshTargetIds = null;
-            this.refreshBaselineIds = null;
-            this.refreshExpectedRevision = null;
-            this.reorderLoading.set(false);
-            return;
-          }
-          this.loadOrderPage(page.nextCursor);
-          return;
-        }
-
-        this.reorderInitialIds.update((ids) => [...ids, ...additions.map((item) => item.id)]);
-        this.reorderLoading.set(false);
-      },
-      error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.resetOrderAfterConflict();
-          return;
-        }
-        this.reorderLoading.set(false);
-        this.reorderError.set(true);
-      },
-    });
-  }
-
-  private refreshLoadedPrefix(targetIds: string[], baselineIds: string[], revision: string): void {
-    this.refreshTargetIds = targetIds;
-    this.refreshBaselineIds = baselineIds;
-    this.refreshExpectedRevision = revision;
-    this.reorderDraft.set([]);
-    this.reorderInitialIds.set([]);
-    this.orderRevision.set(null);
-    this.orderCursor.set(null);
-    this.loadOrderPage(null);
-  }
-
-  private resetOrderAfterConflict(): void {
-    this.toasts.error(this.copy.reorderConflict);
-    this.refreshTargetIds = null;
-    this.refreshBaselineIds = null;
-    this.refreshExpectedRevision = null;
-    this.reorderDraft.set([]);
-    this.reorderInitialIds.set([]);
-    this.orderRevision.set(null);
-    this.orderCursor.set(null);
-    if (this.reorderMode()) this.loadOrderPage(null);
-  }
-
-  private clearOrderSession(): void {
-    this.orderRequest?.unsubscribe();
-    this.orderRequest = undefined;
-    this.orderObserver?.disconnect();
-    this.orderObserver = undefined;
-    this.refreshTargetIds = null;
-    this.refreshBaselineIds = null;
-    this.refreshExpectedRevision = null;
-    this.reorderLoading.set(false);
-    this.reorderError.set(false);
+  private decrementPage(): void {
+    const nextPage = this.page() - 1;
+    this.page.set(nextPage);
+    void writeViewQuery(this.router, this.route, { page: nextPage === 1 ? null : nextPage }, true);
   }
 
   private finishReorderMode(): void {
-    this.clearOrderSession();
+    this.orderSession.clear();
     this.reorderMode.set(false);
-    this.reorderDraft.set([]);
-    this.reorderInitialIds.set([]);
-    this.orderRevision.set(null);
-    this.orderCursor.set(null);
-    this.selectedOrderId.set(null);
-  }
-
-  private restorePreviousReorderState(): void {
     const previous = this.previousReorderState;
     this.previousReorderState = null;
     if (!previous) return;
@@ -657,14 +498,6 @@ export class ListsComponent implements OnDestroy {
     this.sort.set(previous.sort);
     this.sortDirection.set(previous.direction);
     this.page.set(previous.page);
-  }
-
-  private moveDraftList(fromIndex: number, toIndex: number): void {
-    const current = this.reorderDraft();
-    if (fromIndex < 0 || toIndex < 0 || fromIndex >= current.length || toIndex >= current.length || fromIndex === toIndex) return;
-    const reordered = [...current];
-    moveItemInArray(reordered, fromIndex, toIndex);
-    this.reorderDraft.set(reordered);
   }
 
   private updateFilters(params: Record<string, string | null>): void {

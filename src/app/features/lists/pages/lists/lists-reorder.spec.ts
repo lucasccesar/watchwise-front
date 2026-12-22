@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -74,7 +74,7 @@ describe('ListsComponent continuous reordering', () => {
 
     expect(api.getOwnedListOrder).toHaveBeenCalledTimes(1);
     expect(component.reorderDraft()).toHaveLength(30);
-    expect(component.orderRevision()).toBe('rev-1');
+    expect(component.orderSession.revision()).toBe('rev-1');
     component.loadMoreOrder();
     expect(api.getOwnedListOrder).toHaveBeenNthCalledWith(2, 'cursor-2');
     expect(component.reorderDraft()).toHaveLength(60);
@@ -191,10 +191,62 @@ describe('ListsComponent continuous reordering', () => {
     component.saveReorder();
 
     expect(api.updateOwnedListOrder.mock.calls[0][0].moves).toHaveLength(100);
-    expect(component.reorderInitialIds()).toEqual(afterFirstBatch);
+    expect(component.orderSession.initialIds()).toEqual(afterFirstBatch);
     expect(component.reorderDraft().map((item: ListOrderItem) => item.id)).toEqual(targetIds);
-    expect(component.orderRevision()).toBe('rev-2');
+    expect(component.orderSession.revision()).toBe('rev-2');
     component.saveReorder();
     expect(api.updateOwnedListOrder.mock.calls[1][0].moves.length).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('ListsComponent view query', () => {
+  function setupView() {
+    const query = new BehaviorSubject(convertToParamMap({ page: '2', source: 'LIKED' }));
+    const remaining = { id: 'list-1', likedByMe: true };
+    const api = {
+      getMyLists: vi.fn(() => of({ content: [remaining], page: 2, totalPages: 2 })),
+      getOwnedListOrder: vi.fn(() => of(batch(0, 1, 'rev-1', null))),
+      setLiked: vi.fn(() => of(undefined)),
+    };
+    const router = {
+      navigate: vi.fn(() => {
+        query.next(convertToParamMap({ source: 'LIKED' }));
+        return Promise.resolve(true);
+      }),
+    };
+    const injector = Injector.create({ providers: [
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, queryParamMap: query } },
+      { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+      { provide: Router, useValue: router },
+      { provide: ListsApiService, useValue: api },
+      { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
+    ] });
+    const component = runInInjectionContext(injector, () => new ListsComponent());
+    return { api, component, query, remaining, router };
+  }
+
+  it('replaces the URL page and reloads once when the last liked list is unliked', () => {
+    const { api, component, remaining, router } = setupView();
+
+    component['toggleListLike'](remaining as never);
+
+    expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+      queryParams: { page: null }, queryParamsHandling: 'merge', replaceUrl: true,
+    }));
+    expect(api.getMyLists).toHaveBeenCalledTimes(2);
+    expect(api.getMyLists).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
+  });
+
+  it('skips duplicate view requests from matching query params and during reordering', () => {
+    const { api, component, query } = setupView();
+
+    query.next(convertToParamMap({ page: '2', source: 'LIKED', unrelated: '1' }));
+    component['toggleReorder']();
+    query.next(convertToParamMap({ source: 'LIKED' }));
+
+    expect(api.getMyLists).toHaveBeenCalledTimes(1);
+    expect(component['reorderMode']()).toBe(true);
+    component['cancelReorder']();
+    expect(api.getMyLists).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, source: 'LIKED' }));
   });
 });

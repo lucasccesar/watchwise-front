@@ -2,12 +2,12 @@ import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
-import { applyOrderMoves, buildOrderMoves, ListsApiService, type ListDetailView, type ListOrderItem, type ListOrderPage } from '../../data-access/lists-api.service';
+import { applyOrderMoves, buildOrderMoves, ListsApiService, type ListComment, type ListDetailItem, type ListDetailView, type ListOrderItem, type ListOrderPage } from '../../data-access/lists-api.service';
 import { ListDetailComponent } from './list-detail.component';
 
 function batch(prefix: number, count: number, revision: string, nextCursor: string | null): ListOrderPage {
@@ -53,13 +53,13 @@ const detail: ListDetailView = {
 };
 
 function createComponent(api: Record<string, unknown>, query = new BehaviorSubject(convertToParamMap({})),
-  router = { navigateByUrl: vi.fn(), navigate: vi.fn() }): ListDetailComponent {
+  router = { navigateByUrl: vi.fn(), navigate: vi.fn() }, contentApi: Record<string, unknown> = {}): ListDetailComponent {
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ listId: 'list-1' })), queryParamMap: query } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: Router, useValue: router },
     { provide: ListsApiService, useValue: api },
-    { provide: ContentApiService, useValue: {} },
+    { provide: ContentApiService, useValue: contentApi },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
   ] });
   return runInInjectionContext(injector, () => new ListDetailComponent());
@@ -258,6 +258,65 @@ describe('ListDetailComponent continuous item reordering', () => {
     expect(component.orderRevision()).toBe('rev-2');
     component.saveItemOrder();
     expect(api.reorderListItems.mock.calls[1][1].moves.length).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('ListDetailComponent mutations', () => {
+  const baseApi = () => ({
+    getDetail: () => of(detail),
+    getComments: () => of({ content: [], hasNext: false }),
+  });
+
+  it('does not lock the watch dialog while another item action is pending', () => {
+    const createDiaryEntry = vi.fn(() => of(undefined));
+    const component = createComponent(baseApi(), undefined, undefined, { createDiaryEntry });
+    component['watchDialogItem'].set({ id: 'movie', card: { type: 'MOVIE', tmdbId: '1' } } as ListDetailItem);
+    component['busyItemActionId'].set('another-item');
+    component['saveWatchDialog']({ watchedDate: '2026-12-22', isRewatch: false });
+    expect(component['watchDialogSaving']()).toBe(false);
+    expect(createDiaryEntry).not.toHaveBeenCalled();
+  });
+
+  it('reuses the idempotency key on an unchanged bulk watch retry', () => {
+    const createBulkSeriesDiaryEntry = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const component = createComponent(baseApi(), undefined, undefined, { createBulkSeriesDiaryEntry });
+    component['watchDialogItem'].set({ id: 'series', card: { type: 'SERIES', tmdbId: '1' } } as ListDetailItem);
+    const submission = { dateMode: 'release', watchedDate: null } as const;
+    component['saveBulkWatchDialog'](submission);
+    component['saveBulkWatchDialog'](submission);
+    expect(createBulkSeriesDiaryEntry).toHaveBeenCalledTimes(2);
+    expect(createBulkSeriesDiaryEntry.mock.calls[1]).toEqual(createBulkSeriesDiaryEntry.mock.calls[0]);
+  });
+
+  it('removes all loaded descendants and adjusts the count when a comment is deleted', () => {
+    const deleteComment = vi.fn(() => of(undefined));
+    const component = createComponent(baseApi(), undefined, undefined, { deleteComment });
+    const comments = [
+      { id: 'root', parentCommentId: null },
+      { id: 'child', parentCommentId: 'root' },
+      { id: 'grandchild', parentCommentId: 'child' },
+      { id: 'unrelated', parentCommentId: null },
+    ] as ListComment[];
+    component['comments'].set(comments);
+    component['detail'].set({ ...detail, commentsCount: comments.length });
+    component['commentDeleteTarget'].set(comments[0]);
+    component['confirmDeleteComment']();
+    expect(component['comments']().map(({ id }) => id)).toEqual(['unrelated']);
+    expect(component['detail']()?.commentsCount).toBe(1);
+  });
+
+  it('allows only one in-flight list or comment like for the same target', () => {
+    const pending = new Subject<void>();
+    const setLiked = vi.fn(() => pending);
+    const setCommentLike = vi.fn(() => pending);
+    const component = createComponent({ ...baseApi(), setLiked }, undefined, undefined, { setCommentLike });
+    const comment = { id: 'comment', likedByMe: false } as ListComment;
+    component['toggleLike']();
+    component['toggleLike']();
+    component['toggleCommentLike'](comment);
+    component['toggleCommentLike'](comment);
+    expect(setLiked).toHaveBeenCalledExactlyOnceWith('list-1', true);
+    expect(setCommentLike).toHaveBeenCalledExactlyOnceWith('comment', true);
   });
 });
 
