@@ -61,6 +61,44 @@ function component(activities: HomeSocialActivity[], userId: string | null = 'vi
 }
 
 describe('Home social activity', () => {
+  it.each(['shareReviewTarget', 'watchLogTarget', 'ratingTarget'] as const)(
+    'leaves Escape and Tab to the open %s dialog',
+    (target) => {
+      const { page } = component([]);
+      const previousDocument = globalThis.document;
+      vi.stubGlobal('document', { querySelector: vi.fn(() => ({
+        querySelectorAll: () => [],
+        focus: vi.fn(),
+      })) });
+      try {
+        page[target].set({} as never);
+        page['openContentMenuId'].set('menu');
+        for (const key of ['Tab', 'Escape']) {
+          const event = Object.assign(new Event('keydown', { cancelable: true }), { key });
+          page['handleDocumentKeydown'](event as KeyboardEvent);
+          expect(event.defaultPrevented).toBe(false);
+          expect(page[target]()).not.toBeNull();
+          expect(page['openContentMenuId']()).toBe('menu');
+        }
+      } finally {
+        vi.unstubAllGlobals();
+        expect(globalThis.document).toBe(previousDocument);
+      }
+    },
+  );
+
+  it('dismisses a menu only for an unhandled Escape', () => {
+    const { page } = component([]);
+    page['openContentMenuId'].set('menu');
+    const escape = () => Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' }) as KeyboardEvent;
+    const handled = escape();
+    handled.preventDefault();
+    page['handleDocumentKeydown'](handled);
+    expect(page['openContentMenuId']()).toBe('menu');
+    page['handleDocumentKeydown'](escape());
+    expect(page['openContentMenuId']()).toBeNull();
+  });
+
   it('uses the ordered summary as the source of Diary actions and leaves Picks alone', () => {
     const first = diary('rated', { score: 8, comment: 'Loved it', likedByMe: true });
     const second = diary('unrated', { likedByMe: false });
