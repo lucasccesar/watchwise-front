@@ -4,10 +4,12 @@ import { PageSkeletonComponent } from '../../../../shared/components/page-skelet
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { AuthApiService } from '../../../auth/data-access/auth-api.service';
 import { AuthSessionService, SessionUser } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { SettingsImportComponent } from '../../../imports/components/settings-import/settings-import.component';
 import { importsMessages } from '../../../imports/i18n/imports.messages';
 import {
@@ -21,6 +23,7 @@ import {
   UpdateUserSettingsRequest,
   UserSettingsUpdate,
 } from '../../data-access/settings-api.service';
+import { settingsMessages } from '../../i18n/settings.messages';
 
 type SettingsSection = 'profile' | 'privacy' | 'imports' | 'content' | 'account';
 type SettingsDialog = 'delete' | 'all-sessions' | null;
@@ -28,6 +31,7 @@ type ConnectionLoadState = 'loading' | 'ready' | 'error';
 type FollowRequestDecision = 'accepted' | 'rejected';
 
 const importCopy = importsMessages['pt-BR'];
+const MAX_PREVIEW_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: string }> = [
   { id: 'profile', title: 'Perfil', subtitle: 'Foto, nome, bio e visibilidade' },
@@ -47,14 +51,15 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: s
 export class SettingsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(AuthSessionService);
+  private readonly sessionLifecycle = inject(SessionLifecycleService);
   private readonly authApi = inject(AuthApiService);
   private readonly notificationsApi = inject(NotificationsApiService);
   private readonly settingsApi = inject(SettingsApiService);
-  private readonly router = inject(Router);
   private readonly toasts = inject(ToastNotificationsService);
 
   protected readonly sections = SETTINGS_SECTIONS;
   protected readonly importCopy = importCopy;
+  protected readonly copy = settingsMessages['pt-BR'];
   protected readonly activeSection = signal<SettingsSection | null>(null);
   protected activeSectionTitle(): string {
     const section = this.activeSection();
@@ -260,6 +265,10 @@ export class SettingsComponent {
       this.showUnavailable('Escolha uma imagem JPG, PNG ou WebP.');
       return;
     }
+    if (file.size > MAX_PREVIEW_IMAGE_BYTES) {
+      this.showUnavailable(this.copy.imageTooLarge);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const url = typeof reader.result === 'string' ? reader.result : null;
@@ -395,12 +404,14 @@ export class SettingsComponent {
     if (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
       return this.showUnavailable('A nova senha precisa ter ao menos 8 caracteres, uma letra maiúscula, uma minúscula e um número.');
     }
+    if (new TextEncoder().encode(password).byteLength > 72) {
+      return this.showUnavailable(this.copy.passwordTooLong);
+    }
     if (password !== this.confirmPassword()) return this.showUnavailable('A confirmação da nova senha não corresponde.');
     this.busy.set(true);
     this.settingsApi.updateUser({ password, currentPassword }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.session.clear();
-        void this.router.navigateByUrl('/login');
+        this.sessionLifecycle.clearAll({ navigateToLogin: true });
       },
       error: (error: unknown) => {
         this.busy.set(false);
@@ -423,19 +434,21 @@ export class SettingsComponent {
   protected logoutHere(): void {
     if (this.busy()) return;
     this.busy.set(true);
-    this.authApi.logout().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.session.clear();
-        void this.router.navigateByUrl('/login');
-      },
+    this.session.beginSignOut();
+    this.authApi.logout().pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.session.endSignOut();
+        this.busy.set(false);
+      }),
+    ).subscribe({
+      next: () => this.sessionLifecycle.clearAll({ navigateToLogin: true }),
       error: (error: unknown) => {
         if (error instanceof HttpErrorResponse && error.status === 401) {
-          this.session.clear();
-          void this.router.navigateByUrl('/login');
+          this.sessionLifecycle.clearAll({ navigateToLogin: true });
           return;
         }
-        this.toasts.error('Não foi possível encerrar esta sessão. Tente novamente.');
-        this.busy.set(false);
+        this.toasts.error(this.copy.signOutError);
       },
     });
   }
@@ -457,9 +470,8 @@ export class SettingsComponent {
     this.busy.set(true);
     this.settingsApi.deleteAccount(password).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.session.clear();
-        this.dialog.set(null);
-        void this.router.navigateByUrl('/login');
+        this.closeDialog();
+        this.sessionLifecycle.clearAll({ navigateToLogin: true });
       },
       error: (error: unknown) => {
         this.busy.set(false);

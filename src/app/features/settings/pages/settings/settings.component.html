@@ -153,26 +153,26 @@
       <section class="settings-section" id="settings-account" [class.settings-section--mobile-active]="activeSection() === 'account'">
         <header class="settings-section-heading"><h2>Segurança e conta</h2><p>Seus dados de acesso, sessões e conta.</p></header>
         <div class="settings-panel settings-account-panel">
-          <section class="settings-account-group">
-            <header><h3>E-mail</h3><p>Você entra com este endereço.</p></header>
-            <p class="settings-current-email"><span class="settings-email-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="settings-email-value"><small>E-mail atual</small><strong>{{ user()?.email || '—' }}</strong></span></p>
+          <form class="settings-account-group" novalidate (submit)="$event.preventDefault(); updateEmail()">
+            <header><h3>{{ copy.email }}</h3><p>{{ copy.emailIntro }}</p></header>
+            <p class="settings-current-email"><span class="settings-email-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="settings-email-value"><small>{{ copy.currentEmail }}</small><strong>{{ user()?.email || '—' }}</strong></span></p>
             <div class="settings-account-fields settings-account-fields--email">
-              <label class="settings-field"><span>Novo e-mail</span><input type="email" autocomplete="email" [value]="newEmail()" [disabled]="busy()" (input)="newEmail.set($any($event.target).value)" /></label>
-              <label class="settings-field"><span>Senha atual</span><input type="password" autocomplete="current-password" [value]="emailCurrentPassword()" [disabled]="busy()" (input)="emailCurrentPassword.set($any($event.target).value)" /></label>
+              <label class="settings-field"><span>{{ copy.newEmail }}</span><input #emailInput type="email" autocomplete="email" [value]="newEmail()" [disabled]="busy()" (input)="newEmail.set(emailInput.value)" /></label>
+              <label class="settings-field"><span>{{ copy.currentPassword }}</span><input #emailPasswordInput type="password" autocomplete="current-password" [value]="emailCurrentPassword()" [disabled]="busy()" (input)="emailCurrentPassword.set(emailPasswordInput.value)" /></label>
             </div>
-            <p class="settings-security-warning"><span class="settings-security-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.3 3.8 1.9 18.2A1.5 1.5 0 0 0 3.2 20.5h17.6a1.5 1.5 0 0 0 1.3-2.3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></svg></span><span>Confirme o novo endereço pelo link enviado. O e-mail atual continua na conta até a confirmação.</span></p>
-            <footer class="settings-actions"><span></span><button class="settings-primary-button" type="button" [disabled]="busy()" (click)="updateEmail()" data-ww-button="primary">{{ busy() ? 'Atualizando…' : 'Atualizar e-mail' }}</button></footer>
-          </section>
-          <section class="settings-account-group">
-            <header><h3>Senha</h3><p>Confirme sua senha atual para definir uma nova.</p></header>
+            <p class="settings-security-warning"><span class="settings-security-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.3 3.8 1.9 18.2A1.5 1.5 0 0 0 3.2 20.5h17.6a1.5 1.5 0 0 0 1.3-2.3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></svg></span><span>{{ copy.emailConfirmation }}</span></p>
+            <footer class="settings-actions"><span></span><button class="settings-primary-button" type="submit" [disabled]="busy()" data-ww-button="primary">{{ busy() ? copy.updating : copy.updateEmail }}</button></footer>
+          </form>
+          <form class="settings-account-group" novalidate (submit)="$event.preventDefault(); updatePassword()">
+            <header><h3>{{ copy.password }}</h3><p>{{ copy.passwordIntro }}</p></header>
             <div class="settings-account-fields settings-account-fields--password">
-              <label class="settings-field"><span>Senha atual</span><input type="password" autocomplete="current-password" [value]="passwordCurrentPassword()" [disabled]="busy()" (input)="passwordCurrentPassword.set($any($event.target).value)" /></label>
-              <label class="settings-field"><span>Nova senha</span><input type="password" autocomplete="new-password" [value]="newPassword()" [disabled]="busy()" (input)="newPassword.set($any($event.target).value)" /></label>
-              <label class="settings-field"><span>Confirme a nova senha</span><input type="password" autocomplete="new-password" [value]="confirmPassword()" [disabled]="busy()" (input)="confirmPassword.set($any($event.target).value)" /></label>
+              <label class="settings-field"><span>{{ copy.currentPassword }}</span><input #currentPasswordInput type="password" autocomplete="current-password" [value]="passwordCurrentPassword()" [disabled]="busy()" (input)="passwordCurrentPassword.set(currentPasswordInput.value)" /></label>
+              <label class="settings-field"><span>{{ copy.newPassword }}</span><input #newPasswordInput type="password" autocomplete="new-password" [value]="newPassword()" [disabled]="busy()" (input)="newPassword.set(newPasswordInput.value)" /></label>
+              <label class="settings-field"><span>{{ copy.confirmPassword }}</span><input #confirmPasswordInput type="password" autocomplete="new-password" [value]="confirmPassword()" [disabled]="busy()" (input)="confirmPassword.set(confirmPasswordInput.value)" /></label>
             </div>
-            <p class="settings-security-warning"><span class="settings-security-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.3 3.8 1.9 18.2A1.5 1.5 0 0 0 3.2 20.5h17.6a1.5 1.5 0 0 0 1.3-2.3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></svg></span><span>Depois de atualizar a senha, você deverá entrar novamente.</span></p>
-            <footer class="settings-actions"><span></span><button class="settings-primary-button" type="button" [disabled]="busy()" (click)="updatePassword()" data-ww-button="primary">{{ busy() ? 'Atualizando…' : 'Atualizar senha' }}</button></footer>
-          </section>
+            <p class="settings-security-warning"><span class="settings-security-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.3 3.8 1.9 18.2A1.5 1.5 0 0 0 3.2 20.5h17.6a1.5 1.5 0 0 0 1.3-2.3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></svg></span><span>{{ copy.passwordConfirmation }}</span></p>
+            <footer class="settings-actions"><span></span><button class="settings-primary-button" type="submit" [disabled]="busy()" data-ww-button="primary">{{ busy() ? copy.updating : copy.updatePassword }}</button></footer>
+          </form>
           <section class="settings-account-group">
             <header><h3>Sessões</h3><p>Encerre aqui ou em todos os dispositivos.</p></header>
             <div class="settings-session-row"><span class="settings-session-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17 15 12 10 7M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></span><span class="settings-session-copy"><strong>Sair deste dispositivo</strong><small>Você continuará conectada nos outros dispositivos.</small></span><button class="settings-secondary-button" type="button" [disabled]="busy()" (click)="logoutHere()" data-ww-button="secondary">Sair</button></div>
