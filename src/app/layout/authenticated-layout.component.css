@@ -787,7 +787,8 @@ a.navigation-link:not(.navigation-link--active):hover {
     left: 0;
     display: flex;
     width: 100dvw;
-    min-height: calc(72px + env(safe-area-inset-bottom, 0px));
+    min-height: var(--product-bottom-nav-height);
+    box-sizing: border-box;
     align-items: stretch;
     justify-content: space-around;
     gap: 0;
@@ -839,6 +840,14 @@ a.navigation-link:not(.navigation-link--active):hover {
 
   .bottom-nav-link--active .bottom-nav-icon svg {
     fill: currentColor;
+  }
+}
+
+@media (max-width: 800px) {
+  .product-shell {
+    --product-bottom-nav-height: calc(73px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    padding-block-end: var(--product-bottom-nav-height);
   }
 }
 

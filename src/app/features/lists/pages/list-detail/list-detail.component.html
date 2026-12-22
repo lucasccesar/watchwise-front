@@ -151,12 +151,12 @@
             <div class="list-detail-poster content-image-card">
               @if (contentRoute(item); as route) { <a class="list-detail-poster-link" [routerLink]="route" [state]="contentNavigationState(item)" [attr.aria-label]="item.card?.title ?? item.nestedList?.name ?? copy.openContent">@if (posterFor(item)) { @if (item.card?.type === 'EPISODE') { <picture class="list-detail-poster-picture"><source media="(max-width: 800px)" [srcset]="posterFor(item, 'w780') ?? ''" /><img [src]="posterFor(item, 'w1280') ?? ''" alt="" loading="lazy" /></picture> } @else { <img [src]="posterFor(item)" alt="" loading="lazy" /> } } @else { <span>{{ item.card?.title ?? item.nestedList?.name ?? copy.openContent }}</span> }</a> }
               @else if (posterFor(item)) { @if (item.card?.type === 'EPISODE') { <picture class="list-detail-poster-picture"><source media="(max-width: 800px)" [srcset]="posterFor(item, 'w780') ?? ''" /><img [src]="posterFor(item, 'w1280') ?? ''" alt="" loading="lazy" /></picture> } @else { <img [src]="posterFor(item)" alt="" loading="lazy" /> } }
-              @if (item.card) { <app-content-image-actions [ratingValue]="ratingFor(item)" [ratingLabel]="ratingLabel(item)" [optionsLabel]="homeCopy.contentOptions" [actions]="imageActionsFor(item)" [expanded]="activeImageMenu() === item.id" (toggle)="toggleImageMenu(item, $event)" (actionSelected)="openImageAction(item, $event)" /> }
+              @if (item.card) { <app-content-image-actions [ratingValue]="ratingFor(item)" [ratingLabel]="ratingLabel(item)" [optionsLabel]="homeCopy.contentOptions" [actions]="imageActionsFor(item)" [expanded]="activeImageMenu() === item.id" (toggle)="toggleImageMenu(item, $event)" (menuDismissed)="activeImageMenu.set(null)" (actionSelected)="openImageAction(item, $event)" /> }
               @if (listPickerItem()?.id === item.id) {
-                <section class="list-detail-list-picker" role="dialog" [attr.aria-label]="trendingCopy.yourLists" (click)="$event.stopPropagation()">
+                <section class="list-detail-list-picker" role="dialog" [style.right.px]="listPickerRight()" [attr.aria-label]="trendingCopy.yourLists" (click)="$event.stopPropagation()">
                   <header>
                     <h3>{{ trendingCopy.yourLists }}</h3>
-                    <button type="button" [attr.aria-label]="trendingCopy.closeListDialog" [disabled]="busyListId() !== null" (click)="closeListPicker()">×</button>
+                    <button type="button" [attr.aria-label]="trendingCopy.closeListDialog" [disabled]="busyListId() !== null" (click)="closeListPicker(true)">×</button>
                   </header>
                   @if (userListsStatus() === 'loading') {
                     <ul class="list-detail-user-lists list-detail-user-lists--loading" aria-hidden="true">

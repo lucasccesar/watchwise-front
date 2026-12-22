@@ -542,6 +542,7 @@ app-trending {
   max-height: min(420px, calc(100dvh - 32px));
   flex-direction: column;
   overflow: auto;
+  box-sizing: border-box;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -561,6 +562,10 @@ app-trending {
   font-size: var(--font-size-xs);
   line-height: var(--line-height-xs);
   font-weight: 500;
+}
+
+@media (pointer: coarse) {
+  .tr-list-picker header { min-height: 50px; padding-bottom: var(--space-4); }
 }
 .tr-list-picker header button {
   display: grid;

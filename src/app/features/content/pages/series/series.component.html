@@ -15,6 +15,12 @@
       <details class="movie-mobile-more-actions series-mobile-more-actions">
         <summary [attr.aria-label]="copy.watchedOptions" [attr.title]="copy.watchedOptions" data-ww-ellipsis-trigger><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" /></svg></summary>
         <div class="movie-mobile-more-menu" role="group" [attr.aria-label]="copy.watchedOptions" data-ww-menu>
+          @if (seriesIsWatched(seriesPage)) {
+            <button type="button" [disabled]="actionPending()" (click)="openRating({ type: 'SERIES' }, $event)" data-ww-menu-item>
+              <ng-container [ngTemplateOutlet]="emptyRatingStar" />
+              <span>{{ seriesPage.viewerState.myRating != null ? copy.editRating : copy.rate }}</span>
+            </button>
+          }
           <button type="button" (click)="openLists($event, true)" data-ww-menu-item><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H9M21 6H9M21 18H9M5 12C5.552 12 6 12.448 6 13C6 13.552 5.552 14 5 14C4.448 14 4 13.552 4 13C4 12.448 4.448 12 5 12ZM5 6C5.552 6 6 6.448 6 7C6 7.552 5.552 8 5 8C4.448 8 4 7.552 4 7C4 6.448 4.448 6 5 6ZM5 18C5.552 18 6 18.448 6 19C6 19.552 5.552 20 5 20C4.448 20 4 19.552 4 19C4 18.448 4.448 18 5 18Z" /></svg><span>{{ copy.addToList }}</span></button>
           @if (seriesIsWatched(seriesPage)) { <button type="button" (click)="openSeriesWatch($event); closeMobileActions()" data-ww-menu-item><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10s2-2.7 3.6-4.4A9 9 0 1 1 3.4 14.5M2 10V4m0 6h6" /></svg><span>{{ copy.rewatch }}</span><small>{{ copy.playsCount.replace('{count}', formatNumber(seriesPage.viewerState.playsCount, 0)) }}</small></button> }
           <button type="button" disabled data-ww-menu-item><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" /></svg><span>{{ copy.watchHistory }}</span></button>
@@ -162,7 +168,8 @@
             </div>
             @if (seriesIsWatched(seriesPage)) { <ng-container [ngTemplateOutlet]="seriesWatchedMenu" /> }
           </div>
-          <div class="movie-lists-control">
+          <div class="movie-lists-control"
+            [class.movie-lists-control--visible-mobile]="!seriesIsWatched(seriesPage) && !seriesPage.viewerState.dropped && watchedEpisodeCount() === 0">
             <button class="movie-action-lists" type="button" [disabled]="actionPending()" [attr.aria-expanded]="listsExpanded() || dialog() === 'lists'" (click)="toggleListsPanel($event)" data-ww-select-trigger>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H9M21 6H9M21 18H9M5 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM5 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM5 18a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
               <span>{{ seriesPage.viewerState.lists.length ? copy.inLists.replace('{count}', formatNumber(seriesPage.viewerState.lists.length, 0)) : copy.addToList }}</span><svg class="movie-lists-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -223,6 +230,7 @@
                   [expanded]="activeSeriesImageMenu() === episodeMenuKey(episode)"
                   [actions]="imageActionsFor(episodeIsWatched(episode), 'episode', episodeMyRating(episode) !== null, episodeHasDiaryEntry(episode))"
                   (toggle)="toggleSeriesImageMenu(episodeMenuKey(episode), $event)"
+                  (menuDismissed)="activeSeriesImageMenu.set(null)"
                   (actionSelected)="episodeImageAction(episode, $event)"
                 />
               </div>
@@ -274,6 +282,7 @@
                   [expanded]="activeSeriesImageMenu() === seasonMenuKey(season)"
                   [actions]="imageActionsFor(seasonIsWatched(season), 'season', seasonMyRating(season) !== null)"
                   (toggle)="toggleSeriesImageMenu(seasonMenuKey(season), $event)"
+                  (menuDismissed)="activeSeriesImageMenu.set(null)"
                   (actionSelected)="seasonImageAction(season, $event)"
                 />
               </div>

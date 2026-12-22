@@ -36,6 +36,7 @@
     [cdkConnectedOverlayPositions]="menuPositions"
     [cdkConnectedOverlayViewportMargin]="menuViewportMargin"
     [cdkConnectedOverlayUsePopover]="null"
+    (overlayKeydown)="dismissMenuOnOverlayEscape($event)"
   >
     <div
       [id]="menuId"
@@ -108,7 +109,7 @@
     [attr.data-ww-menu-owner]="menuTriggerId"
     [style.top.px]="listPickerPosition()?.top"
     [style.left.px]="listPickerPosition()?.left"
-    (click)="$event.stopPropagation()"
+    (click)="handlePickerClick($event)"
   >
     <header>
       <h3 id="content-list-picker-title">{{ listCopy.yourLists }}</h3>

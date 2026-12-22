@@ -10,7 +10,7 @@
           <span>{{ followActionLabel }}</span>
         </button>
         @if (mode === 'review') {
-          <div class="ww-social-actions-separator" role="separator"></div>
+          <div class="ww-social-actions-separator" role="separator" (click)="$event.preventDefault()"></div>
           @if (itemText.trim()) {
             <button class="ww-social-actions-item ww-social-actions-item--danger" type="button" role="menuitem" data-ww-menu-item (click)="openReport('review', $event)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4m0 0c6-4 10 4 16 0v12c-6-4-10 4-16 0"/></svg>
@@ -21,10 +21,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4m0 0c6-4 10 4 16 0v12c-6-4-10 4-16 0"/></svg>
             <span>{{ copy.reportUser.replace('{user}', authorName) }}</span>
           </button>
-          <div class="ww-social-actions-separator" role="separator"></div>
-        } @else {
-          <div class="ww-social-actions-separator" role="separator"></div>
         }
+        <div class="ww-social-actions-separator" role="separator" (click)="$event.preventDefault()"></div>
         <button class="ww-social-actions-item ww-social-actions-item--danger" type="button" role="menuitem" data-ww-menu-item [disabled]="busy()" (click)="blockAuthor($event)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
           <span>{{ copy.blockUser.replace('{user}', authorName) }}</span>

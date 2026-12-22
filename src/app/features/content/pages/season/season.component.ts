@@ -5,9 +5,11 @@ import {
   Component,
   ElementRef,
   HostListener,
+  Injector,
   OnDestroy,
   Renderer2,
   ViewChild,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -196,6 +198,7 @@ export class SeasonComponent implements OnDestroy {
   protected readonly canSubmitComment = computed(() => !!this.commentDraft().trim() && this.commentDraft().trim().length <= this.commentMaxLength && !this.commentPending());
 
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(ContentApiService);
@@ -564,6 +567,10 @@ export class SeasonComponent implements OnDestroy {
     event.stopPropagation();
     this.activeSeasonMenu.set(null);
     this.activeEpisodeMenu.update((active) => active === key ? null : key);
+  }
+
+  protected dismissEpisodeMenu(key: string): void {
+    this.activeEpisodeMenu.update((active) => active === key ? null : active);
   }
 
   @HostListener('document:click', ['$event'])
@@ -969,9 +976,17 @@ export class SeasonComponent implements OnDestroy {
 
   protected openListsFromWatchedMenu(event: Event): void {
     event.stopPropagation();
+    this.closeSeasonWatchedMenu(event);
     if (!this.listsOpen()) this.listsOpen.set(true);
     if (this.userListsStatus() !== 'ready') this.loadUserLists(1);
-    queueMicrotask(() => this.document.querySelector<HTMLElement>('.season-lists-control')?.scrollIntoView({ block: 'nearest' }));
+    afterNextRender({
+      write: () => {
+        if (!this.listsOpen()) return;
+        const trigger = this.document.querySelector<HTMLElement>('.season-lists-control .movie-action-lists');
+        trigger?.focus({ preventScroll: true });
+        trigger?.scrollIntoView({ block: 'nearest' });
+      },
+    }, { injector: this.injector });
   }
 
   protected goToListCreate(): void {

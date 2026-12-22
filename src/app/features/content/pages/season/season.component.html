@@ -140,7 +140,8 @@
             </div>
             @if (watched()) { <ng-container [ngTemplateOutlet]="seasonWatchedMenu" /> }
           </div>
-          <div class="movie-lists-control season-lists-control">
+          <div class="movie-lists-control season-lists-control"
+            [class.movie-lists-control--visible-mobile]="listsOpen() || (!watched() && watchedEpisodeCount() === 0)">
             <button class="movie-action-lists" type="button" [disabled]="actionPending()" [attr.aria-expanded]="listsOpen()" (click)="toggleLists()" data-ww-select-trigger>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H9M21 6H9M21 18H9M5 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM5 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM5 18a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
               <span>{{ seasonPage.viewerState.lists.length ? seasonPage.viewerState.lists.length + ' listas' : 'Adicionar à lista' }}</span><svg class="movie-lists-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -221,6 +222,7 @@
                 [expanded]="activeSeasonMenu() === seasonMenuKey(season)"
                 [actions]="seasonActions(season)"
                 (toggle)="toggleSeasonMenu(seasonMenuKey(season), $event)"
+                (menuDismissed)="activeSeasonMenu.set(null)"
                 (actionSelected)="seasonAction(season, $event)"
               />
             </article>
@@ -247,7 +249,7 @@
                     <ng-container [ngTemplateOutlet]="ratingStar" />{{ formatRating(episodeMyRating(episode)) }}
                   </button>
                 }
-                <app-content-image-actions class="season-card-menu" [attr.data-menu-key]="episodeKey(episode)" [optionsLabel]="'Opções do episódio'" [listTarget]="episodeListTarget(episode)" [expanded]="activeEpisodeMenu() === episodeKey(episode)" [actions]="episodeActions(episode)" (toggle)="toggleEpisodeMenu(episodeKey(episode), $event)" (actionSelected)="episodeAction(episode, $event)" />
+                <app-content-image-actions class="season-card-menu" [attr.data-menu-key]="episodeKey(episode)" [optionsLabel]="'Opções do episódio'" [listTarget]="episodeListTarget(episode)" [expanded]="activeEpisodeMenu() === episodeKey(episode)" [actions]="episodeActions(episode)" (toggle)="toggleEpisodeMenu(episodeKey(episode), $event)" (menuDismissed)="dismissEpisodeMenu(episodeKey(episode))" (actionSelected)="episodeAction(episode, $event)" />
               </div>
               <div class="series-episode-copy">
                 <div class="series-episode-heading"><strong><a [routerLink]="episodeRoute(episode)" [state]="episodeNavigationState(episode)">{{ episode.title || ('Episódio ' + (episode.episodeNumber ?? '')) }}</a></strong><span>S{{ episode.seasonNumber ?? seasonNumber() }} · E{{ episode.episodeNumber }}</span></div>

@@ -12,6 +12,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { contentPickerRightOffset } from '../../../../shared/components/content-image-actions/content-picker-position';
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import {
   ContentImageAction,
@@ -87,7 +88,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
   private readonly toasts = inject(ToastNotificationsService);
   protected readonly busyCardActionIds = signal<ReadonlySet<string>>(new Set());
   protected readonly listDialogCard = signal<TrendingCard | null>(null);
-  protected readonly listPickerPosition = signal<{ top: number; right: number } | null>(null);
+  protected readonly listPickerRight = signal<number | null>(null);
   protected readonly listDialogOpener = signal<HTMLElement | null>(null);
   protected readonly listContentId = signal('');
   protected readonly userLists = signal<UserListPickerOption[]>([]);
@@ -328,7 +329,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
         this.toggleCardWatchlist(card);
         break;
       case 'add-to-list':
-        this.openAddToList(card, selection.event);
+        this.openAddToList(card, selection.trigger);
         break;
     }
   }
@@ -391,34 +392,24 @@ export class TrendingComponent implements OnInit, OnDestroy {
   protected closeListDialog(): void {
     if (this.busyListId()) return;
     this.listDialogCard.set(null);
-    this.listPickerPosition.set(null);
+    this.listPickerRight.set(null);
     this.listDialogOpener.set(null);
     this.listRequests.unsubscribe();
     this.listRequests = new Subscription();
   }
 
-  protected openAddToList(card: TrendingCard, event?: MouseEvent): void {
+  protected openAddToList(card: TrendingCard, trigger?: HTMLButtonElement | null): void {
     const userId = this.session.user()?.id;
     if (!userId) {
       void this.router.navigateByUrl('/login');
       return;
     }
 
-    const action = event?.currentTarget as HTMLElement | null;
-    const poster = action?.closest<HTMLElement>('.tr-poster');
-    if (action && poster) {
-      const actionBounds = action.getBoundingClientRect();
-      const posterBounds = poster.getBoundingClientRect();
-      this.listPickerPosition.set({
-        top: actionBounds.bottom - posterBounds.top + 8,
-        right: Math.max(0, posterBounds.right - actionBounds.right),
-      });
-    } else {
-      this.listPickerPosition.set(null);
+    if (trigger !== undefined) {
+      const poster = trigger?.closest<HTMLElement>('.tr-poster');
+      this.listPickerRight.set(poster && trigger ? contentPickerRightOffset(poster, trigger) : null);
+      this.listDialogOpener.set(trigger);
     }
-    const menuTrigger = action?.closest('.content-menu-anchor')
-      ?.querySelector<HTMLElement>('.content-menu-trigger') ?? null;
-    if (event) this.listDialogOpener.set(menuTrigger);
     this.listDialogCard.set(card);
     this.listContentId.set('');
     this.userLists.set([]);

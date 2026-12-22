@@ -31,6 +31,7 @@ export interface ContentImageAction {
 export interface ContentImageActionSelection {
   action: ContentImageAction;
   event: MouseEvent;
+  trigger: HTMLButtonElement | null;
 }
 
 export type ContentListTarget =
@@ -60,6 +61,7 @@ export class ContentImageActionsComponent implements OnDestroy {
   @Input() listTarget: ContentListTarget | null = null;
 
   @Output() readonly toggle = new EventEmitter<MouseEvent>();
+  @Output() readonly menuDismissed = new EventEmitter<void>();
   @Output() readonly actionSelected =
     new EventEmitter<ContentImageActionSelection>();
 
@@ -140,9 +142,21 @@ export class ContentImageActionsComponent implements OnDestroy {
 
   @HostListener('document:keydown.escape', ['$event'])
   protected dismissInternalMenuOnEscape(event: Event): void {
-    if (this.expanded !== undefined || !this.internalExpanded) return;
+    if (this.expanded !== undefined || !this.internalExpanded || this.listPickerOpen()) return;
     event.stopPropagation();
     this.internalExpanded = false;
+    this.trigger?.nativeElement.focus();
+  }
+
+  protected dismissMenuOnOverlayEscape(event: KeyboardEvent): void {
+    if (!this.menuExpanded() || this.listPickerOpen() || event.key !== 'Escape'
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (this.expanded === undefined) {
+      this.dismissInternalMenuOnEscape(event);
+      return;
+    }
+    if (!this.menuDismissed.observed) return;
+    this.menuDismissed.emit();
     this.trigger?.nativeElement.focus();
   }
 
@@ -155,7 +169,7 @@ export class ContentImageActionsComponent implements OnDestroy {
     }
     if (this.listPickerOpen()) this.closeListPicker(false);
     if (this.expanded === undefined) this.internalExpanded = false;
-    this.actionSelected.emit({ action, event });
+    this.actionSelected.emit({ action, event, trigger: this.trigger?.nativeElement ?? null });
   }
 
   protected canToggleList(list: UserListPickerOption): boolean {
@@ -201,8 +215,24 @@ export class ContentImageActionsComponent implements OnDestroy {
     this.loadLists(page.page + 1);
   }
 
+  protected handlePickerClick(event: MouseEvent): void {
+    event.stopPropagation();
+    if (!(event.target instanceof Element && event.target.closest('label'))) {
+      event.preventDefault();
+    }
+  }
+
   protected retryLists(): void {
-    this.loadLists(1);
+    if (this.resolvedListContentId()) {
+      this.loadLists(1);
+      return;
+    }
+    const target = this.listTarget;
+    const userId = this.session.user()?.id;
+    if (!target || !userId) return;
+    this.listStatus.set('loading');
+    this.listError.set('');
+    this.loadReference(target, userId);
   }
 
   protected goToListCreate(): void {

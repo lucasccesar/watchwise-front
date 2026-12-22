@@ -97,8 +97,7 @@
                           class="tr-list-picker"
                           role="dialog"
                           aria-labelledby="tr-list-picker-title"
-                          [style.top.px]="listPickerPosition()?.top ?? null"
-                          [style.right.px]="listPickerPosition()?.right ?? 0"
+                          [style.right.px]="listPickerRight()"
                           (click)="$event.stopPropagation()"
                         >
                           <header>

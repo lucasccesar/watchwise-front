@@ -926,7 +926,8 @@
   .series-page .series-following-tabs{width:100%;flex:0 0 auto;gap:4px;padding:4px}
   .series-page .series-following-tabs button{min-height:36px;flex:1 1 0;padding-inline:12px;gap:8px;font-size:var(--font-size-sm)}
   .series-page .series-action-mark-watched{height:70px;min-height:70px;border-radius:var(--radius-md)}
-  .series-page .movie-lists-control{display:none}
+  .series-page .movie-lists-control:not(.movie-lists-control--visible-mobile){display:none}
+  .series-page .movie-lists-control--visible-mobile .movie-action-lists{display:flex}
   .series-page .movie-title-block .movie-head-stats{min-height:28px}
   .series-page .movie-comment-form .movie-comment-input-wrap textarea{height:44px;min-height:44px;padding:8px 56px 8px 12px;line-height:22px}
   .series-page #series-latest-episodes,.series-page #series-seasons{gap:12px}

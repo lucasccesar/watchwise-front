@@ -46,6 +46,14 @@
 .ww-social-report-actions .ww-social-report-submit { display: inline-flex; align-items: center; gap: var(--space-2); border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
 .ww-social-report-submit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 
+@media (pointer: coarse) {
+  .ww-social-actions-separator {
+    min-height: calc(1px + 2 * var(--space-1));
+    margin-block: 0;
+    background: linear-gradient(var(--color-border), var(--color-border)) center / 100% 1px no-repeat;
+  }
+}
+
 @media (max-width: 600px) {
   .ww-social-actions-dropdown { min-width: min(220px, calc(100vw - 32px)); }
   .ww-social-report-dialog { padding: var(--space-4); }
