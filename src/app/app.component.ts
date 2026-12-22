@@ -37,7 +37,7 @@ export class AppComponent {
     const portaledMenuOwnerId = portaledMenu?.getAttribute('data-ww-menu-owner') ?? null;
 
     const openTriggers = document.querySelectorAll<HTMLButtonElement>(
-      'button[aria-expanded="true"]:is([data-ww-select-trigger], [data-ww-ellipsis-trigger], [data-ww-dropdown-trigger])',
+      'button[aria-expanded="true"]:not([data-ww-overlay-trigger]):is([data-ww-select-trigger], [data-ww-ellipsis-trigger], [data-ww-dropdown-trigger])',
     );
     for (const trigger of openTriggers) {
       const parent = trigger.parentElement;

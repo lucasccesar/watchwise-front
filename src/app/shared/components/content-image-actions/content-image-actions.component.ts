@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   EventEmitter,
-  HostListener,
+  Inject,
   Input,
   OnDestroy,
   Output,
@@ -12,12 +14,14 @@ import {
 } from '@angular/core';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { Router } from '@angular/router';
-import { Observable, Subscription, of, switchMap, throwError } from 'rxjs';
+import { Observable, Subscription, map, of, switchMap, throwError } from 'rxjs';
+import { SessionLifecycleService } from '../../../core/session/session-lifecycle.service';
 import { AuthSessionService } from '../../../core/session/session.service';
 import { ContentApiService, ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../features/content/data-access/content-api.service';
 import { messageCatalog } from '../../i18n/messages';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
 import { CheckIconComponent } from '../check-icon/check-icon.component';
+import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 
 export type ContentImageActionIcon = 'check' | 'star' | 'eye' | 'trash' | 'ban' | 'rewatch' | 'share' | 'bookmark' | 'bookmark-filled' | 'list';
 
@@ -43,7 +47,7 @@ export type ContentListTarget =
 @Component({
   selector: 'app-content-image-actions',
   standalone: true,
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, CheckIconComponent],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, CheckIconComponent, ModalFocusDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './content-image-actions.component.html',
   styleUrl: './content-image-actions.component.css',
@@ -65,7 +69,7 @@ export class ContentImageActionsComponent implements OnDestroy {
   @Output() readonly actionSelected =
     new EventEmitter<ContentImageActionSelection>();
 
-  protected internalExpanded = false;
+  protected readonly internalExpanded = signal(false);
   protected readonly menuPositions: ConnectedPosition[] = [
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
@@ -96,6 +100,8 @@ export class ContentImageActionsComponent implements OnDestroy {
     private readonly session: AuthSessionService,
     private readonly router: Router,
     private readonly toasts: ToastNotificationsService,
+    private readonly lifecycle: SessionLifecycleService,
+    @Inject(DOCUMENT) private readonly document: Document,
   ) {}
 
   ngOnDestroy(): void {
@@ -120,44 +126,36 @@ export class ContentImageActionsComponent implements OnDestroy {
   }
 
   protected menuExpanded(): boolean {
-    return this.expanded ?? this.internalExpanded;
+    return this.expanded ?? this.internalExpanded();
   }
 
   protected toggleMenu(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    const willOpen = this.expanded === undefined ? !this.internalExpanded : !this.expanded;
-    if (this.expanded === undefined) this.internalExpanded = willOpen;
+    if (this.expanded === undefined) this.internalExpanded.update((expanded) => !expanded);
     this.toggle.emit(event);
   }
 
-  @HostListener('document:click', ['$event'])
-  protected dismissInternalMenu(event: MouseEvent): void {
-    if (this.expanded !== undefined || !this.internalExpanded) return;
-    if (this.eventOriginatedInMenu(event.target)) return;
-    if (event.target instanceof Node && !this.element.nativeElement.contains(event.target)) {
-      this.internalExpanded = false;
-    }
-  }
-
-  @HostListener('document:keydown.escape', ['$event'])
-  protected dismissInternalMenuOnEscape(event: Event): void {
-    if (this.expanded !== undefined || !this.internalExpanded || this.listPickerOpen()) return;
-    event.stopPropagation();
-    this.internalExpanded = false;
-    this.trigger?.nativeElement.focus();
+  protected dismissMenuOutsideClick(event: MouseEvent): void {
+    if (typeof Node !== 'undefined' && event.target instanceof Node
+      && this.element.nativeElement.contains(event.target)) return;
+    this.dismissMenu();
   }
 
   protected dismissMenuOnOverlayEscape(event: KeyboardEvent): void {
     if (!this.menuExpanded() || this.listPickerOpen() || event.key !== 'Escape'
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (this.expanded === undefined) {
-      this.dismissInternalMenuOnEscape(event);
-      return;
-    }
-    if (!this.menuDismissed.observed) return;
-    this.menuDismissed.emit();
+    event.preventDefault();
+    event.stopPropagation();
+    this.dismissMenu();
     this.trigger?.nativeElement.focus();
+  }
+
+  private dismissMenu(): void {
+    if (!this.menuExpanded()) return;
+    if (this.expanded === undefined) this.internalExpanded.set(false);
+    else if (this.menuDismissed.observed) this.menuDismissed.emit();
+    else this.trigger?.nativeElement.click();
   }
 
   protected selectAction(action: ContentImageAction, event: MouseEvent): void {
@@ -168,7 +166,7 @@ export class ContentImageActionsComponent implements OnDestroy {
       return;
     }
     if (this.listPickerOpen()) this.closeListPicker(false);
-    if (this.expanded === undefined) this.internalExpanded = false;
+    if (this.expanded === undefined) this.internalExpanded.set(false);
     this.actionSelected.emit({ action, event, trigger: this.trigger?.nativeElement ?? null });
   }
 
@@ -244,26 +242,11 @@ export class ContentImageActionsComponent implements OnDestroy {
     if (this.busyListId()) return;
     this.listPickerOpen.set(false);
     this.listPickerPosition.set(null);
+    this.listLoadingMore.set(false);
     this.listError.set('');
     this.listRequests.unsubscribe();
     this.listRequests = new Subscription();
     if (restoreFocus) this.trigger?.nativeElement.focus();
-  }
-
-  @HostListener('document:click', ['$event'])
-  protected dismissListPicker(event: MouseEvent): void {
-    if (!this.listPickerOpen()) return;
-    if (this.eventOriginatedInMenu(event.target)) return;
-    const target = event.target;
-    if (target instanceof Node && this.element.nativeElement.contains(target)) return;
-    this.closeListPicker(false);
-  }
-
-  @HostListener('document:keydown.escape', ['$event'])
-  protected dismissListPickerOnEscape(event: Event): void {
-    if (!this.listPickerOpen()) return;
-    event.stopPropagation();
-    this.closeListPicker();
   }
 
   private openListPicker(event: MouseEvent): void {
@@ -274,11 +257,14 @@ export class ContentImageActionsComponent implements OnDestroy {
       void this.router.navigateByUrl('/login');
       return;
     }
+    const viewportWidth = this.document.defaultView?.innerWidth ?? 1024;
+    const viewportHeight = this.document.defaultView?.innerHeight ?? 768;
     const rect = this.trigger?.nativeElement.getBoundingClientRect() ?? (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = Math.min(264, window.innerWidth - 24);
-    const height = Math.min(420, window.innerHeight - 32);
-    const top = rect.bottom + 8 + height > window.innerHeight ? Math.max(16, rect.top - height - 8) : rect.bottom + 8;
-    this.listPickerPosition.set({ top, left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)) });
+    const width = Math.min(264, viewportWidth - 24);
+    const height = Math.min(420, viewportHeight - 32);
+    const top = rect.bottom + 8 + height > viewportHeight ? Math.max(16, rect.top - height - 8) : rect.bottom + 8;
+    this.listPickerPosition.set({ top, left: Math.max(12, Math.min(rect.right - width, viewportWidth - width - 12)) });
+    this.dismissMenu();
     this.listPickerOpen.set(true);
     this.listStatus.set('loading');
     this.listError.set('');
@@ -288,10 +274,6 @@ export class ContentImageActionsComponent implements OnDestroy {
     this.listRequests = new Subscription();
     this.resolvedListContentId.set('');
     this.loadReference(target, userId);
-  }
-
-  private eventOriginatedInMenu(target: EventTarget | null): boolean {
-    return target instanceof Element && target.closest('[data-ww-menu]') !== null;
   }
 
   private loadReference(target: ContentListTarget, userId: string): void {
@@ -310,10 +292,10 @@ export class ContentImageActionsComponent implements OnDestroy {
 
   private contentReference(target: ContentListTarget): Observable<string> {
     if (target.contentId) return of(target.contentId);
-    if (target.type === 'MOVIE') return this.contentApi.createMovieReference(target.tmdbId).pipe(switchMap((reference) => of(reference.id)));
-    if (target.type === 'SERIES') return this.contentApi.createSeriesReference(target.tmdbId).pipe(switchMap((reference) => of(reference.id)));
-    if (target.type === 'SEASON') return this.contentApi.createSeasonReference(target.seriesTmdbId, target.seasonNumber).pipe(switchMap((reference) => of(reference.id)));
-    return this.contentApi.createEpisodeReference(target.seriesTmdbId, target.seasonNumber, target.episodeNumber).pipe(switchMap((reference) => of(reference.id)));
+    if (target.type === 'MOVIE') return this.contentApi.createMovieReference(target.tmdbId).pipe(map((reference) => reference.id));
+    if (target.type === 'SERIES') return this.contentApi.createSeriesReference(target.tmdbId).pipe(map((reference) => reference.id));
+    if (target.type === 'SEASON') return this.contentApi.createSeasonReference(target.seriesTmdbId, target.seasonNumber).pipe(map((reference) => reference.id));
+    return this.contentApi.createEpisodeReference(target.seriesTmdbId, target.seasonNumber, target.episodeNumber).pipe(map((reference) => reference.id));
   }
 
   private addListItem(listId: string, target: ContentListTarget): Observable<unknown> {
@@ -361,9 +343,9 @@ export class ContentImageActionsComponent implements OnDestroy {
   }
 
   private handleSessionError(error: unknown): boolean {
-    if ((error as { status?: number })?.status !== 401) return false;
-    this.closeListPicker();
-    void this.router.navigateByUrl('/login');
+    if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
+    this.closeListPicker(false);
+    if (this.session.user()) this.lifecycle.clearAll({ navigateToLogin: true });
     return true;
   }
 }

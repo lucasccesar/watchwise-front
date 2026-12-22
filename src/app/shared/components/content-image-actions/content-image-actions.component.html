@@ -21,7 +21,8 @@
     [attr.aria-controls]="menuId"
     [attr.aria-expanded]="menuExpanded()"
     (click)="toggleMenu($event)"
-   data-ww-ellipsis-trigger>
+    data-ww-overlay-trigger
+    data-ww-ellipsis-trigger>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="5" cy="12" r="2" />
       <circle cx="12" cy="12" r="2" />
@@ -32,10 +33,12 @@
   <ng-template
     cdkConnectedOverlay
     [cdkConnectedOverlayOrigin]="menuOrigin"
-    [cdkConnectedOverlayOpen]="menuExpanded()"
+    [cdkConnectedOverlayOpen]="menuExpanded() && !listPickerOpen()"
     [cdkConnectedOverlayPositions]="menuPositions"
     [cdkConnectedOverlayViewportMargin]="menuViewportMargin"
     [cdkConnectedOverlayUsePopover]="null"
+    [cdkConnectedOverlayDisableClose]="true"
+    (overlayOutsideClick)="dismissMenuOutsideClick($event)"
     (overlayKeydown)="dismissMenuOnOverlayEscape($event)"
   >
     <div
@@ -102,17 +105,23 @@
 </div>
 
 @if (listPickerOpen()) {
+  <div class="content-list-picker-backdrop" aria-hidden="true"
+       (click)="$event.preventDefault(); $event.stopPropagation(); closeListPicker(false)"></div>
   <section
     class="content-list-picker"
     role="dialog"
-    aria-labelledby="content-list-picker-title"
+    aria-modal="true"
+    [attr.aria-labelledby]="menuId + '-list-title'"
+    appModalFocus
+    [modalReturnFocus]="trigger"
+    (modalDismiss)="closeListPicker()"
     [attr.data-ww-menu-owner]="menuTriggerId"
     [style.top.px]="listPickerPosition()?.top"
     [style.left.px]="listPickerPosition()?.left"
     (click)="handlePickerClick($event)"
   >
     <header>
-      <h3 id="content-list-picker-title">{{ listCopy.yourLists }}</h3>
+      <h3 [id]="menuId + '-list-title'">{{ listCopy.yourLists }}</h3>
       <button type="button" [attr.aria-label]="listCopy.closeListDialog" [disabled]="busyListId() !== null" (click)="closeListPicker()">×</button>
     </header>
     @if (listError() && listStatus() !== 'error') { <p class="content-list-picker-error" role="alert">{{ listError() }}</p> }
