@@ -1336,7 +1336,8 @@ export class SeriesComponent implements OnInit, OnDestroy {
 
     const savedProgress = this.progressRecord();
 
-    const seasons = series.details.seasons.map((season) => {
+    const regularSeasons = series.details.seasons.filter((season) => season.seasonNumber !== 0);
+    const seasons = regularSeasons.map((season) => {
       const card = series.sections.seasons.find((entry) => entry.seasonNumber === season.seasonNumber);
       const progress = savedProgress?.seasonProgress.find((entry) => entry.seasonNumber === season.seasonNumber);
       return {
@@ -1355,7 +1356,7 @@ export class SeriesComponent implements OnInit, OnDestroy {
     });
     const episodeStates = new Map<string, boolean>();
     for (const episode of [...series.sections.episodes, ...series.sections.recentEpisodes]) {
-      if (episode.seasonNumber === null || episode.episodeNumber === null) continue;
+      if (episode.seasonNumber === null || episode.seasonNumber === 0 || episode.episodeNumber === null) continue;
       const key = `${episode.seasonNumber}:${episode.episodeNumber}`;
       episodeStates.set(
         key,

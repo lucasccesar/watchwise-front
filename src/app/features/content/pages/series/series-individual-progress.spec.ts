@@ -45,6 +45,37 @@ describe('individual series progress', () => {
       .toMatchObject({ watchedEpisodeCount: 3, percentage: 60, totalEpisodeCount: 5 });
   });
 
+  it.each(['no watch history', 'season cards', 'episode previews'])(
+    'excludes specials from progress with %s',
+    (source) => {
+      const { series } = component();
+      const seasonCard = (seasonNumber: number, watchedEpisodeCount: number) => ({
+        seasonNumber, viewerState: { watchedEpisodeCount },
+      });
+      const watchedEpisode = (seasonNumber: number, episodeNumber: number) => ({
+        seasonNumber, episodeNumber, viewerState: { watchStatus: 'WATCHED' },
+      });
+      series.progressRecord = () => null;
+      const page = {
+        viewerState: { watchStatus: 'UNKNOWN', watchedEpisodeCount: null, releasedEpisodeCount: null },
+        details: {
+          numberOfEpisodes: 10,
+          seasons: [{ seasonNumber: 0, episodeCount: 6 }, { seasonNumber: 1, episodeCount: 10 }],
+        },
+        sections: {
+          seasons: source === 'season cards' ? [seasonCard(0, 6), seasonCard(1, 1)] : [],
+          episodes: source === 'episode previews' ? [watchedEpisode(0, 1), watchedEpisode(1, 1)] : [],
+          recentEpisodes: source === 'episode previews' ? [watchedEpisode(0, 2), watchedEpisode(1, 1)] : [],
+        },
+      };
+      const watched = source === 'no watch history' ? 0 : 1;
+
+      expect(series.calculateWatchProgress(page)).toEqual({
+        watchedEpisodeCount: watched, totalEpisodeCount: 10, percentage: watched * 10,
+      });
+    },
+  );
+
   it('keeps the batch count aligned with reliable detail and falls back when estimates are absent', () => {
     const { series } = component();
     let detail = { watchedEpisodeCount: 3, releasedEpisodeCount: 5 } as {
