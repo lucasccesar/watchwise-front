@@ -61,6 +61,25 @@ function createTrending(api: TrendingApiService, session: AuthSessionService, ro
 
 describe('TrendingComponent', () => {
   it.each([
+    ['2026-05-01', '1 de mai. de 2026'],
+    ['2026-05-01T22:15:00Z', '1 de mai. de 2026'],
+    ['2026-02-30', null],
+    ['unknown', null],
+    [null, null],
+  ])('formats the last watched date %s', (lastWatchedDate, expected) => {
+    const component = createTrending({} as TrendingApiService, {} as AuthSessionService, {} as Router);
+    const card: TrendingCard = {
+      ...movie(1),
+      viewerState: {
+        watchStatus: 'WATCHED', lastWatchedDate, myRating: null,
+        playsCount: 1, inWatchlist: false, dropped: false,
+      },
+    };
+
+    expect(component['watchedDate'](card)).toBe(expected);
+  });
+
+  it.each([
     { itemId: 'picker-item', failRemoval: false, needsLookup: false },
     { itemId: undefined, failRemoval: false, needsLookup: true },
     { itemId: 'removed-concurrently', failRemoval: true, needsLookup: false },
@@ -157,6 +176,8 @@ describe('TrendingComponent', () => {
     const contentId = 'local-series-id';
     const ratingTarget = signal<PostWatchRatingTarget | null>(null);
     const watchDialogCard = signal<TrendingCard | null>(card);
+    const opener = { focus: vi.fn() } as unknown as HTMLElement;
+    const listDialogOpener = signal<HTMLElement | null>(opener);
     const createBulkSeriesDiaryEntry = vi.fn()
       .mockReturnValueOnce(throwError(() => new Error('Response interrupted')))
       .mockReturnValue(of({ completions: [{ contentId, content: { type: 'SERIES' } }] }));
@@ -164,18 +185,17 @@ describe('TrendingComponent', () => {
       watchDialogCard,
       watchDialogSaving: signal(false),
       watchDialogRewatch: signal(false),
-      watchDialogCalendarOpen: signal(false),
       contentApi: {
         createBulkSeriesDiaryEntry,
       },
-      cardActionRequests: new Set(),
+      cardActionRequests: new Subscription(),
       updateCardViewerState: vi.fn(),
       toasts: { success: vi.fn(), error: vi.fn() },
       copy: { watchAgainSuccess: 'Assistida novamente', markWatchedSuccess: 'Assistida' },
       postWatchRatingTarget: ratingTarget,
       cardTitle: vi.fn(() => 'Breaking Bad'),
       footerCopy: { series: 'Série' },
-      listDialogOpener: signal(null),
+      listDialogOpener,
     }) as unknown as { saveSeriesWatchedCard(submission: SeriesBulkWatchSubmission): void };
 
     component.saveSeriesWatchedCard({ watchedDate: '2026-11-14' });
@@ -184,6 +204,9 @@ describe('TrendingComponent', () => {
     component.saveSeriesWatchedCard({ watchedDate: '2026-11-14' });
     expect(createBulkSeriesDiaryEntry.mock.calls[1]).toEqual(createBulkSeriesDiaryEntry.mock.calls[0]);
     expect(ratingTarget()?.contentId).toBe(contentId);
+    expect(ratingTarget()?.returnFocusTarget).toBe(opener);
+    expect(opener.focus).toHaveBeenCalledOnce();
+    expect(listDialogOpener()).toBeNull();
     expect(watchDialogCard()).toBeNull();
 
     watchDialogCard.set(card);

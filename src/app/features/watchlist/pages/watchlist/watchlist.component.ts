@@ -11,7 +11,6 @@ import { ContentImageAction, ContentImageActionSelection, ContentImageActionsCom
 import { messageCatalog } from '../../../../shared/i18n/messages';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
-import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../content/data-access/content-api.service';
 import { WatchlistApiService, WatchlistCard, WatchlistContentType, WatchlistSort, WatchlistStatus, WatchlistView } from '../../data-access/watchlist-api.service';
@@ -19,6 +18,9 @@ import { CheckIconComponent } from '../../../../shared/components/check-icon/che
 import { RatingDialogComponent, type RatingDialogSubmission, type RatingDialogValue } from '../../../../shared/components/rating-dialog/rating-dialog.component';
 import { SeriesBulkWatchDialogComponent, type SeriesBulkWatchSubmission } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
 import { PostWatchRatingFlowComponent, type PostWatchRatingSaved, type PostWatchRatingTarget } from '../../../../shared/components/post-watch-rating-flow/post-watch-rating-flow.component';
+import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
+import { formatPtBrShortDate } from '../../../../shared/utils/formatters';
+import { toLocalDateKey } from '../../../../shared/utils/date';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 
 type WatchlistSyncCause = 'confirmed' | 'uncertain';
@@ -27,19 +29,10 @@ type WatchlistSyncState = 'current' | 'updating' | 'confirmed-read-failed' | 'un
 type WatchlistMenu = 'genre' | 'sort' | 'visibility' | null;
 type WatchlistUpcomingMode = 'ALL' | 'FADE' | 'HIDE';
 
-interface WatchlistCalendarDay {
-  date: string;
-  day: number;
-  inMonth: boolean;
-  selected: boolean;
-  disabled: boolean;
-  ariaLabel: string;
-}
-
 @Component({
   selector: 'app-watchlist',
   standalone: true,
-  imports: [DecimalPipe, RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, DialogBackdropComponent, ModalFocusDirective, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
+  imports: [DecimalPipe, RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, ModalFocusDirective, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './watchlist.component.html',
   styleUrl: './watchlist.component.css',
@@ -71,28 +64,10 @@ export class WatchlistComponent implements OnDestroy {
   protected readonly busyId = signal<string | null>(null);
   protected readonly posterMenuOpener = signal<HTMLElement | null>(null);
   protected readonly watchDialogCard = signal<WatchlistCard | null>(null);
-  protected readonly watchDialogDate = signal(this.todayDate());
-  protected readonly watchDialogScore = signal<number | null>(null);
-  protected readonly watchDialogReview = signal('');
-  protected readonly watchDialogRewatch = signal(false);
-  protected readonly watchDialogWatchedInTheater = signal(false);
-  protected readonly watchDialogCalendarOpen = signal(false);
-  protected readonly watchDialogCalendarMonth = signal(this.firstOfMonth(new Date()));
+  protected readonly watchDialogRewatch = computed(() => this.watchDialogCard()?.card.viewerState?.watchStatus === 'WATCHED');
   protected readonly watchDialogSaving = signal(false);
   protected readonly postWatchRatingTarget = signal<PostWatchRatingTarget | null>(null);
-  protected readonly ratingOptions = Array.from({ length: 10 }, (_, index) => index + 1);
-  protected readonly calendarWeekdays = this.homeCopy.calendarWeekdays.split(' ');
-  protected readonly watchDialogDays = computed(() =>
-    this.createWatchDialogDays(this.watchDialogCalendarMonth(), this.watchDialogDate()),
-  );
-  protected readonly watchDialogMonthLabel = computed(() =>
-    new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(this.watchDialogCalendarMonth()),
-  );
-  protected readonly canAdvanceWatchDialogCalendar = computed(() => {
-    const month = this.watchDialogCalendarMonth();
-    const today = new Date();
-    return month.getFullYear() * 12 + month.getMonth() < today.getFullYear() * 12 + today.getMonth();
-  });
+  private bulkWatchRetryKey?: RequestRetryKey;
   protected readonly listDialogCard = signal<WatchlistCard | null>(null);
   protected readonly listPickerPosition = signal<{ top: number; right: number } | null>(null);
   protected readonly listDialogOpener = signal<HTMLElement | null>(null);
@@ -437,93 +412,37 @@ export class WatchlistComponent implements OnDestroy {
     this.posterMenuOpener.set(action?.closest('.content-menu-anchor')
       ?.querySelector<HTMLElement>('.content-menu-trigger') ?? null);
     this.watchDialogCard.set(item);
-    this.watchDialogDate.set(this.todayDate());
-    this.watchDialogScore.set(null);
-    this.watchDialogReview.set('');
-    this.watchDialogRewatch.set(item.card.viewerState?.watchStatus === 'WATCHED');
-    this.watchDialogWatchedInTheater.set(false);
-    this.watchDialogCalendarOpen.set(false);
-    this.watchDialogCalendarMonth.set(this.firstOfMonth(new Date()));
     this.watchDialogSaving.set(false);
   }
 
   protected closeWatchedDialog(): void {
     if (this.watchDialogSaving()) return;
     this.watchDialogCard.set(null);
-    this.watchDialogCalendarOpen.set(false);
+    this.bulkWatchRetryKey = undefined;
     this.posterMenuOpener()?.focus();
+    this.posterMenuOpener.set(null);
   }
 
   protected readonly watchDialogInitialValue = computed<Partial<RatingDialogValue>>(() => ({
-    watchedDate: this.watchDialogDate(),
+    watchedDate: this.watchDialogCard() ? toLocalDateKey() : null,
     isRewatch: this.watchDialogRewatch(),
-    watchedInTheater: this.watchDialogWatchedInTheater(),
-    score: this.watchDialogScore(),
-    comment: this.watchDialogReview(),
-    watchedWith: [],
   }));
   protected readonly watchDialogLabels = { save: this.homeCopy.save, saving: this.homeCopy.saving };
 
-  protected toggleWatchDialogCalendar(): void {
-    this.watchDialogCalendarOpen.update((open) => !open);
-  }
-
-  protected changeWatchDialogMonth(offset: number): void {
-    const current = this.watchDialogCalendarMonth();
-    const candidate = new Date(current.getFullYear(), current.getMonth() + offset, 1);
-    const today = new Date();
-    if (candidate.getFullYear() * 12 + candidate.getMonth() > today.getFullYear() * 12 + today.getMonth()) return;
-    this.watchDialogCalendarMonth.set(candidate);
-  }
-
-  protected selectWatchDialogDate(date: string): void {
-    this.watchDialogDate.set(date);
-    this.watchDialogCalendarOpen.set(false);
-  }
-
-  protected watchDialogDateLabel(): string {
-    const [year, month, day] = this.watchDialogDate().split('-').map(Number);
-    return new Intl.DateTimeFormat('pt-BR', {
-      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year, month - 1, day)));
-  }
-
-  protected updateWatchedReview(event: Event): void {
-    this.watchDialogReview.set((event.currentTarget as HTMLTextAreaElement).value);
-  }
-
-  protected setWatchedRating(score: number): void {
-    this.watchDialogScore.set(this.watchDialogScore() === score ? null : score);
-  }
-
-  protected setWatchedRewatch(event: Event): void {
-    this.watchDialogRewatch.set((event.currentTarget as HTMLInputElement).checked);
-  }
-
-  protected setWatchedInTheater(event: Event): void {
-    this.watchDialogWatchedInTheater.set((event.currentTarget as HTMLInputElement).checked);
-  }
-
-  protected saveWatchedCard(submission?: RatingDialogSubmission): void {
+  protected saveWatchedCard(submission: RatingDialogSubmission): void {
     const item = this.watchDialogCard();
     const tmdbId = item ? this.tmdbId(item) : null;
-    if (!item || !tmdbId || this.watchDialogSaving()) return;
-    const watchedDate = submission?.watchedDate ?? this.watchDialogDate();
-    const isRewatch = submission?.isRewatch ?? this.watchDialogRewatch();
-    const request = item.card.type === 'MOVIE'
-      ? this.contentApi.createDiaryEntry({
-          content: { type: 'MOVIE', tmdbId },
-          watchedDate,
-          watchedInTheater: submission?.watchedInTheater ?? this.watchDialogWatchedInTheater(),
-          isRewatch,
-          score: submission?.score ?? this.watchDialogScore(),
-          comment: submission?.comment.trim() || this.watchDialogReview().trim() || null,
-          watchedWith: submission?.watchedWith ?? [],
-        })
-      : this.contentApi.createBulkSeriesDiaryEntry({
-          content: { type: 'SERIES', tmdbId },
-          watchedDate,
-        }, crypto.randomUUID());
+    if (item?.card.type !== 'MOVIE' || !tmdbId || this.watchDialogSaving()) return;
+    const isRewatch = submission.isRewatch ?? this.watchDialogRewatch();
+    const request = this.contentApi.createDiaryEntry({
+      content: { type: 'MOVIE', tmdbId },
+      watchedDate: submission.watchedDate ?? toLocalDateKey(),
+      watchedInTheater: submission.watchedInTheater ?? false,
+      isRewatch,
+      score: submission.score,
+      comment: submission.comment.trim() || null,
+      watchedWith: submission.watchedWith ?? [],
+    });
     this.watchDialogSaving.set(true);
     this.cardActionRequests.add(request.subscribe({
       next: () => {
@@ -560,11 +479,11 @@ export class WatchlistComponent implements OnDestroy {
     if (!item || item.card.type !== 'SERIES' || !tmdbId || this.watchDialogSaving()) return;
     const isRewatch = this.watchDialogRewatch();
     this.watchDialogSaving.set(true);
-    this.cardActionRequests.add(this.contentApi.createBulkSeriesDiaryEntry({
-      content: { type: 'SERIES', tmdbId },
-      watchedDate: submission.watchedDate,
-    }, crypto.randomUUID()).subscribe({
+    const body = { content: { type: 'SERIES' as const, tmdbId }, watchedDate: submission.watchedDate };
+    this.bulkWatchRetryKey = retryKeyFor(body, this.bulkWatchRetryKey);
+    this.cardActionRequests.add(this.contentApi.createBulkSeriesDiaryEntry(body, this.bulkWatchRetryKey.key).subscribe({
       next: () => {
+        const returnFocusTarget = this.posterMenuOpener();
         this.watchDialogSaving.set(false);
         this.toasts.success(isRewatch ? this.trendingCopy.watchAgainSuccess : this.trendingCopy.markWatchedSuccess);
         this.closeWatchedDialog();
@@ -575,7 +494,7 @@ export class WatchlistComponent implements OnDestroy {
             contentId: item.card.contentId,
             title: this.title(item),
             subtitle: this.homeCopy.series,
-            returnFocusTarget: this.posterMenuOpener(),
+            returnFocusTarget,
           });
         }
       },
@@ -604,7 +523,7 @@ export class WatchlistComponent implements OnDestroy {
       void this.router.navigateByUrl('/login');
       return;
     }
-    if (!tmdbId || this.busyId() || this.busyListId()) return;
+    if (this.busyId() || this.busyListId() || (!item.card.contentId && !tmdbId)) return;
 
     const action = event?.currentTarget as HTMLElement | null;
     const poster = action?.closest<HTMLElement>('.tr-poster');
@@ -630,6 +549,12 @@ export class WatchlistComponent implements OnDestroy {
     this.userListsError.set('');
     this.listRequests.unsubscribe();
     this.listRequests = new Subscription();
+    if (item.card.contentId) {
+      this.listContentId.set(item.card.contentId);
+      this.loadUserLists(1);
+      return;
+    }
+    if (!tmdbId) return;
     const referenceRequest = item.card.type === 'MOVIE'
       ? this.contentApi.createMovieReference(tmdbId)
       : this.contentApi.createSeriesReference(tmdbId);
@@ -785,43 +710,6 @@ export class WatchlistComponent implements OnDestroy {
     return hours ? `${hours}h${remainder ? ` ${remainder}min` : ''}` : `${remainder}min`;
   }
 
-  protected todayDate(): string {
-    const date = new Date();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${date.getFullYear()}-${month}-${day}`;
-  }
-
-  private createWatchDialogDays(month: Date, selectedDate: string): WatchlistCalendarDay[] {
-    const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
-    const gridStart = new Date(month.getFullYear(), month.getMonth(), 1 - firstDay.getDay());
-    const today = this.todayDate();
-    return Array.from({ length: 42 }, (_, index) => {
-      const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
-      const dateKey = this.dateKey(date);
-      return {
-        date: dateKey,
-        day: date.getDate(),
-        inMonth: date.getMonth() === month.getMonth(),
-        selected: dateKey === selectedDate,
-        disabled: dateKey > today,
-        ariaLabel: new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' })
-          .format(new Date(`${dateKey}T00:00:00Z`)),
-      };
-    });
-  }
-
-  private firstOfMonth(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), 1);
-  }
-
-  private dateKey(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
   private tmdbId(item: WatchlistCard): string | null {
     return item.card.tmdbId || item.card.seriesTmdbId || null;
   }
@@ -887,8 +775,7 @@ export class WatchlistComponent implements OnDestroy {
   }
 
   protected dateLabel(value: string | null): string {
-    if (!value) return this.copy.dateUnknown;
-    return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
+    return formatPtBrShortDate(value, this.copy.dateUnknown);
   }
 
   protected runtimeTotal(minutes: number): string {

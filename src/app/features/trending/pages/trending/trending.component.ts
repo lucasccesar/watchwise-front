@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  ChangeDetectionStrategy,
   Component,
   HostListener,
   OnDestroy,
@@ -20,8 +21,6 @@ import {
   ContentImageActionSelection,
   ContentImageActionsComponent,
 } from '../../../../shared/components/content-image-actions/content-image-actions.component';
-import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
-import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { canAddContentToWatchlist, isContentFullyWatched, shouldShowContentWatchlistAction } from '../../../../shared/utils/content-watch-status';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
@@ -30,6 +29,8 @@ import { RatingDialogComponent, type RatingDialogSubmission, type RatingDialogVa
 import { SeriesBulkWatchDialogComponent, type SeriesBulkWatchSubmission } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
 import { PostWatchRatingFlowComponent, type PostWatchRatingSaved, type PostWatchRatingTarget } from '../../../../shared/components/post-watch-rating-flow/post-watch-rating-flow.component';
 import { tmdbImageUrl as buildTmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
+import { toLocalDateKey } from '../../../../shared/utils/date';
+import { formatPtBrShortDate } from '../../../../shared/utils/formatters';
 import { ContentApiService, ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../content/data-access/content-api.service';
 import {
   TrendingApiService,
@@ -48,14 +49,6 @@ interface SectionState {
 }
 
 type Sections = Record<TrendingType, SectionState>;
-interface TrendingCalendarDay {
-  date: string;
-  day: number;
-  inMonth: boolean;
-  selected: boolean;
-  disabled: boolean;
-  ariaLabel: string;
-}
 
 const INITIAL_SECTION_SIZE = 12;
 const EXPANDED_SECTION_SIZE = 21;
@@ -72,7 +65,8 @@ function emptySection(loading = false): SectionState {
 @Component({
   selector: 'app-trending',
   standalone: true,
-  imports: [RouterLink, ContentImageActionsComponent, DialogBackdropComponent, ModalFocusDirective, ResponsiveBannerComponent, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
   templateUrl: './trending.component.html',
   styleUrl: './trending.component.css',
 })
@@ -100,28 +94,10 @@ export class TrendingComponent implements OnInit, OnDestroy {
   protected readonly userListsError = signal('');
   protected readonly busyListId = signal<string | null>(null);
   protected readonly watchDialogCard = signal<TrendingCard | null>(null);
-  protected readonly watchDialogDate = signal(this.todayDate());
-  protected readonly watchDialogScore = signal<number | null>(null);
-  protected readonly watchDialogReview = signal('');
+  protected readonly watchDialogDate = signal(toLocalDateKey());
   protected readonly watchDialogRewatch = signal(false);
-  protected readonly watchDialogWatchedInTheater = signal(false);
-  protected readonly watchDialogCalendarOpen = signal(false);
-  protected readonly watchDialogCalendarMonth = signal(this.firstOfMonth(new Date()));
   protected readonly watchDialogSaving = signal(false);
   protected readonly postWatchRatingTarget = signal<PostWatchRatingTarget | null>(null);
-  protected readonly ratingOptions = Array.from({ length: 10 }, (_, index) => index + 1);
-  protected readonly calendarWeekdays = this.footerCopy.calendarWeekdays.split(' ');
-  protected readonly watchDialogDays = computed(() =>
-    this.createWatchDialogDays(this.watchDialogCalendarMonth(), this.watchDialogDate()),
-  );
-  protected readonly watchDialogMonthLabel = computed(() =>
-    new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(this.watchDialogCalendarMonth()),
-  );
-  protected readonly canAdvanceWatchDialogCalendar = computed(() => {
-    const month = this.watchDialogCalendarMonth();
-    const today = new Date();
-    return month.getFullYear() * 12 + month.getMonth() < today.getFullYear() * 12 + today.getMonth();
-  });
   protected readonly sectionTypes: TrendingType[] = ['MOVIE', 'SERIES'];
   protected readonly periodRange = computed(() => this.formatPeriod(this.period()));
   protected readonly heroBackdropLoading = signal(true);
@@ -141,10 +117,6 @@ export class TrendingComponent implements OnInit, OnDestroy {
 
   protected posterImage(path: string | null | undefined): string | null {
     return buildTmdbImageUrl(path, 'w500');
-  }
-
-  protected isMovieTrendingCard(card: TrendingCard): boolean {
-    return card.type === 'MOVIE';
   }
 
   private tmdbImageUrl(path: string): string {
@@ -455,13 +427,8 @@ export class TrendingComponent implements OnInit, OnDestroy {
       ?.querySelector<HTMLElement>('.content-menu-trigger') ?? null);
     this.bulkWatchRetryKey = undefined;
     this.watchDialogCard.set(card);
-    this.watchDialogDate.set(this.todayDate());
-    this.watchDialogScore.set(null);
-    this.watchDialogReview.set('');
+    this.watchDialogDate.set(toLocalDateKey());
     this.watchDialogRewatch.set(card.viewerState?.watchStatus === 'WATCHED');
-    this.watchDialogWatchedInTheater.set(false);
-    this.watchDialogCalendarOpen.set(false);
-    this.watchDialogCalendarMonth.set(this.firstOfMonth(new Date()));
     this.watchDialogSaving.set(false);
   }
 
@@ -469,79 +436,30 @@ export class TrendingComponent implements OnInit, OnDestroy {
     if (this.watchDialogSaving()) return;
     this.bulkWatchRetryKey = undefined;
     this.watchDialogCard.set(null);
-    this.watchDialogCalendarOpen.set(false);
     this.listDialogOpener()?.focus();
+    this.listDialogOpener.set(null);
   }
 
   protected readonly watchDialogInitialValue = computed<Partial<RatingDialogValue>>(() => ({
     watchedDate: this.watchDialogDate(),
     isRewatch: this.watchDialogRewatch(),
-    watchedInTheater: this.watchDialogWatchedInTheater(),
-    score: this.watchDialogScore(),
-    comment: this.watchDialogReview(),
-    watchedWith: [],
   }));
   protected readonly watchDialogLabels = { save: this.footerCopy.save, saving: this.footerCopy.saving };
 
-  protected toggleWatchDialogCalendar(): void {
-    this.watchDialogCalendarOpen.update((open) => !open);
-  }
-
-  protected changeWatchDialogMonth(offset: number): void {
-    const current = this.watchDialogCalendarMonth();
-    const candidate = new Date(current.getFullYear(), current.getMonth() + offset, 1);
-    const today = new Date();
-    if (candidate.getFullYear() * 12 + candidate.getMonth() > today.getFullYear() * 12 + today.getMonth()) return;
-    this.watchDialogCalendarMonth.set(candidate);
-  }
-
-  protected selectWatchDialogDate(date: string): void {
-    this.watchDialogDate.set(date);
-    this.watchDialogCalendarOpen.set(false);
-  }
-
-  protected watchDialogDateLabel(): string {
-    const [year, month, day] = this.watchDialogDate().split('-').map(Number);
-    return new Intl.DateTimeFormat('pt-BR', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year, month - 1, day)));
-  }
-
-  protected updateWatchedReview(event: Event): void {
-    this.watchDialogReview.set((event.currentTarget as HTMLTextAreaElement).value);
-  }
-
-  protected setWatchedRating(score: number): void {
-    this.watchDialogScore.set(this.watchDialogScore() === score ? null : score);
-  }
-
-  protected setWatchedRewatch(event: Event): void {
-    this.watchDialogRewatch.set((event.currentTarget as HTMLInputElement).checked);
-  }
-
-  protected setWatchedInTheater(event: Event): void {
-    this.watchDialogWatchedInTheater.set((event.currentTarget as HTMLInputElement).checked);
-  }
-
-  protected saveWatchedCard(submission?: RatingDialogSubmission): void {
+  protected saveWatchedCard(submission: RatingDialogSubmission): void {
     const card = this.watchDialogCard();
-    if (!card || this.watchDialogSaving()) return;
-    const watchedDate = submission?.watchedDate ?? this.watchDialogDate();
-    const isRewatch = submission?.isRewatch ?? this.watchDialogRewatch();
-    const request = card.type === 'MOVIE'
-      ? this.contentApi.createDiaryEntry({
-          content: { type: 'MOVIE', tmdbId: card.tmdbId },
-          watchedDate,
-          watchedInTheater: submission?.watchedInTheater ?? this.watchDialogWatchedInTheater(),
-          isRewatch,
-          score: submission?.score ?? this.watchDialogScore(),
-          comment: submission?.comment.trim() || this.watchDialogReview().trim() || null,
-          watchedWith: submission?.watchedWith ?? [],
-        })
-      : this.requestSeriesWatch(card.tmdbId, watchedDate);
+    if (card?.type !== 'MOVIE' || this.watchDialogSaving()) return;
+    const watchedDate = submission.watchedDate ?? this.watchDialogDate();
+    const isRewatch = submission.isRewatch ?? this.watchDialogRewatch();
+    const request = this.contentApi.createDiaryEntry({
+      content: { type: 'MOVIE', tmdbId: card.tmdbId },
+      watchedDate,
+      watchedInTheater: submission.watchedInTheater ?? false,
+      isRewatch,
+      score: submission.score,
+      comment: submission.comment.trim() || null,
+      watchedWith: submission.watchedWith ?? [],
+    });
     this.watchDialogSaving.set(true);
     this.cardActionRequests.add(request.subscribe({
       next: () => {
@@ -569,6 +487,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
         this.watchDialogSaving.set(false);
         this.updateCardViewerState(card, { watchStatus: 'WATCHED', lastWatchedDate: submission.watchedDate });
         this.toasts.success(isRewatch ? this.copy.watchAgainSuccess : this.copy.markWatchedSuccess);
+        const returnFocusTarget = this.listDialogOpener();
         this.closeWatchedDialog();
         const contentId = result.completions.find(completion => completion.content.type === 'SERIES')?.contentId;
         if (contentId) {
@@ -577,7 +496,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
             contentId,
             title: this.cardTitle(card),
             subtitle: this.footerCopy.series,
-            returnFocusTarget: this.listDialogOpener(),
+            returnFocusTarget,
           });
         }
       },
@@ -758,45 +677,6 @@ export class TrendingComponent implements OnInit, OnDestroy {
     return `${card.type}:${card.tmdbId}`;
   }
 
-  protected todayDate(): string {
-    const date = new Date();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${date.getFullYear()}-${month}-${day}`;
-  }
-
-  private createWatchDialogDays(month: Date, selectedDate: string): TrendingCalendarDay[] {
-    const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
-    const gridStart = new Date(month.getFullYear(), month.getMonth(), 1 - firstDay.getDay());
-    const today = this.todayDate();
-    return Array.from({ length: 42 }, (_, index) => {
-      const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
-      const dateKey = this.dateKey(date);
-      return {
-        date: dateKey,
-        day: date.getDate(),
-        inMonth: date.getMonth() === month.getMonth(),
-        selected: dateKey === selectedDate,
-        disabled: dateKey > today,
-        ariaLabel: new Intl.DateTimeFormat('pt-BR', {
-          dateStyle: 'full',
-          timeZone: 'UTC',
-        }).format(new Date(`${dateKey}T00:00:00Z`)),
-      };
-    });
-  }
-
-  private firstOfMonth(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), 1);
-  }
-
-  private dateKey(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
   protected cardRating(card: TrendingCard): { label: string; value: string } | null {
     if (this.isUpcoming(card)) return null;
     const hasCommunityScore = card.communityAverageScore != null;
@@ -864,14 +744,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
   }
 
   protected watchedDate(card: TrendingCard): string | null {
-    const value = card.viewerState?.lastWatchedDate;
-    if (!value) return null;
-    const [year, month, day] = value.split('-').map(Number);
-    return new Intl.DateTimeFormat('pt-BR', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(year, month - 1, day));
+    return formatPtBrShortDate(card.viewerState?.lastWatchedDate) || null;
   }
 
   protected stateLabel(card: TrendingCard): string | null {

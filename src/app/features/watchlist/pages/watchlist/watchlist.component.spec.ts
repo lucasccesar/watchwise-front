@@ -23,6 +23,8 @@ function harness() {
   const navigation = createQueryNavigation();
   const api = { getView: vi.fn().mockReturnValue(of(view())) };
   const content = { removeFromWatchlist: vi.fn().mockReturnValue(of(undefined)),
+    createMovieReference: vi.fn().mockReturnValue(of({ id: 'new-reference' })),
+    getListPickerOptions: vi.fn().mockReturnValue(of({ content: [] })),
     createDiaryEntry: vi.fn().mockReturnValue(of({})), createBulkSeriesDiaryEntry: vi.fn().mockReturnValue(of({})) };
   const toast = { error: vi.fn(), success: vi.fn() };
   const injector = Injector.create({ providers: [
@@ -39,6 +41,32 @@ function harness() {
 }
 
 describe('Watchlist write synchronization', () => {
+  it('uses the card content reference directly when opening the list picker', () => {
+    const { page, content } = harness();
+    page['openAddToList']({ ...item, card: { ...item.card, contentId: 'existing-id' } });
+    expect(content.createMovieReference).not.toHaveBeenCalled();
+    expect(content.getListPickerOptions).toHaveBeenCalledWith('existing-id', 1);
+  });
+
+  it('reuses a series diary key for the same retry and renews it when the date changes', () => {
+    const { page, content } = harness();
+    content.createBulkSeriesDiaryEntry.mockReturnValue(fail(429));
+    page['openWatchedDialog']({ ...item, card: { ...item.card, type: 'SERIES', seriesTmdbId: '20' } });
+    page['saveSeriesWatchedCard']({ watchedDate: '2026-05-01' });
+    page['saveSeriesWatchedCard']({ watchedDate: '2026-05-01' });
+    page['saveSeriesWatchedCard']({ watchedDate: '2026-05-02' });
+    const keys = content.createBulkSeriesDiaryEntry.mock.calls.map(([, key]) => key);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('opens an unknown date without throwing and preserves the date-only calendar day', () => {
+    const { page } = harness();
+    expect(page['dateLabel']('invalid')).toBe(page['copy'].dateUnknown);
+    expect(page['dateLabel']('2026-05-01')).toMatch(/^1 de /);
+  });
+
   it('confirms removal from the authoritative read and coalesces repeated clicks', () => {
     const { page, api, content, remove } = harness();
     const response = new Subject<void>();
@@ -180,7 +208,7 @@ describe('Watchlist write synchronization', () => {
     const { page, api, content } = harness();
     page['openWatchedDialog'](item);
     api.getView.mockReturnValueOnce(of(view([])));
-    page['saveWatchedCard']();
+    page['saveWatchedCard']({ watchedDate: '2026-05-01', score: null, comment: '' });
     expect(content.createDiaryEntry).toHaveBeenCalledTimes(1);
     expect(api.getView).toHaveBeenCalledTimes(2);
     expect(page['view']()?.content).toEqual([]);
