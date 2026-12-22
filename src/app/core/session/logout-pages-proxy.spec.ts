@@ -32,6 +32,28 @@ describe('the Pages API proxy', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('rejects an encoded path that normalizes outside the API prefix', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const request = new Request('https://watchwise.test/api/v1/%2e%2e/%2e%2e/actuator/health');
+    expect((await onRequest({ request, env })).status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ignores invalid Connection names and still removes valid hop-by-hop headers', async () => {
+    const fetchMock = vi.fn(async (request: Request) => {
+      expect(request.headers.get('Connection')).toBeNull();
+      expect(request.headers.get('X-Hop')).toBeNull();
+      return new Response(null, { status: 204 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const request = new Request('https://watchwise.test/api/v1/users/me/session', {
+      headers: { Connection: 'bad header, X-Hop', 'X-Hop': 'local' },
+    });
+    expect((await onRequest({ request, env })).status).toBe(204);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('forwards the request body and Cloudflare IP with regenerated forwarding headers', async () => {
     const fetchMock = vi.fn(async (request: Request, init: RequestInit) => {
       expect(init.redirect).toBe('manual');

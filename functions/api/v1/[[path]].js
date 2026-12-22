@@ -44,7 +44,7 @@ function upstreamHeaders(request, requestUrl) {
   const headers = new Headers(request.headers);
   const connectionHeaders = headers.get('Connection')?.split(',') ?? [];
   for (const name of [...connectionHeaders.map(header => header.trim()), ...strippedHeaders]) {
-    if (name) headers.delete(name);
+    if (/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)) headers.delete(name);
   }
   const clientIp = request.headers.get('CF-Connecting-IP');
   if (clientIp) headers.set('X-Forwarded-For', clientIp);
