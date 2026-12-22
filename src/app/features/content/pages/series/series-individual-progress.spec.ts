@@ -76,13 +76,37 @@ describe('individual series progress', () => {
     },
   );
 
+  it.each([
+    { label: 'missing season metadata', seasons: [] },
+    { label: 'only specials', seasons: [{ seasonNumber: 0, episodeCount: 6 }] },
+    { label: 'invalid season numbers', seasons: [
+      { seasonNumber: null, episodeCount: 2 }, { seasonNumber: -1, episodeCount: 4 },
+    ] },
+  ])('leaves the regular episode total unknown with $label', ({ seasons }) => {
+    const { series } = component();
+    series.progressRecord = () => null;
+    const page = {
+      viewerState: { watchStatus: 'UNKNOWN', watchedEpisodeCount: null, releasedEpisodeCount: null },
+      details: { seasons, numberOfEpisodes: 16 },
+      sections: {
+        seasons: [],
+        episodes: [{ seasonNumber: -1, episodeNumber: 1, viewerState: { watchStatus: 'WATCHED' } }],
+        recentEpisodes: [],
+      },
+    };
+
+    expect(series.calculateWatchProgress(page)).toEqual({
+      watchedEpisodeCount: 0, totalEpisodeCount: 0, percentage: 0,
+    });
+  });
+
   it('keeps the batch count aligned with reliable detail and falls back when estimates are absent', () => {
     const { series } = component();
     let detail = { watchedEpisodeCount: 3, releasedEpisodeCount: 5 } as {
       watchedEpisodeCount: number | null; releasedEpisodeCount: number | null;
     };
     let saved: IndividualSeriesProgress | null = { ...record, remainingEpisodeCount: 8 };
-    const page = { viewerState: {}, details: { seasons: [], numberOfEpisodes: 5 },
+    const page = { viewerState: {}, details: { seasons: [{ seasonNumber: 1, episodeCount: 5 }], numberOfEpisodes: 5 },
       sections: { seasons: [], episodes: [], recentEpisodes: [] } };
     series.page = () => ({ ...page, viewerState: detail });
     series.progressRecord = () => saved;

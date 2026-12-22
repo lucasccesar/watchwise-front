@@ -161,7 +161,12 @@
               } @else if (!seriesPage.viewerState.dropped) {
                 <button class="movie-action-mark-watched series-action-mark-watched" type="button" [disabled]="actionPending()" (click)="openSeriesWatch($event)">
                   <app-check-icon [color]="'var(--color-text)'" />
-                  <span>{{ copy.markWatched }}<small>{{ watchedPercentage() }}% assistido · {{ formatNumber(watchedEpisodeCount(), 0) }} de {{ formatNumber(totalWatchedEpisodeCount(), 0) }}</small></span>
+                  <span>
+                    {{ copy.markWatched }}
+                    @if (totalWatchedEpisodeCount() > 0) {
+                      <small>{{ watchedPercentage() }}% assistido · {{ formatNumber(watchedEpisodeCount(), 0) }} de {{ formatNumber(totalWatchedEpisodeCount(), 0) }}</small>
+                    }
+                  </span>
                 </button>
               }
               @if (!seriesIsWatched(seriesPage) && (watchedEpisodeCount() > 0 || seriesPage.viewerState.dropped)) { <ng-container [ngTemplateOutlet]="seriesWatchedMenu" /> }
