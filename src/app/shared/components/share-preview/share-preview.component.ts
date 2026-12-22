@@ -772,23 +772,19 @@ export class SharePreviewComponent implements OnDestroy {
     if (svgDocument.querySelector('parsererror')) throw new Error('invalid-svg');
 
     const svg = new XMLSerializer().serializeToString(svgDocument.documentElement);
-    const objectUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
-    try {
-      const image = this.document.createElement('img');
-      image.src = objectUrl;
-      await image.decode();
-      const canvas = this.document.createElement('canvas');
-      canvas.width = 1080;
-      canvas.height = 1920;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('canvas-unavailable');
-      context.drawImage(image, 0, 0);
-      return await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('image-encode-failed')), 'image/png');
-      });
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
+    const image = this.document.createElement('img');
+    // Use a data URL for the self-contained SVG so older browsers can rasterize its foreignObject.
+    image.src = await this.blobAsDataUrl(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    await image.decode();
+    const canvas = this.document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('canvas-unavailable');
+    context.drawImage(image, 0, 0);
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('image-encode-failed')), 'image/png');
+    });
   }
 
   private blobAsDataUrl(blob: Blob): Promise<string> {

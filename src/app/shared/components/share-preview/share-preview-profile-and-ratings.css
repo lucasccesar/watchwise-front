@@ -69,7 +69,7 @@
 }@media (max-width: 760px) {
   .share-layer.share-layer--ratings-map { align-items: center; padding: 24px; }
   .share-dialog.share-dialog--ratings-map { width: min(100%, 560px); max-height: calc(100dvh - 48px); overflow-y: auto; }
-  .profile-share-layout.ratings-map-share-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .profile-share-layout.ratings-map-share-layout { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
   .profile-share-preview.ratings-map-share-preview { width: min(324px, 100%); height: auto; min-height: 0; flex: 0 1 auto; aspect-ratio: 9 / 16; }
   .profile-share-controls.ratings-map-share-controls { gap: var(--space-5); }
 }@media (max-width: 600px) {
