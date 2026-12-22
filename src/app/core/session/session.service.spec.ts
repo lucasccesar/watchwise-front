@@ -124,4 +124,46 @@ describe('AuthSessionService restoration', () => {
     expect(service.user()).toEqual(next);
     expect(http.get.mock.calls).toEqual([[path], [path]]);
   });
+
+  it('preserves a new login when an earlier identity request completes', () => {
+    const { http, service } = setup();
+    const oldSession = new Subject<typeof user>();
+    http.get.mockReturnValue(oldSession);
+    service.ensureUser().subscribe();
+    const next = { ...user, id: 'new', username: 'new' };
+    service.setUser(next);
+    oldSession.next(user);
+    expect(service.user()).toEqual(next);
+  });
+
+  it('shares a pending refresh across callers and starts a fresh one after completion', () => {
+    const { http, service } = setup();
+    const response = new Subject<void>();
+    http.post.mockReturnValueOnce(response).mockReturnValueOnce(of(undefined));
+    const first = vi.fn();
+    const second = vi.fn();
+    service.refreshSession().subscribe(first);
+    service.refreshSession().subscribe(second);
+    expect(http.post).toHaveBeenCalledExactlyOnceWith('/api/v1/auth/refresh', null);
+    response.next();
+    response.complete();
+    expect(first).toHaveBeenCalledExactlyOnceWith(true);
+    expect(second).toHaveBeenCalledExactlyOnceWith(true);
+    service.refreshSession().subscribe(second);
+    expect(http.post).toHaveBeenCalledTimes(2);
+  });
+
+  it('can restore a newly confirmed session after a prior logout', () => {
+    const { http, service } = setup();
+    service.beginSignOut();
+    service.clear();
+    service.endSignOut();
+    const restored = vi.fn();
+    http.get.mockReturnValue(of(user));
+
+    service.resetSignedOut();
+    service.ensureUser().subscribe(restored);
+
+    expect(restored).toHaveBeenCalledExactlyOnceWith(user);
+  });
 });

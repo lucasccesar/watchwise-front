@@ -1,4 +1,5 @@
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Router,
   RouterLink,
@@ -7,8 +8,10 @@ import {
 } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthSessionService } from '../core/session/session.service';
+import { SessionLifecycleService } from '../core/session/session-lifecycle.service';
 import { AppShellStateService } from '../core/ui/app-shell-state.service';
 import { AuthApiService } from '../features/auth/data-access/auth-api.service';
+import { ImportProgressMonitorService } from '../features/imports/data-access/import-progress-monitor.service';
 import { HeaderSearchComponent } from '../features/search-content/components/header-search/header-search.component';
 import { HomeFooterComponent } from '../shared/components/home-footer/home-footer.component';
 import { messageCatalog } from '../shared/i18n/messages';
@@ -27,6 +30,8 @@ export class AuthenticatedLayoutComponent {
   protected readonly isSigningOut = signal(false);
   protected readonly shellState = inject(AppShellStateService);
   private readonly toasts = inject(ToastNotificationsService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly sessionLifecycle = inject(SessionLifecycleService);
 
   protected get currentViewer() {
     return this.shellState.viewer() ?? this.session.user();
@@ -55,7 +60,9 @@ export class AuthenticatedLayoutComponent {
     private readonly authApi: AuthApiService,
     private readonly session: AuthSessionService,
     private readonly router: Router,
-  ) {}
+  ) {
+    inject(ImportProgressMonitorService).start();
+  }
 
   protected toggleMenu(): void {
     this.closeAccountMenu();
@@ -93,16 +100,17 @@ export class AuthenticatedLayoutComponent {
     this.session.beginSignOut();
     this.authApi
       .logout()
-      .pipe(finalize(() => {
-        this.session.endSignOut();
-        this.isSigningOut.set(false);
-      }))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.session.endSignOut();
+          this.isSigningOut.set(false);
+        }),
+      )
       .subscribe({
         next: () => {
-          this.session.clear();
-          this.shellState.clearHomeState();
           this.closeAccountMenu();
-          void this.router.navigateByUrl('/login', { replaceUrl: true });
+          this.sessionLifecycle.clearAll({ navigateToLogin: true });
         },
         error: () => this.toasts.error(this.copy.signOutError),
       });

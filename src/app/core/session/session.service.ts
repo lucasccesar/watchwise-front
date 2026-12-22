@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
-import { Observable, Subject, catchError, defaultIfEmpty, finalize, of, shareReplay, switchMap, takeUntil, tap } from 'rxjs';
+import { Observable, Subject, catchError, defaultIfEmpty, finalize, map, of, shareReplay, switchMap, takeUntil, tap } from 'rxjs';
 import type { AuthenticatedUser } from '../../features/auth/data-access/auth-api.service';
 
 export interface SessionUser {
@@ -17,12 +17,15 @@ export interface SessionUser {
 }
 
 const SESSION_IDENTITY_URL = '/api/v1/users/me/session';
+const SESSION_REFRESH_URL = '/api/v1/auth/refresh';
 
 @Injectable({ providedIn: 'root' })
 export class AuthSessionService {
   private readonly userState = signal<SessionUser | null>(null);
   private restoreRequest: Observable<SessionUser | null> | null = null;
-  private readonly discardRestore = new Subject<void>();
+  private refreshRequest: Observable<boolean> | null = null;
+  private readonly discardRequests = new Subject<void>();
+  private sessionRevision = 0;
   private signingOut = false;
   private signedOut = false;
 
@@ -30,9 +33,22 @@ export class AuthSessionService {
 
   constructor(private readonly http: HttpClient) {}
 
+  get revision(): number {
+    return this.sessionRevision;
+  }
+
+  canRenew(revision: number): boolean {
+    return revision === this.sessionRevision && !this.signingOut && !this.signedOut;
+  }
+
   setUser(user: AuthenticatedUser): void {
     this.signedOut = false;
     this.userState.set(user);
+    this.invalidateRequests();
+  }
+
+  resetSignedOut(): void {
+    this.signedOut = false;
   }
 
   updateUser(user: SessionUser): void {
@@ -43,7 +59,7 @@ export class AuthSessionService {
 
   beginSignOut(): void {
     this.signingOut = true;
-    this.discardRestore.next();
+    this.invalidateRequests();
   }
 
   endSignOut(): void {
@@ -52,8 +68,26 @@ export class AuthSessionService {
 
   clear(): void {
     this.signedOut ||= this.signingOut;
-    this.discardRestore.next();
     this.userState.set(null);
+    this.invalidateRequests();
+  }
+
+  refreshSession(): Observable<boolean> {
+    if (!this.canRenew(this.revision)) return of(false);
+    if (!this.refreshRequest) {
+      const request = this.http.post<void>(SESSION_REFRESH_URL, null).pipe(
+        map(() => true),
+        catchError(() => of(false)),
+        takeUntil(this.discardRequests),
+        defaultIfEmpty(false),
+        finalize(() => {
+          if (this.refreshRequest === request) this.refreshRequest = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+      this.refreshRequest = request;
+    }
+    return this.refreshRequest;
   }
 
   ensureUser(): Observable<SessionUser | null> {
@@ -69,7 +103,7 @@ export class AuthSessionService {
     }
 
     const request = this.fetchCurrentUser().pipe(
-      takeUntil(this.discardRestore),
+      takeUntil(this.discardRequests),
       defaultIfEmpty(null),
       finalize(() => {
         if (this.restoreRequest === request) {
@@ -88,12 +122,19 @@ export class AuthSessionService {
         if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
           return of(null);
         }
-        return this.http.post<void>('/api/v1/auth/refresh', null).pipe(
-          switchMap(() => this.http.get<SessionUser>(SESSION_IDENTITY_URL)),
+        return this.refreshSession().pipe(
+          switchMap((refreshed) => refreshed ? this.http.get<SessionUser>(SESSION_IDENTITY_URL) : of(null)),
           catchError(() => of(null)),
         );
       }),
       tap((user) => this.userState.set(user)),
     );
+  }
+
+  private invalidateRequests(): void {
+    this.sessionRevision += 1;
+    this.restoreRequest = null;
+    this.refreshRequest = null;
+    this.discardRequests.next();
   }
 }

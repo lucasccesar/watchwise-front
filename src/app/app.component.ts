@@ -1,10 +1,10 @@
 import { Component, HostListener, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { NavigationStart, Router, RouterOutlet, RoutesRecognized, TitleStrategy } from '@angular/router';
 import { ConfirmationDialogComponent } from './shared/components/confirmation-dialog/confirmation-dialog.component';
 import { ToastNotificationsComponent } from './shared/components/toast-notifications/toast-notifications.component';
 import { ImportProgressPopupComponent } from './features/imports/components/import-progress-popup/import-progress-popup.component';
-import { ImportProgressMonitorService } from './features/imports/data-access/import-progress-monitor.service';
 
 @Component({
   imports: [RouterOutlet, ToastNotificationsComponent, ConfirmationDialogComponent, ImportProgressPopupComponent],
@@ -16,11 +16,9 @@ export class AppComponent {
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly titleStrategy = inject(TitleStrategy);
-  private readonly importMonitor = inject(ImportProgressMonitorService);
 
   constructor() {
-    this.importMonitor.start();
-    this.router.events.subscribe((event) => {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.title.setTitle('Watchwise');
       } else if (event instanceof RoutesRecognized) {
