@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { ListsApiService } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService } from '../../../picks/data-access/picks-api.service';
@@ -25,6 +26,7 @@ function createProfilePage(summary: Record<string, unknown>) {
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { paramMap: NEVER, data: NEVER, snapshot: { paramMap: { get: () => null } } } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: Router, useValue: {} },
     { provide: ProfileApiService, useValue: profileApi },
     { provide: DiaryApiService, useValue: diaryApi },

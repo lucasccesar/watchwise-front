@@ -1070,6 +1070,15 @@ export const messageCatalog = {
       reorderError: 'Não foi possível atualizar a ordem das listas.',
       close: 'Fechar',
     },
+    connectionsPage: {
+      backToProfile: 'Voltar ao perfil',
+      emptyFollowers: 'Ainda não há seguidores',
+      emptyFollowersDescription: 'Quando alguém seguir este perfil, aparecerá aqui.',
+      emptyOwnFollowing: 'Você ainda não segue ninguém',
+      emptyOwnFollowingDescription: 'As pessoas que você seguir aparecerão aqui.',
+      emptyOtherFollowing: '@{username} ainda não segue ninguém',
+      emptyOtherFollowingDescription: 'As pessoas que @{username} seguir aparecerão aqui.',
+    },
     profilePage: {
       myEpisodeRatings: 'Notas de {name}',
       communityEpisodeRatings: 'Médias da comunidade',
@@ -2525,6 +2534,15 @@ export const messageCatalog = {
       selected: 'Added titles',
       reorderError: 'Could not update the list order.',
       close: 'Close',
+    },
+    connectionsPage: {
+      backToProfile: 'Back to profile',
+      emptyFollowers: 'No followers yet',
+      emptyFollowersDescription: 'People who follow this profile will appear here.',
+      emptyOwnFollowing: 'You’re not following anyone yet',
+      emptyOwnFollowingDescription: 'People you follow will appear here.',
+      emptyOtherFollowing: '@{username} isn’t following anyone yet',
+      emptyOtherFollowingDescription: 'People @{username} follows will appear here.',
     },
     profilePage: {
       myEpisodeRatings: "{name}'s ratings",

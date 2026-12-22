@@ -6,6 +6,7 @@ import { createQueryNavigation } from '../../../../shared/testing/query-navigati
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { HomeApiService } from '../../../home/data-access/home-api.service';
@@ -35,6 +36,7 @@ function setup(mode: 'watchlist' | 'profile', response = of(view(rawGenres))) {
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { paramMap: NEVER, data: NEVER, queryParamMap: navigation.queryParamMap } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: Router, useValue: navigation },
     { provide: ToastNotificationsService, useValue: toast },
     { provide: ConfirmationDialogService, useValue: {} },

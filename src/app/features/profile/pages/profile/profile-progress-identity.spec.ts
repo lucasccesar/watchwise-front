@@ -6,6 +6,7 @@ import { BehaviorSubject, firstValueFrom, of, Subject, throwError, type Observab
 import { describe, expect, it, vi } from 'vitest';
 import { authenticatedGuard } from '../../../../core/session/authenticated.guard';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
@@ -76,6 +77,7 @@ function harness(options: {
     { provide: Router, useValue: { parseUrl: (url: string) => ({ url }) } },
     { provide: DestroyRef, useValue: { onDestroy: () => () => undefined } },
     { provide: AuthSessionService, useValue: session },
+    { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: SearchApiService, useValue: new SearchApiService(http) },
     { provide: ProfileApiService, useValue: new ProfileApiService(http) },
     { provide: DiaryApiService, useValue: new DiaryApiService(http) },

@@ -1,7 +1,7 @@
 <main class="connections-page">
   <div class="connections-content">
-    <a class="connections-back" routerLink="/settings">
-      <span aria-hidden="true">←</span> Configurações
+    <a class="connections-back" [routerLink]="profileBackRoute()">
+      <span aria-hidden="true">←</span> {{ copy.backToProfile }}
     </a>
 
     <header class="connections-heading">
@@ -80,8 +80,8 @@
       } @else {
         <div class="connections-empty ww-empty-panel ww-empty-panel--page">
           <span class="connections-empty-icon" aria-hidden="true">◎</span>
-          <h2>{{ mode() === 'followers' ? 'Ainda não há seguidores' : 'Você ainda não segue ninguém' }}</h2>
-          <p>{{ mode() === 'followers' ? 'Quando alguém seguir este perfil, aparecerá aqui.' : 'As pessoas que você seguir aparecerão aqui.' }}</p>
+          <h2>{{ emptyTitle() }}</h2>
+          <p>{{ emptyDescription() }}</p>
         </div>
       }
     }

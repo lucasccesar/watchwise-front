@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, type ParamMap } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, combineLatest, of } from 'rxjs';
@@ -13,6 +13,7 @@ import { SearchApiService } from '../../../search-content/data-access/search-api
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
+import { messageCatalog } from '../../../../shared/i18n/messages';
 
 type ConnectionsMode = 'followers' | 'following';
 
@@ -20,6 +21,7 @@ type ConnectionsMode = 'followers' | 'following';
   selector: 'app-profile-connections',
   standalone: true,
   imports: [RouterLink, PageSkeletonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './connections.component.html',
   styleUrl: './connections.component.css',
 })
@@ -36,16 +38,28 @@ export class ConnectionsComponent {
   private routeKey: string | null = null;
   private requestedPage = 1;
 
+  protected readonly copy = messageCatalog['pt-BR'].connectionsPage;
   protected readonly mode = signal<ConnectionsMode>('followers');
   protected readonly username = signal('');
   protected readonly page = signal<ContentPageResult<FollowingUser> | null>(null);
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly unfollowingId = signal<string | null>(null);
   protected readonly errorMessage = signal('');
-  protected readonly canUnfollow = computed(() =>
-    this.mode() === 'following'
-      && this.session.user()?.username.toLocaleLowerCase('pt-BR') === this.username().toLocaleLowerCase('pt-BR'),
+  protected readonly isOwnProfile = computed(() =>
+    this.session.user()?.username.toLocaleLowerCase('pt-BR') === this.username().toLocaleLowerCase('pt-BR'),
   );
+  protected readonly profileBackRoute = computed(() => this.username() ? ['/users', this.username()] : ['/home']);
+  protected readonly canUnfollow = computed(() => this.mode() === 'following' && this.isOwnProfile());
+  protected readonly emptyTitle = computed(() => {
+    if (this.mode() === 'followers') return this.copy.emptyFollowers;
+    if (this.isOwnProfile()) return this.copy.emptyOwnFollowing;
+    return this.copy.emptyOtherFollowing.replace('{username}', this.username());
+  });
+  protected readonly emptyDescription = computed(() => {
+    if (this.mode() === 'followers') return this.copy.emptyFollowersDescription;
+    if (this.isOwnProfile()) return this.copy.emptyOwnFollowingDescription;
+    return this.copy.emptyOtherFollowingDescription.replace('{username}', this.username());
+  });
 
   constructor() {
     this.pageRequests
@@ -125,6 +139,10 @@ export class ConnectionsComponent {
         const current = this.page();
         this.unfollowingId.set(null);
         if (!current || !this.canUnfollow()) return;
+        if (current.hasNext || current.page !== this.requestedPage || !current.content.some(entry => entry.id === user.id)) {
+          this.requestPage(this.requestedPage);
+          return;
+        }
         if (current.content.length === 1 && current.page > 1) {
           this.goToPage(current.page - 1);
           return;

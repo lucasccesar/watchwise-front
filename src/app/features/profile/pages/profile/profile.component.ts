@@ -21,6 +21,7 @@ import { combineLatest, firstValueFrom, forkJoin, merge, Observable, of, Subject
 import { catchError, map } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { DiaryApiService, DiaryRecord, DiaryRecordPage, DiarySortBy, ProgressSortBy, SeriesInProgressPage, SeriesInProgressRecord } from '../../../diary/data-access/diary-api.service';
 import { ListItemType, ListsApiService, UserListCard, UserListCardPage } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService, UserPickPreviewPage } from '../../../picks/data-access/picks-api.service';
@@ -44,6 +45,7 @@ import { movieMessages } from '../../../content/i18n/movie.messages';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating, type RatingSource } from '../../../../shared/utils/community-rating';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
+import { toLocalDateKey } from '../../../../shared/utils/date';
 import { WatchLogDialogComponent, WatchLogSubmission } from '../../../../shared/components/watch-log-dialog/watch-log-dialog.component';
 import { RatingDialogComponent, type RatingDialogCompanion, type RatingDialogLabels, type RatingDialogSubmission, type RatingDialogValue } from '../../../../shared/components/rating-dialog/rating-dialog.component';
 import { SeriesBulkWatchDialogComponent, type SeriesBulkWatchSubmission } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
@@ -172,20 +174,21 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     if (!profile) return;
 
     const userId = profile.id;
+    const isCurrent = this.captureProfileContext();
     this.profileShareVariants.update((variants) => ({
       ...variants,
       [type]: { status: 'loading', items: [], recentItems: [] },
     }));
-    this.profileApi.getSummary(userId, type === 'MOVIE' ? 'MOVIE' : 'EPISODE').subscribe({
+    this.profileApi.getSummary(userId, type === 'MOVIE' ? 'MOVIE' : 'EPISODE').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (summary) => {
-        if (this.profile()?.id !== userId) return;
+        if (!isCurrent()) return;
         this.profileShareVariants.update((variants) => ({
           ...variants,
           [type]: this.profileShareVariantFor(summary, type),
         }));
       },
-      error: () => {
-        if (this.profile()?.id !== userId) return;
+      error: (error: unknown) => {
+        if (!isCurrent() || this.handleSessionError(error)) return;
         this.profileShareVariants.update((variants) => ({
           ...variants,
           [type]: { status: 'error', items: [], recentItems: [] },
@@ -277,6 +280,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   private profileLookupRequest?: Subscription;
   private profileHeaderRequest?: Subscription;
   private profileOverviewRequest?: Subscription;
+  private episodeStillsRequest?: Subscription;
   protected readonly lists = signal<UserListCardPage | null>(null);
   protected readonly listItemType = signal<ListItemType | null>(null);
   protected readonly listSort = signal<ProfileListSort>('');
@@ -656,6 +660,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly session = inject(AuthSessionService);
+  private readonly lifecycle = inject(SessionLifecycleService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchApi = inject(SearchApiService);
   private readonly topFiveSearchRequests = new Subject<TopFiveSearchRequest | null>();
@@ -702,7 +707,16 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
           return;
         }
 
-        if (this.applyProfileQueryState(query)) this.loadSectionData();
+        const previousPage = this.currentPage();
+        const previousSort = this.progressSort();
+        const previousDirection = this.progressDirection();
+        const previousMode = this.mode();
+        if (!this.applyProfileQueryState(query)) return;
+        if (section === 'progress' && this.currentPage() !== previousPage
+            && this.progressSort() === previousSort && this.progressDirection() === previousDirection && this.mode() === previousMode) {
+          this.progressPageLoading.set(true);
+        }
+        this.loadSectionData();
       });
   }
 
@@ -738,7 +752,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     this.collapsedHistoryDays.set(new Set());
     this.mode.set(this.defaultProfileMode(section));
     this.currentPage.set(1);
-    this.selectedMonth.set(new Date().toISOString().slice(0, 7));
+    this.selectedMonth.set(toLocalDateKey().slice(0, 7));
     this.selectedYear.set(new Date().getFullYear());
   }
 
@@ -799,7 +813,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     this.watchlistDirection.set(watchlistDirection === 'ASC' ? 'ASC' : 'DESC');
 
     const month = value('month');
-    this.selectedMonth.set(month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : new Date().toISOString().slice(0, 7));
+    this.selectedMonth.set(month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : toLocalDateKey().slice(0, 7));
     const year = Number(value('year'));
     this.selectedYear.set(Number.isInteger(year) && year >= 1900 && year <= 9999 ? year : new Date().getFullYear());
     this.mapRatingMode.set(value('mapRatingMode') === 'COMMUNITY' ? 'COMMUNITY' : 'PERSONAL');
@@ -817,6 +831,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   }
 
   private profileQueryParams(): Record<string, string | number | null> {
+    const section = this.section();
     const defaultMode = this.defaultProfileMode();
     return {
       page: this.currentPage() > 1 ? this.currentPage() : null,
@@ -837,9 +852,9 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
       watchlistStatus: this.watchlistStatus() === 'ALL' ? null : this.watchlistStatus(),
       watchlistSort: this.watchlistSort() === 'DATE_ADDED' ? null : this.watchlistSort(),
       watchlistDirection: this.watchlistDirection() === 'DESC' ? null : this.watchlistDirection(),
-      month: this.selectedMonth(),
-      year: this.selectedYear(),
-      mapRatingMode: this.mapRatingMode() === 'PERSONAL' ? null : this.mapRatingMode(),
+      month: section === 'month-in-review' && this.selectedMonth() !== toLocalDateKey().slice(0, 7) ? this.selectedMonth() : null,
+      year: section === 'year-in-review' && this.selectedYear() !== new Date().getFullYear() ? this.selectedYear() : null,
+      mapRatingMode: section === 'episode-ratings-map-show' && this.mapRatingMode() !== 'PERSONAL' ? this.mapRatingMode() : null,
     };
   }
 
@@ -865,6 +880,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     this.profileLookupRequest?.unsubscribe();
     this.profileHeaderRequest?.unsubscribe();
     this.profileOverviewRequest?.unsubscribe();
+    this.episodeStillsRequest?.unsubscribe();
     this.sectionRequest?.unsubscribe();
     this.profileGenreLabelChanges?.unsubscribe();
     this.profileGenreLabelObserver?.disconnect();
@@ -1341,14 +1357,17 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
 
   private dropProgressSeries(seriesTmdbId: string): void {
     if (this.savingProgressSeriesId()) return;
+    const isCurrent = this.captureProfileContext();
     this.savingProgressSeriesId.set(seriesTmdbId);
-    this.contentApi.markSeriesDropped(seriesTmdbId).subscribe({
+    this.contentApi.markSeriesDropped(seriesTmdbId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        if (!isCurrent()) return;
         this.savingProgressSeriesId.set(null);
         this.loadSectionData(true);
         this.toasts.success(this.homeCopy.seriesDropped);
       },
       error: (error: unknown) => {
+        if (!isCurrent()) return;
         this.savingProgressSeriesId.set(null);
         this.handleProfileActionError(error);
       },
@@ -1770,9 +1789,11 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
       }, selection.event);
     };
     if (selection.action.id === 'share-review' && entry.contentType === 'SERIES' && !review && seriesPassNumber !== null) {
+      const isCurrent = this.captureProfileContext();
       this.findProfileContentReviewForPass(entry.content.id, 'SERIES', seriesPassNumber, 1, this.profile()?.id)
-        .pipe(catchError(() => of(null)))
+        .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
         .subscribe((loadedReview) => {
+          if (!isCurrent()) return;
           if (loadedReview) this.openShareReviewDialog(this.shareReviewModelForDiaryEntry(loadedReview, true), selection.event);
           else openShareWithoutReview();
         });
@@ -1845,9 +1866,11 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
         this.openShareReviewDialog(this.shareReviewModelForDiaryEntry(review, true), selection.event);
         return;
       }
+      const isCurrent = this.captureProfileContext();
       this.findProfileContentReviewForPass(entry.contentId, 'SERIES', entry.lastWatchNumber)
-        .pipe(catchError(() => of(null)))
+        .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
         .subscribe((loadedReview) => {
+          if (!isCurrent()) return;
           if (loadedReview) this.openShareReviewDialog(this.shareReviewModelForDiaryEntry(loadedReview, true), selection.event);
           else fallback();
         });
@@ -2036,9 +2059,10 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     const passReview = target.viewerState.lastWatchNumber !== null
       ? this.findProfileContentReviewForPass(target.contentId, target.type, target.viewerState.lastWatchNumber).pipe(catchError(() => of(null)))
       : of(null);
-    forkJoin({ rating: this.contentApi.getMyContentRating(target.contentId), review: passReview }).subscribe({
+    const isCurrent = this.captureProfileContext();
+    forkJoin({ rating: this.contentApi.getMyContentRating(target.contentId), review: passReview }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ rating, review }) => {
-        if (this.profileRatingTarget() !== target) return;
+        if (!isCurrent() || this.profileRatingTarget() !== target) return;
         this.profileRatingLoading.set(false);
         const reviewId = review?.id ?? target.reviewId ?? null;
         const reviewComment = review?.comment ?? target.viewerState.myReview ?? null;
@@ -2060,7 +2084,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
         });
       },
       error: (error: unknown) => {
-        if (this.profileRatingTarget() !== target) return;
+        if (!isCurrent() || this.profileRatingTarget() !== target) return;
         this.profileRatingLoading.set(false);
         this.handleProfileActionError(error);
         this.profileRatingLoadError.set(this.copy.ratingVersionUnavailable);
@@ -2169,9 +2193,11 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
       request = this.contentApi.createBulkSeriesDiaryEntry({ content: { type: 'SEASON', seriesTmdbId: target.seriesTmdbId, seasonNumber: target.seasonNumber }, watchedDate: submission.watchedDate }, crypto.randomUUID());
     }
     if (!request) return;
+    const isCurrent = this.captureProfileContext();
     this.profileWatchSaving.set(true);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        if (!isCurrent()) return;
         this.profileWatchSaving.set(false);
         this.profileWatchTarget.set(null);
         this.profilePostWatchOpener.set(this.profileWatchOpener());
@@ -2180,6 +2206,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
         this.loadSectionData(true);
       },
       error: (error: unknown) => {
+        if (!isCurrent()) return;
         this.profileWatchSaving.set(false);
         this.handleProfileActionError(error);
       },
@@ -2271,9 +2298,11 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
       request = this.contentApi.createBulkSeriesDiaryEntry({ content: { type: 'SEASON', seriesTmdbId: target.seriesTmdbId, seasonNumber: target.seasonNumber }, watchedDate }, crypto.randomUUID());
     }
     if (!request) return;
+    const isCurrent = this.captureProfileContext();
     this.profileWatchSaving.set(true);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        if (!isCurrent()) return;
         this.profileWatchSaving.set(false);
         this.closeProfileWatchDialog();
         this.toasts.success(this.profileWatchIsRewatch()
@@ -2282,6 +2311,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
         this.loadSectionData(true);
       },
       error: (error: unknown) => {
+        if (!isCurrent()) return;
         this.profileWatchSaving.set(false);
         this.handleProfileActionError(error);
       },
@@ -2309,9 +2339,11 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     }
     const request = this.createProfileRatingRequest(target, submission);
     if (!request) return;
+    const isCurrent = this.captureProfileContext();
     this.profileRatingSaving.set(true);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
+        if (!isCurrent()) return;
         this.profileRatingSaving.set(false);
         this.closeProfileRatingDialog();
         this.toasts.success(this.homeCopy.ratingSaved);
@@ -2319,6 +2351,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
         this.loadSectionData(true);
       },
       error: (error: unknown) => {
+        if (!isCurrent()) return;
         this.profileRatingSaving.set(false);
         if (error instanceof HttpErrorResponse && error.status === 409
           && (target.type === 'SERIES' || target.type === 'SEASON')) {
@@ -2383,11 +2416,12 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     const removeContentRating = target?.type === 'SERIES' || target?.type === 'SEASON';
     const diaryEntryId = target?.diaryEntryId || target?.viewerState.latestDiaryEntryId;
     if (!target || !this.canRemoveProfileRating(target) || this.profileRatingSaving()) return;
+    const isCurrent = this.captureProfileContext();
     const confirmed = await this.confirmation.requestConfirmation({
       message: removeContentRating ? movieMessages['pt-BR'].removeRatingConfirm : movieMessages['pt-BR'].removeWatchConfirm,
       confirmLabel: removeContentRating ? movieMessages['pt-BR'].removeRating : movieMessages['pt-BR'].removeWatch,
     });
-    if (!confirmed || this.profileRatingSaving()) return;
+    if (!confirmed || !isCurrent() || this.profileRatingTarget() !== target || this.profileRatingSaving()) return;
     this.profileRatingSaving.set(true);
     const request = removeContentRating && target.contentId
       ? this.contentApi.deleteMyContentRating(target.contentId)
@@ -2396,14 +2430,16 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
       this.profileRatingSaving.set(false);
       return;
     }
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        if (!isCurrent()) return;
         this.profileRatingSaving.set(false);
         this.closeProfileRatingDialog();
         this.toasts.success(removeContentRating ? movieMessages['pt-BR'].ratingRemoved : movieMessages['pt-BR'].removed);
         this.loadSectionData(true);
       },
       error: (error: unknown) => {
+        if (!isCurrent()) return;
         this.profileRatingSaving.set(false);
         this.handleProfileActionError(error);
       },
@@ -2511,11 +2547,20 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   }
 
   private handleProfileActionError(error: unknown): void {
-    if ((error as { status?: number })?.status === 401) {
-      void this.router.navigateByUrl('/login');
-      return;
-    }
+    if (this.handleSessionError(error)) return;
     this.toasts.error(this.homeCopy.genericError);
+  }
+
+  private handleSessionError(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
+    this.lifecycle.clearAll({ navigateToLogin: true });
+    return true;
+  }
+
+  private captureProfileContext(): () => boolean {
+    const version = this.profileLoadVersion;
+    const id = this.profile()?.id ?? this.foundUser()?.id;
+    return () => version === this.profileLoadVersion && id === (this.profile()?.id ?? this.foundUser()?.id);
   }
 
   private localToday(): string {
@@ -2535,9 +2580,11 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     const userId = this.profile()?.id ?? this.foundUser()?.id;
     if (!userId || this.followBusy() || this.followState() === 'SELF') return;
     const following = !this.isFollowing();
+    const isCurrent = this.captureProfileContext();
     this.followBusy.set(true);
-    this.profileApi.setFollow(userId, following).subscribe({
+    this.profileApi.setFollow(userId, following).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result: unknown) => {
+        if (!isCurrent()) return;
         const status = typeof result === 'object' && result !== null && 'status' in result
           ? String((result as { status: unknown }).status)
           : '';
@@ -2554,9 +2601,10 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
         } : user);
         this.followBusy.set(false);
       },
-      error: () => {
-        this.toasts.error(this.copy.loadError);
+      error: (error: unknown) => {
+        if (!isCurrent()) return;
         this.followBusy.set(false);
+        if (!this.handleSessionError(error)) this.toasts.error(this.copy.loadError);
       },
     });
   }
@@ -2982,6 +3030,16 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     this.sectionRequest = undefined;
     this.profileHeaderRequest?.unsubscribe();
     this.profileOverviewRequest?.unsubscribe();
+    this.episodeStillsRequest?.unsubscribe();
+    this.followBusy.set(false);
+    this.savingProgressSeriesId.set(null);
+    this.profileWatchSaving.set(false);
+    this.profileWatchTarget.set(null);
+    this.profilePostWatchRatingTarget.set(null);
+    this.profileRatingSaving.set(false);
+    this.profileRatingTarget.set(null);
+    this.shareReviewDialogModel.set(null);
+    this.sharePreviewOpen.set(false);
     const username = this.username().replace(/^@/, '');
     if (!username) {
       this.status.set('error');
@@ -3195,13 +3253,17 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
 
     if (section === 'progress') {
       this.progressLoading.set(this.progress() === null);
-      this.diaryApi.getSeriesInProgress(userId, {
+      const isCurrent = this.captureProfileContext();
+      const progressRequest = new Subscription();
+      this.sectionRequest = progressRequest;
+      progressRequest.add(this.diaryApi.getSeriesInProgress(userId, {
         page: this.currentPage(),
         size: this.progressPageSize,
         sortBy: this.progressSort(),
         direction: this.progressDirection(),
-      }).subscribe({
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (data) => {
+          if (!isCurrent() || this.sectionRequest !== progressRequest) return;
           const lastPage = Math.max(1, data.totalPages);
           if (data.page > lastPage) {
             this.currentPage.set(lastPage);
@@ -3218,12 +3280,13 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
           this.expandedProgress.set(new Set(retained));
         },
         error: (error: unknown) => {
+          if (!isCurrent() || this.sectionRequest !== progressRequest) return;
           this.progressLoading.set(false);
           this.progressPageLoading.set(false);
           if (preserveExisting) this.handleProfileActionError(error);
           else this.handleError(error);
         },
-      });
+      }));
       return;
     }
     if (section === 'history' || section === 'reviews') {
@@ -3454,6 +3517,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   }
 
   private resetSectionData(): void {
+    this.episodeStillsRequest?.unsubscribe();
     this.summary.set(null);
     this.latestMovieReviewBackdropPath.set(undefined);
     this.recentMovieEntries.set([]);
@@ -3482,6 +3546,8 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   }
 
   private loadEpisodeStillPaths(entries: readonly DiaryRecord[]): void {
+    this.episodeStillsRequest?.unsubscribe();
+    const isCurrent = this.captureProfileContext();
     const latestEpisodes = entries.slice(0, 4);
     const seasons = new Map<string, { seriesTmdbId: string; seasonNumber: number }>();
     for (const entry of latestEpisodes) {
@@ -3493,9 +3559,10 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     const requests = [...seasons.entries()].map(([key, season]) => this.contentApi
       .getSeasonEpisodes(season.seriesTmdbId, season.seasonNumber)
       .pipe(map((episodes) => [key, episodes] as const), catchError(() => of([key, []] as const))));
-    forkJoin(requests)
+    this.episodeStillsRequest = forkJoin(requests)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((seasonEpisodes) => {
+        if (!isCurrent() || this.mode() !== 'EPISODE') return;
         const paths: Record<string, string> = {};
         for (const entry of latestEpisodes) {
           const episodeKey = this.episodeKey(entry);
@@ -3519,5 +3586,6 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
 
   private handleError(error: unknown): void {
     this.status.set(error instanceof HttpErrorResponse && error.status === 403 ? 'private' : 'error');
+    this.handleSessionError(error);
   }
 }

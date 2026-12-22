@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { ListsApiService } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService } from '../../../picks/data-access/picks-api.service';
@@ -24,9 +25,11 @@ function createProfilePage(summary: Record<string, unknown>) {
   };
   const searchApi = { search: vi.fn().mockReturnValue(NEVER) };
   const profileApi = { getHeader: vi.fn(), getUser: vi.fn(), setFollow: vi.fn(), getSummary: vi.fn().mockReturnValue(of(summary)) };
+  const lifecycle = { clearAll: vi.fn() };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { paramMap: NEVER, data: NEVER, snapshot: { paramMap: { get: () => null } } } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    { provide: SessionLifecycleService, useValue: lifecycle },
     { provide: Router, useValue: {} },
     { provide: ProfileApiService, useValue: profileApi },
     { provide: DiaryApiService, useValue: diaryApi },
@@ -39,7 +42,7 @@ function createProfilePage(summary: Record<string, unknown>) {
     { provide: ConfirmationDialogService, useValue: {} },
   ] });
   const page = runInInjectionContext(injector, () => new ProfileComponent()) as any;
-  return { page, diaryApi, profileApi, searchApi };
+  return { page, diaryApi, profileApi, searchApi, lifecycle };
 }
 
 describe('Profile overview header', () => {
@@ -53,6 +56,25 @@ describe('Profile overview header', () => {
     page.username.set(username);
     page.loadProfile();
   }
+
+  it('ignores a stale follow response for a different profile', () => {
+    const { page, profileApi } = createProfilePage({});
+    const pending = new Subject<{ status: string }>();
+    profileApi.setFollow.mockReturnValue(pending);
+    page.profile.set({ id: 'user-a', username: 'alice' });
+    page.follow();
+    page.profile.set({ id: 'user-b', username: 'bob', followersCount: 8 });
+    pending.next({ status: 'ACCEPTED' });
+    expect(page.followState()).toBe('NOT_FOLLOWING');
+    expect(page.profile().followersCount).toBe(8);
+  });
+
+  it('ends the session when a profile read returns 401', () => {
+    const { page, profileApi, lifecycle } = createProfilePage({});
+    profileApi.getHeader.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    open(page);
+    expect(lifecycle.clearAll).toHaveBeenCalledWith({ navigateToLogin: true });
+  });
 
   it('waits for the single header before requesting the movie overview', () => {
     const { page, profileApi, diaryApi, searchApi } = createProfilePage({});

@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
+import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
@@ -32,7 +33,7 @@ function createPage(section: string, seriesTmdbId: string | undefined = undefine
     getAllTimeStats: read(),
   };
   const picksApi = { getUserPicks: read() };
-  const diaryApi = { getDiaryPage: read() };
+  const diaryApi = { getDiaryPage: read(), getSeriesInProgress: read() };
   const watchlistApi = { getView: read() };
   const listsApi = { getUserListsView: read() };
   const denied = new Set<string>();
@@ -46,6 +47,7 @@ function createPage(section: string, seriesTmdbId: string | undefined = undefine
     }},
     { provide: Router, useValue: {} },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
     { provide: ProfileApiService, useValue: profileApi },
     { provide: DiaryApiService, useValue: diaryApi },
     { provide: ListsApiService, useValue: listsApi },
@@ -62,6 +64,15 @@ function createPage(section: string, seriesTmdbId: string | undefined = undefine
 }
 
 describe('Profile section requests', () => {
+  it('cancels the previous progress page and omits retrospective query parameters', () => {
+    const { page, pending } = createPage('progress');
+    page.currentPage.set(2);
+    page.loadSection('alice');
+    expect(pending).toHaveLength(2);
+    expect(pending[0].observed).toBe(false);
+    expect(page.profileQueryParams()).toMatchObject({ page: 2, month: null, year: null });
+  });
+
   it('uses the USER default sort and rejects MY-only sort values', () => {
     const { page, listsApi, open } = createPage('lists');
     expect(listsApi.getUserListsView).toHaveBeenLastCalledWith('alice', expect.not.objectContaining({
