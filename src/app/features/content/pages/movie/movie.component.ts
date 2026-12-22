@@ -3,12 +3,10 @@ import { DOCUMENT } from '@angular/common';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
-  ElementRef,
   HostListener,
   OnDestroy,
   OnInit,
   Renderer2,
-  ViewChild,
   computed,
   inject,
   signal,
@@ -50,7 +48,7 @@ import { ShareReviewDialogComponent, ShareReviewDialogModel } from '../../../../
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
 import { ContentPosterPickerComponent } from '../../../../shared/components/content-poster-picker/content-poster-picker.component';
 import { ToastNotificationsService, ToastNotificationType } from '../../../../shared/components/toast-notifications/toast-notifications.service';
-import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
+import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
@@ -70,7 +68,7 @@ type WatchForm = FormGroup<{
 @Component({
   selector: 'app-movie-content',
   standalone: true,
-  imports: [ReactiveFormsModule, NgTemplateOutlet, PageSkeletonComponent, ContentListSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, CommentItemComponent, ModalScrollLockDirective, CheckIconComponent],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, PageSkeletonComponent, ContentListSkeletonComponent, ResponsiveBannerComponent, ShareReviewDialogComponent, ContentPosterPickerComponent, CommentItemComponent, ModalFocusDirective, CheckIconComponent],
   templateUrl: './movie.component.html',
   styleUrl: './movie.component.css',
 })
@@ -189,8 +187,6 @@ export class MovieComponent implements OnInit, OnDestroy {
   private readonly toasts = inject(ToastNotificationsService);
   private readonly confirmation = inject(ConfirmationDialogService);
 
-  @ViewChild('movieDialog')
-  private movieDialog?: ElementRef<HTMLElement>;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -423,7 +419,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.editingDiaryEntry.set(null);
     this.loadFollowing(1);
     this.dialog.set('watch');
-    queueMicrotask(() => this.movieDialog?.nativeElement.focus());
 
     if (editing && viewer?.latestDiaryEntryId) {
       this.loadDiaryEntryForEdit(viewer.latestDiaryEntryId);
@@ -538,7 +533,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.selectedVideoKey.set(this.page()?.details.videos[0]?.key ?? null);
     this.videoPlaying.set(false);
     this.dialog.set('videos');
-    queueMicrotask(() => this.movieDialog?.nativeElement.focus());
   }
 
   protected selectVideo(video: MovieVideo): void {
@@ -577,7 +571,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.captureDialogOpener(event, !keepMenuOpen);
     this.dialog.set('lists');
     this.loadUserLists(1);
-    queueMicrotask(() => this.movieDialog?.nativeElement.focus());
   }
 
   protected openListsFromMobileMenu(event: Event): void {
@@ -695,7 +688,6 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.watchDetailsReady.set(true);
     this.watchDetailsError.set('');
     this.dialog.set(null);
-    this.modalOpener?.focus();
     this.modalOpener = null;
     if (returnUrl) void this.router.navigateByUrl(returnUrl, { replaceUrl: true });
   }
@@ -1035,39 +1027,14 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.loadComments(1);
   }
 
-  @HostListener('document:keydown', ['$event'])
-  protected onDocumentKeydown(event: KeyboardEvent): void {
-    if (this.dialog() && event.key === 'Escape') {
-      event.preventDefault();
-      this.closeDialog();
-      return;
-    }
-    if (event.key === 'Escape') {
-      const menu = this.document.querySelector<HTMLDetailsElement>('.movie-mobile-more-actions[open]');
-      if (menu) {
-        menu.open = false;
-        menu.querySelector<HTMLElement>('summary')?.focus();
-        event.preventDefault();
-        return;
-      }
-    }
-    if (!this.dialog()) return;
-    if (event.key !== 'Tab') return;
-    const root = this.movieDialog?.nativeElement;
-    if (!root) return;
-    const focusable = Array.from(
-      root.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled])'),
-    );
-    if (!focusable.length) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  @HostListener('document:keydown.escape', ['$event'])
+  protected onDocumentKeydown(event: Event): void {
+    if (this.dialog() || event.defaultPrevented) return;
+    const menu = this.document.querySelector<HTMLDetailsElement>('.movie-mobile-more-actions[open]');
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector<HTMLElement>('summary')?.focus();
+    event.preventDefault();
   }
 
   @HostListener('document:click', ['$event'])

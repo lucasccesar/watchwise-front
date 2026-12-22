@@ -13,7 +13,6 @@ import { ResponsiveBannerComponent } from '../../../../shared/components/respons
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { DialogBackdropComponent } from '../../../../shared/components/dialog-backdrop/dialog-backdrop.component';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
-import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
 import { ContentPageResult, UserListDetailItem, UserListPickerOption } from '../../../content/data-access/content-api.service';
 import { WatchlistApiService, WatchlistCard, WatchlistContentType, WatchlistSort, WatchlistStatus, WatchlistView } from '../../data-access/watchlist-api.service';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
@@ -40,7 +39,7 @@ interface WatchlistCalendarDay {
 @Component({
   selector: 'app-watchlist',
   standalone: true,
-  imports: [DecimalPipe, RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, DialogBackdropComponent, ModalFocusDirective, ModalScrollLockDirective, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
+  imports: [DecimalPipe, RouterLink, ContentImageActionsComponent, ResponsiveBannerComponent, DialogBackdropComponent, ModalFocusDirective, CheckIconComponent, RatingDialogComponent, SeriesBulkWatchDialogComponent, PostWatchRatingFlowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './watchlist.component.html',
   styleUrl: './watchlist.component.css',
@@ -704,7 +703,6 @@ export class WatchlistComponent implements OnDestroy {
     if (this.busyListId()) return;
     this.listDialogCard.set(null);
     this.listPickerPosition.set(null);
-    this.listDialogOpener()?.focus();
     this.listDialogOpener.set(null);
     this.listRequests.unsubscribe();
     this.listRequests = new Subscription();
@@ -719,13 +717,6 @@ export class WatchlistComponent implements OnDestroy {
     if (!this.listDialogCard()) return;
     const target = event.target;
     if (target instanceof Element && target.closest('.watchlist-list-picker, .content-menu-anchor')) return;
-    this.closeListDialog();
-  }
-
-  @HostListener('document:keydown.escape', ['$event'])
-  protected closeListPickerOnEscape(event: Event): void {
-    if (!this.listDialogCard()) return;
-    event.stopPropagation();
     this.closeListDialog();
   }
 

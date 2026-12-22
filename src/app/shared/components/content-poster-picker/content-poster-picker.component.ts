@@ -5,13 +5,14 @@ import { ContentImageLanguageFilterComponent, ContentImageLanguageOption } from 
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
 import { tmdbImageUrl } from '../../utils/tmdb-image-url';
 import { buildContentImageLanguageOptions } from '../../utils/content-image-languages';
+import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 
 type PickerStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-content-poster-picker',
   standalone: true,
-  imports: [ContentImageLanguageFilterComponent],
+  imports: [ContentImageLanguageFilterComponent, ModalFocusDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './content-poster-picker.component.html',
   styleUrl: './content-poster-picker.component.css',
@@ -122,14 +123,6 @@ export class ContentPosterPickerComponent implements OnDestroy {
     this.closePicker();
   }
 
-  @HostListener('document:keydown.escape')
-  protected dismissOnEscape(): void {
-    if (!this.open()) return;
-    const trigger = this.trigger;
-    this.closePicker();
-    trigger?.focus();
-  }
-
   @HostListener('window:resize')
   @HostListener('window:scroll')
   protected reposition(): void {
@@ -141,7 +134,7 @@ export class ContentPosterPickerComponent implements OnDestroy {
     return `content-poster-options-${this.contentId}`;
   }
 
-  private closePicker(): void {
+  protected closePicker(): void {
     this.open.set(false);
     this.position.set(null);
     this.trigger = null;

@@ -22,7 +22,7 @@ import {
   SearchView,
 } from '../../data-access/search-api.service';
 import { messageCatalog } from '../../../../shared/i18n/messages';
-import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
+import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { CheckIconComponent } from '../../../../shared/components/check-icon/check-icon.component';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 
@@ -52,7 +52,7 @@ type SearchResult =
   | null;
 
 @Component({
-  imports: [RouterLink, ModalScrollLockDirective, CheckIconComponent],
+  imports: [RouterLink, ModalFocusDirective, CheckIconComponent],
   host: { '[class.header-search-host--open]': 'isOpen()' },
   selector: 'app-header-search',
   standalone: true,
@@ -229,9 +229,7 @@ export class HeaderSearchComponent {
     void this.router.navigate(['/search'], { queryParams });
   }
 
-  protected onEscape(event: Event): void {
-    event.stopPropagation();
-
+  protected onEscape(): void {
     if (this.isScopeMenuOpen()) {
       this.isScopeMenuOpen.set(false);
       return;

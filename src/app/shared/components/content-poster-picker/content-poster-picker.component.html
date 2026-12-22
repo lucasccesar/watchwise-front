@@ -4,7 +4,7 @@
 </button>
 
 @if (open()) {
-  <div #optionsPanel [id]="panelId()" popover="manual" class="movie-share-image-options movie-share-image-options--poster content-poster-options" role="dialog" [attr.aria-label]="selectionLabel" [style.top.px]="position()?.top ?? null" [style.left.px]="position()?.left ?? null">
+  <div #optionsPanel [id]="panelId()" popover="manual" class="movie-share-image-options movie-share-image-options--poster content-poster-options" role="dialog" aria-modal="true" [attr.aria-label]="selectionLabel" [style.top.px]="position()?.top ?? null" [style.left.px]="position()?.left ?? null" appModalFocus (modalDismiss)="closePicker()">
     @if (imageLanguageOptions().length) {
       <app-content-image-language-filter [options]="imageLanguageOptions()" [selectedLanguages]="selectedImageLanguages()" [label]="imageLanguageLabel" [removeLanguageLabel]="removeImageLanguageLabel" (selectedLanguagesChange)="changeImageLanguages($event)" />
     }

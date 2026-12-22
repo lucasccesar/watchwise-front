@@ -635,15 +635,16 @@
         <app-share-review-dialog [model]="model" [copy]="copy" [returnFocusTarget]="modalOpener" (closed)="closeDialog()" />
       }
     } @else {
-    <div class="movie-modal-backdrop" [class.movie-modal-backdrop--watch-edit]="isEditingWatchDialog()" appModalScrollLock (click)="closeDialog()">
+    <div class="movie-modal-backdrop" [class.movie-modal-backdrop--watch-edit]="isEditingWatchDialog()" (click)="closeDialog()">
       <section
-        #movieDialog
         class="movie-dialog"
         [class.movie-dialog--watch-edit]="isEditingWatchDialog()"
         [class.ww-dialog-panel]="isEditingWatchDialog()"
         role="dialog"
         aria-modal="true"
-        tabindex="-1"
+        appModalFocus
+        [modalReturnFocus]="modalOpener"
+        (modalDismiss)="closeDialog()"
         [attr.aria-labelledby]="currentDialog === 'watch' ? 'movie-watch-title' : currentDialog === 'videos' ? 'movie-videos-title' : 'movie-lists-title'"
         (click)="$event.stopPropagation()"
       >

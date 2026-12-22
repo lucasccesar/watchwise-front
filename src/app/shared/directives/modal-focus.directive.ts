@@ -20,7 +20,7 @@ export class ModalFocusDirective implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   handleKeydown(event: KeyboardEvent): void {
-    if (ModalFocusDirective.stack.at(-1) !== this) return;
+    if (event.defaultPrevented || ModalFocusDirective.stack.at(-1) !== this) return;
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation(); this.modalDismiss.emit();
       return;
@@ -43,10 +43,21 @@ export class ModalFocusDirective implements AfterViewInit, OnDestroy {
     const index = ModalFocusDirective.stack.indexOf(this);
     if (index >= 0) ModalFocusDirective.stack.splice(index, 1);
     this.releaseScrollLock();
-    (this.modalReturnFocus() ?? this.opener)?.focus({ preventScroll: true });
+    const returnTarget = this.modalReturnFocus() ?? this.opener;
+    if (returnTarget?.isConnected !== false) returnTarget?.focus({ preventScroll: true });
   }
 
   private controls(): HTMLElement[] {
-    return Array.from(this.root.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+    const view = this.document.defaultView;
+    return Array.from(this.root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]',
+    )).filter((control) => {
+      if (control.tabIndex < 0 || control.hidden
+        || control.closest('[hidden], [inert], [aria-hidden="true"], :disabled')) return false;
+      if (!view) return true;
+      const style = view.getComputedStyle(control);
+      return style.visibility !== 'hidden' && style.visibility !== 'collapse'
+        && control.getClientRects().length > 0;
+    });
   }
 }

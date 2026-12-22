@@ -6,12 +6,12 @@ import { ModalScrollLockService } from './modal-scroll-lock.service';
 import { ModalFocusDirective } from './modal-focus.directive';
 
 const active: any[] = [];
-function modal() {
+function modal(extraControls: { focus: ReturnType<typeof vi.fn>; hidden?: boolean; closest(selector: string): unknown }[] = []) {
   const opener = { focus: vi.fn() };
   const document = { activeElement: opener };
-  const first = { focus: vi.fn(() => document.activeElement = first) };
-  const last = { focus: vi.fn(() => document.activeElement = last) };
-  const root = { querySelectorAll: () => [first, last], contains: (element: unknown) => element === first || element === last, focus: vi.fn() };
+  const first = { focus: vi.fn(() => document.activeElement = first), closest: () => null };
+  const last = { focus: vi.fn(() => document.activeElement = last), closest: () => null };
+  const root = { querySelectorAll: () => [first, last, ...extraControls], contains: (element: unknown) => element === first || element === last, focus: vi.fn() };
   const injector = Injector.create({ providers: [
     { provide: DOCUMENT, useValue: document },
     { provide: ElementRef, useValue: new ElementRef(root) },
@@ -41,6 +41,18 @@ describe('Shared dialog focus lifecycle', () => {
     document.activeElement = opener;
     directive.handleKeydown(key('Tab'));
     expect(document.activeElement).toBe(first);
+  });
+  it('wraps Tab at the last visible control even with hidden and inert controls after it', () => {
+    const hidden = { hidden: true, focus: vi.fn(), closest: () => null };
+    const inert = { focus: vi.fn(), closest: (selector: string) => selector.includes('[inert]') ? inert : null };
+    const { directive, document, first, last } = modal([hidden, inert]);
+    document.activeElement = last;
+    const tab = key('Tab');
+    directive.handleKeydown(tab);
+    expect(tab.preventDefault).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(first);
+    expect(hidden.focus).not.toHaveBeenCalled();
+    expect(inert.focus).not.toHaveBeenCalled();
   });
   it('Escape requests cancellation without triggering a confirm action', () => {
     const { directive, dismissed } = modal();

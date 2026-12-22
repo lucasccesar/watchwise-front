@@ -4,7 +4,6 @@ import { Subscription } from 'rxjs';
 import { ContentApiService, ContentImageSelection, ContentImageSelectionKind, ContentImageSelectionType } from '../../../features/content/data-access/content-api.service';
 import { ContentImageLanguageFilterComponent, ContentImageLanguageOption } from '../content-image-language-filter/content-image-language-filter.component';
 import { ModalFocusDirective } from '../../directives/modal-focus.directive';
-import { ModalScrollLockDirective } from '../../directives/modal-scroll-lock.directive';
 import { WATCHWISE_STAR_PATH } from '../../utils/watchwise-star';
 import { tmdbImageUrl } from '../../utils/tmdb-image-url';
 import { buildContentImageLanguageOptions } from '../../utils/content-image-languages';
@@ -69,7 +68,7 @@ export interface ShareReviewDialogCopy {
 @Component({
   selector: 'app-share-review-dialog',
   standalone: true,
-  imports: [ModalFocusDirective, ModalScrollLockDirective, ContentImageLanguageFilterComponent],
+  imports: [ModalFocusDirective, ContentImageLanguageFilterComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './share-review-dialog.component.html',
   styleUrl: './share-review-dialog.component.css',
@@ -123,6 +122,16 @@ export class ShareReviewDialogComponent implements OnDestroy {
 
   protected close(): void {
     this.closed.emit();
+  }
+
+  protected handleModalDismiss(): void {
+    const trigger = this.imagePickerTrigger;
+    if (this.activeImagePicker()) {
+      this.closeImagePicker();
+      trigger?.focus();
+      return;
+    }
+    this.close();
   }
 
   protected dismissFromBackdrop(event: MouseEvent): void {

@@ -65,8 +65,8 @@
   </section>
 
   @if (mobileFiltersOpen()) {
-    <div class="watchlist-mobile-sheet-backdrop" appModalScrollLock (click)="mobileFiltersOpen.set(false)">
-      <section class="watchlist-mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="watchlist-mobile-sheet-title" (click)="$event.stopPropagation()">
+    <div class="watchlist-mobile-sheet-backdrop" (click)="mobileFiltersOpen.set(false)">
+      <section class="watchlist-mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="watchlist-mobile-sheet-title" appModalFocus (modalDismiss)="mobileFiltersOpen.set(false)" (click)="$event.stopPropagation()">
         <header><span aria-hidden="true"></span><h2 id="watchlist-mobile-sheet-title">{{ copy.mobileFilters }}</h2></header>
         <div class="watchlist-mobile-options">
           <label><span>{{ copy.view }}</span><select [value]="viewMode() === 'AUTO' ? 'LIST' : viewMode()" (change)="selectViewMode($event)" data-ww-select-trigger><option value="LIST">{{ copy.listView }}</option><option value="GRID">{{ copy.gridView }}</option></select></label>
@@ -135,6 +135,9 @@
               <section
                 class="watchlist-list-picker"
                 role="dialog"
+                appModalFocus
+                [modalReturnFocus]="listDialogOpener()"
+                (modalDismiss)="closeListDialog()"
                 aria-labelledby="watchlist-list-picker-title"
                 [style.top.px]="listPickerPosition()?.top ?? null"
                 [style.right.px]="listPickerPosition()?.right ?? 0"

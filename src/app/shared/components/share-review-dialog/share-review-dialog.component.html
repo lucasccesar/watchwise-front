@@ -1,5 +1,5 @@
-<div class="movie-modal-backdrop" appModalScrollLock (click)="dismissFromBackdrop($event)">
-  <section #shareDialog class="movie-dialog" role="dialog" appModalFocus [modalReturnFocus]="returnFocusTarget()" (modalDismiss)="close()" aria-modal="true" [attr.aria-labelledby]="'share-review-dialog-title'" (click)="handleDialogClick($event)" (scroll)="repositionImagePicker()">
+<div class="movie-modal-backdrop" (click)="dismissFromBackdrop($event)">
+  <section #shareDialog class="movie-dialog" role="dialog" appModalFocus [modalReturnFocus]="returnFocusTarget()" (modalDismiss)="handleModalDismiss()" aria-modal="true" [attr.aria-labelledby]="'share-review-dialog-title'" (click)="handleDialogClick($event)" (scroll)="repositionImagePicker()">
     <header class="movie-dialog-header">
       <div class="movie-dialog-heading">
         <h2 id="share-review-dialog-title">{{ copy().shareTitle }}</h2>

@@ -14,7 +14,7 @@ import { messageCatalog } from '../../../../shared/i18n/messages';
 import { ResponsiveBannerComponent } from '../../../../shared/components/responsive-banner/responsive-banner.component';
 import { CommentItemComponent } from '../../../../shared/components/comment-item/comment-item.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
-import { ModalScrollLockDirective } from '../../../../shared/directives/modal-scroll-lock.directive';
+import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { episodeContentNavigationState } from '../../../../shared/utils/episode-content-route';
 
@@ -53,7 +53,7 @@ interface SocialUserActionConfirmation {
 @Component({
   selector: 'app-social',
   standalone: true,
-  imports: [RouterLink, ResponsiveBannerComponent, CommentItemComponent, ModalScrollLockDirective],
+  imports: [RouterLink, ResponsiveBannerComponent, CommentItemComponent, ModalFocusDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './social.component.html',
   styleUrl: './social.component.css',
@@ -805,14 +805,7 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   protected dismissActivityMenuOnEscape(): void {
-    if (this.reportTarget()) {
-      this.cancelReport();
-      return;
-    }
-    if (this.pendingUserAction()) {
-      this.cancelUserActionConfirmation();
-      return;
-    }
+    if (this.reportTarget() || this.pendingUserAction()) return;
     this.activeActivityMenu.set(null);
     this.activeCommentMenu.set(null);
   }

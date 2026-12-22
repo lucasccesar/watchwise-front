@@ -2,7 +2,7 @@ import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, ViewChild, computed, inject, input, output, signal } from '@angular/core';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
 import { messageCatalog } from '../../i18n/messages';
-import { ModalScrollLockDirective } from '../../directives/modal-scroll-lock.directive';
+import { ModalFocusDirective } from '../../directives/modal-focus.directive';
 import { WATCHWISE_STAR_PATH } from '../../utils/watchwise-star';
 import { safeCssUrl } from '../../utils/safe-css-url';
 
@@ -67,7 +67,7 @@ export interface ShareCardModel {
 @Component({
   selector: 'app-share-preview',
   standalone: true,
-  imports: [DecimalPipe, ModalScrollLockDirective],
+  imports: [DecimalPipe, ModalFocusDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './share-preview.component.html',
   styleUrl: './share-preview.component.css',
@@ -173,16 +173,10 @@ export class SharePreviewComponent implements OnDestroy {
   protected readonly listRemainingCount = computed(() => Math.max(0, this.listItemCount() - this.previewItems().length));
   private readonly toasts = inject(ToastNotificationsService);
   private readonly document = inject(DOCUMENT);
-  private readonly opener = this.document.activeElement as HTMLElement | null;
-  private dialogElement?: HTMLElement;
-  private focusRestored = false;
   private backgroundDragStart: { pointerX: number; pointerY: number; backgroundX: number; backgroundY: number } | null = null;
 
   @ViewChild('shareDialog')
-  protected set dialog(value: ElementRef<HTMLElement> | undefined) {
-    this.dialogElement = value?.nativeElement;
-    (this.focusableControls()[0] ?? this.dialogElement)?.focus();
-  }
+  private shareDialog?: ElementRef<HTMLElement>;
 
   @ViewChild('listSharePreview')
   private listSharePreview?: ElementRef<HTMLElement>;
@@ -195,11 +189,9 @@ export class SharePreviewComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     if (this.ratingsMapUploadObjectUrl) URL.revokeObjectURL(this.ratingsMapUploadObjectUrl);
-    this.restoreFocus();
   }
 
   protected close(): void {
-    this.restoreFocus();
     this.closed.emit();
   }
 
@@ -207,50 +199,13 @@ export class SharePreviewComponent implements OnDestroy {
     if (event.target === event.currentTarget) this.close();
   }
 
-  @HostListener('document:keydown', ['$event'])
-  protected handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      if (this.listBackgroundPickerOpen() || this.profileBackgroundPickerOpen()) {
-        event.preventDefault();
-        event.stopPropagation();
-        this.listBackgroundPickerOpen.set(false);
-        this.profileBackgroundPickerOpen.set(false);
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      this.close();
+  protected handleModalDismiss(): void {
+    if (this.listBackgroundPickerOpen() || this.profileBackgroundPickerOpen()) {
+      this.listBackgroundPickerOpen.set(false);
+      this.profileBackgroundPickerOpen.set(false);
       return;
     }
-    if (event.key !== 'Tab') return;
-    const controls = this.focusableControls();
-    const first = controls[0];
-    const last = controls.at(-1);
-    if (!first) {
-      event.preventDefault();
-      this.dialogElement?.focus();
-    } else if (!this.dialogElement?.contains(this.document.activeElement)) {
-      event.preventDefault();
-      (event.shiftKey ? last : first)?.focus();
-    } else if (event.shiftKey && this.document.activeElement === first) {
-      event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && this.document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  private focusableControls(): HTMLElement[] {
-    return Array.from(this.dialogElement?.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ) ?? []);
-  }
-
-  private restoreFocus(): void {
-    if (this.focusRestored) return;
-    this.focusRestored = true;
-    (this.returnFocusTarget() ?? this.opener)?.focus();
+    this.close();
   }
 
   protected readonly previewItems = computed(() => this.model().kind === 'profile'
@@ -301,11 +256,11 @@ export class SharePreviewComponent implements OnDestroy {
   @HostListener('document:click', ['$event'])
   protected dismissListBackgroundPicker(event: MouseEvent): void {
     if (this.listBackgroundPickerOpen()) {
-      const picker = this.dialogElement?.querySelector('.list-share-image-picker-wrap');
+      const picker = this.shareDialog?.nativeElement.querySelector('.list-share-image-picker-wrap');
       if (picker && !picker.contains(event.target as Node)) this.listBackgroundPickerOpen.set(false);
     }
     if (this.profileBackgroundPickerOpen()) {
-      const picker = this.dialogElement?.querySelector('.profile-share-image-picker-wrap');
+      const picker = this.shareDialog?.nativeElement.querySelector('.profile-share-image-picker-wrap');
       if (picker && !picker.contains(event.target as Node)) this.profileBackgroundPickerOpen.set(false);
     }
   }
