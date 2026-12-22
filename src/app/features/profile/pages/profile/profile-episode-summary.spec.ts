@@ -11,7 +11,7 @@ import { PicksApiService } from '../../../picks/data-access/picks-api.service';
 import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
 import { ContentApiService } from '../../../content/data-access/content-api.service';
-import { ProfileApiService } from '../../data-access/profile-api.service';
+import { type EpisodeRatingsGrid, ProfileApiService } from '../../data-access/profile-api.service';
 import { ProfileComponent } from './profile.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
@@ -47,6 +47,76 @@ function createProfilePage(summary: Record<string, unknown>) {
 }
 
 describe('Profile episode summary', () => {
+  const episodeGrid: EpisodeRatingsGrid = {
+    seriesTmdbId: '1399', title: 'Show', releaseYear: 2020,
+    posterPath: null, backdropPath: null, customPosterUrl: null,
+    overallAverageScore: 9.6, overallRatingCount: 10,
+    episodes: [
+      { seasonNumber: 2, episodeNumber: 2, score: null, averageScore: null, ratingCount: 0 },
+      { seasonNumber: 1, episodeNumber: 2, score: 9, averageScore: 10, ratingCount: 9 },
+      { seasonNumber: 1, episodeNumber: 1, score: 8, averageScore: 6, ratingCount: 1 },
+    ],
+  };
+
+  it('caches linked episode cells, sparse coordinates and per-season averages for the selected rating mode', () => {
+    const { page } = createProfilePage({});
+    page.episodeGrid.set(episodeGrid);
+
+    const personal = page.episodeMapView();
+    expect(page.episodeMapView()).toBe(personal);
+    expect(personal.seasons).toMatchObject([{ seasonNumber: 1, averageText: '8.5', averageBucket: 8 }, { seasonNumber: 2, averageText: '—' }]);
+    expect(personal.rows[0].cells).toEqual([expect.objectContaining({
+      route: ['/content/series', '1399', 'season', '1', 'episode', '1'], text: '8', bucket: 8,
+    }), null]);
+
+    page.mapRatingMode.set('COMMUNITY');
+    const community = page.episodeMapView();
+    expect(community.seasons[0].averageText).toBe('8.0');
+    expect(community.rows[0].cells[0]).toMatchObject({ text: '6.0', bucket: 6 });
+  });
+
+  it('uses coordinate lookups for the share matrix and preserves its weighted community average', () => {
+    const { page } = createProfilePage({});
+    const episodes = [...episodeGrid.episodes];
+    const find = vi.spyOn(episodes, 'find');
+    page.episodeGrid.set({ ...episodeGrid, episodes });
+
+    const variant = page.mapShareModel().ratingsMapVariants.AVERAGE;
+
+    expect(variant.cells).toEqual([[6, null], [10, null]]);
+    expect(variant.averages).toEqual([9.6, null]);
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it('caches the overview chart and keeps empty bars at zero height', () => {
+    const { page } = createProfilePage({ episodeRatings: { distribution: [{ score: 8, count: 2 }, { score: 9, count: 5 }] } });
+
+    const view = page.ratingBarsView();
+
+    expect(page.ratingBarsView()).toBe(view);
+    expect(view.total).toBe(7);
+    expect(view.bars[6]).toMatchObject({ score: 7, height: '0%' });
+    expect(view.bars[7]).toMatchObject({ score: 8, height: '40%' });
+    expect(view.bars[8]).toMatchObject({ score: 9, height: '100%' });
+  });
+
+  it('caches history day groups and series options while retaining a selected option from another page', () => {
+    const { page } = createProfilePage({});
+    page.diary.set({ content: [
+      { id: 'one', watchedDate: '2026-11-18T12:00:00', content: { seriesTmdbId: '1399', runtimeMinutes: 40 }, card: { title: 'Show' } },
+      { id: 'two', watchedDate: '2026-11-18', content: { seriesTmdbId: '1399', runtimeMinutes: 20 }, card: { title: 'Show' } },
+      { id: 'three', watchedDate: null, content: {} },
+    ] });
+    page.historySeries.set('selected');
+
+    const groups = page.historyGroupsView();
+    const options = page.historySeriesOptionsView();
+    expect(page.historyGroupsView()).toBe(groups);
+    expect(page.historySeriesOptionsView()).toBe(options);
+    expect(groups).toMatchObject([{ date: '2026-11-18', entries: [{ id: 'one' }, { id: 'two' }] }, { date: null, entries: [{ id: 'three' }] }]);
+    expect(options).toEqual([{ id: '1399', title: 'Show' }, { id: 'selected', title: 'selected' }]);
+  });
+
   it('renders server episode aggregates and recent series counts without reading the full diary', () => {
     const episodeRatings = {
       totalRatings: 1,

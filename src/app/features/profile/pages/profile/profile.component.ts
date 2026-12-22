@@ -45,12 +45,14 @@ import { movieMessages } from '../../../content/i18n/movie.messages';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating, type RatingSource } from '../../../../shared/utils/community-rating';
 import { episodeContentNavigationState, episodeContentRoute } from '../../../../shared/utils/episode-content-route';
-import { toLocalDateKey } from '../../../../shared/utils/date';
+import { parseTimestampSafe, toLocalDateKey } from '../../../../shared/utils/date';
+import { formatPtBrNumber, formatPtBrShortDate } from '../../../../shared/utils/formatters';
 import { WatchLogDialogComponent, WatchLogSubmission } from '../../../../shared/components/watch-log-dialog/watch-log-dialog.component';
 import { RatingDialogComponent, type RatingDialogCompanion, type RatingDialogLabels, type RatingDialogSubmission, type RatingDialogValue } from '../../../../shared/components/rating-dialog/rating-dialog.component';
 import { SeriesBulkWatchDialogComponent, type SeriesBulkWatchSubmission } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
 
 type ProfileSection = 'profile' | 'progress' | 'history' | 'reviews' | 'lists' | 'watchlist' | 'picks' | 'episode-ratings-map' | 'episode-ratings-map-show' | 'month-in-review' | 'year-in-review' | 'all-time-stats';
+type EpisodeRating = EpisodeRatingsGrid['episodes'][number];
 type ProfileTabKey = keyof typeof messageCatalog['pt-BR']['profilePage']['tabs'];
 type LoadState = 'loading' | 'ready' | 'private' | 'error';
 type ProfilePageMetadata = { page: number; size: number; totalElements: number; totalPages: number; hasNext: boolean };
@@ -355,6 +357,27 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     if (this.mode() === 'MOVIE') return this.summary()?.ratingsDistribution ?? [];
     return this.summary()?.episodeRatings?.distribution ?? [];
   });
+  protected readonly ratingBarsView = computed(() => {
+    const counts = new Map<number, number>();
+    let maximum = 1;
+    let total = 0;
+    for (const { score, count } of this.overviewRatingsDistribution()) {
+      if (!counts.has(score)) counts.set(score, count);
+      maximum = Math.max(maximum, count);
+      total += count;
+    }
+    const bars = this.ratingScores.map((score) => {
+      const count = counts.get(score) ?? 0;
+      const countLabel = this.copy.ratingCount.replace('{count}', String(count));
+      return {
+        score,
+        countLabel,
+        label: `${this.copy.rating} ${score}: ${countLabel}`,
+        height: count ? `${Math.max(3, Math.round((count / maximum) * 100))}%` : '0%',
+      };
+    });
+    return { total, bars };
+  });
   protected readonly overviewRatingsSummary = computed(() => {
     if (this.mode() === 'MOVIE') return this.summary()?.ratingsSummary ?? null;
     return this.summary()?.episodeRatings ?? null;
@@ -528,8 +551,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   protected readonly mapShareModel = computed<ShareCardModel>(() => {
     const grid = this.episodeGrid();
     const profile = this.profile();
-    const seasons = this.episodeSeasons();
-    const episodeNumbers = this.episodeNumbers();
+    const { seasons, episodeNumbers } = this.episodeGridIndex();
     const createRatingsMatrix = (isCommunity: boolean) => ({
       columnLabels: seasons.map((season) => `T${season.seasonNumber}`),
       rowLabels: episodeNumbers.map((episodeNumber) => `E${episodeNumber}`),
@@ -1389,7 +1411,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     return this.expandedProgress().has(seriesTmdbId);
   }
 
-  protected historyGroups(): Array<{ date: string | null; entries: DiaryRecord[] }> {
+  protected readonly historyGroupsView = computed(() => {
     const groups = new Map<string, DiaryRecord[]>();
     for (const entry of this.diary()?.content ?? []) {
       const key = entry.watchedDate?.slice(0, 10) || '';
@@ -1397,15 +1419,21 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
       values.push(entry);
       groups.set(key, values);
     }
-    return [...groups.entries()].map(([date, entries]) => ({ date: date || null, entries }));
-  }
+    return [...groups.entries()].map(([date, entries]) => ({
+      date: date || null,
+      entries,
+      weekdayLabel: date ? this.weekdayDateLabel(date) : this.copy.dateUnavailable,
+      dateLabel: date ? this.dateLabel(date) : this.copy.dateUnavailable,
+      runtime: this.historyGroupRuntime(entries),
+    }));
+  });
 
   protected historyDayCollapsed(date: string | null): boolean {
     return this.collapsedHistoryDays().has(date ?? '');
   }
 
   protected allHistoryDaysCollapsed(): boolean {
-    const groups = this.historyGroups();
+    const groups = this.historyGroupsView();
     return groups.length > 0 && groups.every((group) => this.historyDayCollapsed(group.date));
   }
 
@@ -1424,19 +1452,19 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
       this.collapsedHistoryDays.set(new Set());
       return;
     }
-    this.collapsedHistoryDays.set(new Set(this.historyGroups().map((group) => group.date ?? '')));
+    this.collapsedHistoryDays.set(new Set(this.historyGroupsView().map((group) => group.date ?? '')));
   }
 
-  protected historyGroupRuntime(entries: readonly DiaryRecord[]): string {
+  private historyGroupRuntime(entries: readonly DiaryRecord[]): string {
     const totalMinutes = entries.reduce((total, entry) => total + (entry.content.runtimeMinutes ?? entry.card?.runtimeMinutes ?? 0), 0);
     return this.formatDuration(totalMinutes);
   }
 
-  protected weekdayDateLabel(date: string): string {
+  private weekdayDateLabel(date: string): string {
     return new Date(date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' });
   }
 
-  protected historySeriesOptions(): Array<{ id: string; title: string }> {
+  protected readonly historySeriesOptionsView = computed(() => {
     const options = new Map<string, string>();
     for (const entry of this.diary()?.content ?? []) {
       const id = entry.content.seriesTmdbId;
@@ -1445,7 +1473,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     const selected = this.historySeries();
     if (selected && !options.has(selected)) options.set(selected, selected);
     return [...options.entries()].map(([id, title]) => ({ id, title }));
-  }
+  });
 
   protected previousPage(): void {
     if (this.progressPageLoading()) return;
@@ -1563,16 +1591,16 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     return `${this.copy.overallAverage}: ${average} · ${count}`;
   }
 
-  protected mapEpisodeValue(episode: { score: number | null; averageScore: number | null }): number | null {
+  private mapEpisodeValue(episode: EpisodeRating): number | null {
     return this.mapRatingMode() === 'PERSONAL' ? episode.score : episode.averageScore;
   }
 
-  protected mapEpisodeText(episode: { score: number | null; averageScore: number | null; ratingCount: number }): string {
+  private mapEpisodeText(episode: EpisodeRating): string {
     const value = this.mapEpisodeValue(episode);
     return value === null ? '' : this.mapRatingMode() === 'PERSONAL' ? String(Math.round(value)) : value.toFixed(1);
   }
 
-  protected mapEpisodeBucket(episode: { score: number | null; averageScore: number | null }): number {
+  private mapEpisodeBucket(episode: EpisodeRating): number {
     const value = this.mapEpisodeValue(episode);
     return this.mapRatingBucket(value, this.mapRatingMode() === 'PERSONAL');
   }
@@ -1592,7 +1620,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     return 2;
   }
 
-  protected mapEpisodeLabel(episode: { seasonNumber: number | null; episodeNumber: number | null; score: number | null; averageScore: number | null; ratingCount: number }): string {
+  private mapEpisodeLabel(episode: EpisodeRating): string {
     const identity = `T${episode.seasonNumber} · E${episode.episodeNumber}`;
     const value = this.mapEpisodeValue(episode);
     if (value === null) return `${identity} · ${this.copy.noRating}`;
@@ -1600,26 +1628,17 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     return `${identity} · ${this.copy.communityEpisodeAverage.replace('{rating}', value.toFixed(1)).replace('{count}', String(episode.ratingCount))}`;
   }
 
-  protected episodeSeasonAverageValue(episodes: readonly EpisodeRatingsGrid['episodes'][number][]): number | null {
-    const values = episodes.flatMap((episode) => {
-      const value = this.mapRatingMode() === 'PERSONAL' ? episode.score : episode.averageScore;
-      return value === null || (this.mapRatingMode() === 'COMMUNITY' && episode.ratingCount === 0) ? [] : [value];
-    });
-    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-  }
-
-  protected episodeSeasonAverage(episodes: readonly EpisodeRatingsGrid['episodes'][number][]): string {
-    const average = this.episodeSeasonAverageValue(episodes);
-    return average === null ? '—' : (Math.round(average * 10) / 10).toFixed(1);
-  }
-
-  protected mapSeasonAverageBucket(episodes: readonly EpisodeRatingsGrid['episodes'][number][]): number {
-    const average = this.episodeSeasonAverageValue(episodes);
-    return average === null ? 0 : this.mapRatingBucket(Math.round(average * 10) / 10, false);
-  }
-
-  protected mapSeasonAverageLabel(seasonNumber: number, episodes: readonly EpisodeRatingsGrid['episodes'][number][]): string {
-    return `${this.copy.seasonAverage} ${seasonNumber}: ${this.episodeSeasonAverage(episodes)}`;
+  private episodeSeasonAverageValue(episodes: readonly EpisodeRating[]): number | null {
+    const community = this.mapRatingMode() === 'COMMUNITY';
+    let total = 0;
+    let count = 0;
+    for (const episode of episodes) {
+      const value = community ? episode.averageScore : episode.score;
+      if (value === null || (community && episode.ratingCount === 0)) continue;
+      total += value;
+      count++;
+    }
+    return count ? total / count : null;
   }
 
   protected seriesCountText(): string {
@@ -2863,7 +2882,7 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   }
 
   protected formatCount(count: number): string {
-    return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(count);
+    return formatPtBrNumber(Math.round(count * 10) / 10);
   }
 
   protected maxCount(items: readonly { count: number }[]): number {
@@ -2882,26 +2901,58 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
     return String(value);
   }
 
-  protected episodeSeasons(): Array<{ seasonNumber: number; episodes: Array<{ seasonNumber: number | null; episodeNumber: number | null; score: number | null; averageScore: number | null; ratingCount: number }> }> {
-    const grouped = new Map<number, Array<{ seasonNumber: number | null; episodeNumber: number | null; score: number | null; averageScore: number | null; ratingCount: number }>>();
+  private readonly episodeGridIndex = computed(() => {
+    const grouped = new Map<number, EpisodeRating[]>();
+    const episodeNumbers = new Set<number>();
+    const cells = new Map<string, EpisodeRating>();
     for (const episode of this.episodeGrid()?.episodes ?? []) {
       if (episode.seasonNumber === null || episode.episodeNumber === null) continue;
-      const rows = grouped.get(episode.seasonNumber) ?? [];
-      rows.push(episode);
-      grouped.set(episode.seasonNumber, rows);
+      const season = grouped.get(episode.seasonNumber) ?? [];
+      season.push(episode);
+      grouped.set(episode.seasonNumber, season);
+      episodeNumbers.add(episode.episodeNumber);
+      const key = `${episode.seasonNumber}:${episode.episodeNumber}`;
+      if (!cells.has(key)) cells.set(key, episode);
     }
-    return [...grouped.entries()]
+    const seasons = [...grouped.entries()]
       .sort(([left], [right]) => left - right)
       .map(([seasonNumber, episodes]) => ({ seasonNumber, episodes: episodes.sort((left, right) => (left.episodeNumber ?? 0) - (right.episodeNumber ?? 0)) }));
-  }
+    return { seasons, episodeNumbers: [...episodeNumbers].sort((left, right) => left - right), cells };
+  });
 
-  protected episodeNumbers(): number[] {
-    return [...new Set((this.episodeGrid()?.episodes ?? []).flatMap((episode) => episode.episodeNumber === null ? [] : [episode.episodeNumber]))]
-      .sort((left, right) => left - right);
-  }
+  protected readonly episodeMapView = computed(() => {
+    const seriesTmdbId = this.episodeGrid()?.seriesTmdbId ?? '';
+    const index = this.episodeGridIndex();
+    const seasons = index.seasons.map(({ seasonNumber, episodes }) => {
+      const averageValue = this.episodeSeasonAverageValue(episodes);
+      const rounded = averageValue === null ? null : Math.round(averageValue * 10) / 10;
+      const averageText = rounded === null ? '—' : rounded.toFixed(1);
+      return {
+        seasonNumber,
+        averageValue,
+        averageText,
+        averageBucket: this.mapRatingBucket(rounded, false),
+        averageLabel: `${this.copy.seasonAverage} ${seasonNumber}: ${averageText}`,
+      };
+    });
+    const rows = index.episodeNumbers.map((episodeNumber) => ({
+      episodeNumber,
+      cells: seasons.map(({ seasonNumber }) => {
+        const episode = this.episodeAt(episodeNumber, seasonNumber);
+        return episode ? {
+          seasonNumber,
+          route: this.episodeRoute(seriesTmdbId, seasonNumber, episodeNumber),
+          text: this.mapEpisodeText(episode),
+          bucket: this.mapEpisodeBucket(episode),
+          label: this.mapEpisodeLabel(episode),
+        } : null;
+      }),
+    }));
+    return { seasons, rows };
+  });
 
-  protected episodeAt(episodeNumber: number, seasonNumber: number): { seasonNumber: number | null; episodeNumber: number | null; score: number | null; averageScore: number | null; ratingCount: number } | null {
-    return this.episodeGrid()?.episodes.find((episode) => episode.seasonNumber === seasonNumber && episode.episodeNumber === episodeNumber) ?? null;
+  private episodeAt(episodeNumber: number, seasonNumber: number): EpisodeRating | null {
+    return this.episodeGridIndex().cells.get(`${seasonNumber}:${episodeNumber}`) ?? null;
   }
 
   protected selectedSectionUrl(path: string): string[] {
@@ -2967,10 +3018,9 @@ export class ProfileComponent implements AfterViewInit, OnDestroy {
   }
 
   protected dateLabel(date: string | null | undefined): string {
-    if (!date) return '—';
-    return new Date(date + (date.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('pt-BR', {
-      day: 'numeric', month: 'short', year: 'numeric',
-    });
+    if (!date || date.length === 10) return formatPtBrShortDate(date, '—');
+    const timestamp = parseTimestampSafe(date);
+    return formatPtBrShortDate(timestamp && toLocalDateKey(timestamp), '—');
   }
 
   protected monthLabel(month: string): string {
