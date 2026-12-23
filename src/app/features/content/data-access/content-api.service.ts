@@ -2,6 +2,7 @@ import type { IndividualSeriesProgress } from '../../diary/data-access/diary-api
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { RetryablePosts } from '../../../core/publication/retryable-posts';
 
 export type ReviewSort = 'POPULAR' | 'RECENT' | 'FOLLOWING';
 export type ContentReviewSource = 'DIARY' | 'DROPPED' | 'CONTENT_REVIEW';
@@ -602,6 +603,8 @@ export interface MyContentRating {
 
 @Injectable({ providedIn: 'root' })
 export class ContentApiService {
+  private readonly retryablePosts = new RetryablePosts();
+
   constructor(private readonly http: HttpClient) {}
 
   getContentImages(
@@ -810,32 +813,33 @@ export class ContentApiService {
   }
 
   createDiaryComment(diaryEntryId: string, request: CommentCreationRequest): Observable<ContentComment> {
-    return this.http.post<ContentComment>(
+    return this.retryablePosts.post<ContentComment>(
+      this.http,
       `/api/v1/diary/${encodeURIComponent(diaryEntryId)}/comments`,
       request,
     );
   }
 
   addMovieToList(listId: string, tmdbId: string): Observable<{ id?: string }> {
-    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+    return this.retryablePosts.post<{ id?: string }>(this.http, `/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'MOVIE', tmdbId },
     });
   }
 
   addSeriesToList(listId: string, tmdbId: string): Observable<{ id?: string }> {
-    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+    return this.retryablePosts.post<{ id?: string }>(this.http, `/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'SERIES', tmdbId },
     });
   }
 
   addSeasonToList(listId: string, seriesTmdbId: string, seasonNumber: number): Observable<{ id?: string }> {
-    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+    return this.retryablePosts.post<{ id?: string }>(this.http, `/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'SEASON', seriesTmdbId, seasonNumber },
     });
   }
 
   addEpisodeToList(listId: string, seriesTmdbId: string, seasonNumber: number, episodeNumber: number): Observable<{ id?: string }> {
-    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+    return this.retryablePosts.post<{ id?: string }>(this.http, `/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'EPISODE', seriesTmdbId, seasonNumber, episodeNumber },
     });
   }
@@ -867,7 +871,7 @@ export class ContentApiService {
   }
 
   createDiaryEntry(request: MovieDiaryRequest): Observable<unknown> {
-    return this.http.post('/api/v1/diary', request);
+    return this.retryablePosts.post(this.http, '/api/v1/diary', request);
   }
 
   updateDiaryEntry(diaryEntryId: string, request: MovieDiaryRequest): Observable<DiaryEntryRecord> {
@@ -943,7 +947,8 @@ export class ContentApiService {
   }
 
   createSeriesDiaryEntry(request: SeriesDiaryRequest): Observable<unknown> {
-    return this.http.post('/api/v1/diary', request);
+    const { content: { runtimeMinutes, ...content }, watchedInTheater, ...entry } = request;
+    return this.retryablePosts.post(this.http, '/api/v1/diary', { content, ...entry });
   }
 
   getMyContentRating(contentId: string): Observable<MyContentRating> {
@@ -987,7 +992,8 @@ export class ContentApiService {
   }
 
   createComment(contentId: string, request: CommentCreationRequest): Observable<ContentComment> {
-    return this.http.post<ContentComment>(
+    return this.retryablePosts.post<ContentComment>(
+      this.http,
       `/api/v1/contents/${encodeURIComponent(contentId)}/comments`,
       request,
     );

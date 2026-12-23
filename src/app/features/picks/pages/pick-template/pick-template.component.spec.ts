@@ -125,7 +125,7 @@ describe('PickTemplateComponent option loading', () => {
     work.resolve(viewFor(), detail([]));
     work.component['submitComment'](new Event('submit'));
     expect(work.component['detail']()?.commentsCount).toBe(1);
-    expect(work.post).toHaveBeenCalledWith(routeFor() + '/comments', { text: 'Um comentário', containsSpoiler: false });
+    expect(work.post).toHaveBeenCalledWith(routeFor() + '/comments', { text: 'Um comentário', containsSpoiler: false }, { headers: { 'Idempotency-Key': expect.any(String) } });
     work.post.mock.results[0].value.next({ id: 'new-comment' });
     expect(work.component['detail']()?.commentsCount).toBe(2);
     expect(work.component['comments']()[0]?.id).toBe('new-comment');

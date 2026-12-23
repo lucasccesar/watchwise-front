@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { RetryablePosts } from '../../../core/publication/retryable-posts';
 
 export type PicksOrigin = 'OFFICIAL' | 'COMMUNITY';
 export type PicksTemplateSort = 'POPULAR_WEEK' | 'MOST_PICKED' | 'RECENT';
@@ -273,6 +274,8 @@ export interface PicksTemplateScreenView extends PicksTemplateDetail {
 
 @Injectable({ providedIn: 'root' })
 export class PicksApiService {
+  private readonly retryablePosts = new RetryablePosts();
+
   constructor(private readonly http: HttpClient) {}
 
   getExploreView(options: { origin?: PicksOrigin; name?: string } = {}): Observable<PicksExploreView> {
@@ -339,7 +342,7 @@ export class PicksApiService {
   }
 
   createPick(templateId: string, request: { visibility: 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE'; selections: PickCreationSelection[] }): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/picks`, request);
+    return this.retryablePosts.post<{ id: string }>(this.http, `/api/v1/picks-templates/${encodeURIComponent(templateId)}/picks`, request);
   }
 
   getPick(pickId: string): Observable<PicksPickView> {
@@ -376,7 +379,7 @@ export class PicksApiService {
   }
 
   createPickComment(pickId: string, request: { text: string; parentCommentId?: string; containsSpoiler?: boolean }): Observable<PicksCommentPreview> {
-    return this.http.post<PicksCommentPreview>(`/api/v1/picks/${encodeURIComponent(pickId)}/comments`, request);
+    return this.retryablePosts.post<PicksCommentPreview>(this.http, `/api/v1/picks/${encodeURIComponent(pickId)}/comments`, request);
   }
 
   createTemplate(request: PicksTemplateCreation, key?: string): Observable<PicksTemplateDetail> {
@@ -393,6 +396,6 @@ export class PicksApiService {
   }
 
   createTemplateComment(templateId: string, request: { text: string; parentCommentId?: string; containsSpoiler?: boolean }): Observable<PicksCommentPreview> {
-    return this.http.post<PicksCommentPreview>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/comments`, request);
+    return this.retryablePosts.post<PicksCommentPreview>(this.http, `/api/v1/picks-templates/${encodeURIComponent(templateId)}/comments`, request);
   }
 }

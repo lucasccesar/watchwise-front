@@ -36,11 +36,32 @@ describe('AuthSessionService restoration', () => {
     expect(http.post).not.toHaveBeenCalled();
   });
 
-  it('retries the same identity route after the existing refresh', () => {
+  it('restores the session from the refresh identity without a second identity request', () => {
+    const { http, service } = setup();
+    const refresh = new Subject<typeof user>();
+    const first = vi.fn();
+    const second = vi.fn();
+    http.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })))
+      .mockReturnValueOnce(of(user));
+    http.post.mockReturnValueOnce(refresh);
+
+    service.ensureUser().subscribe(first);
+    service.ensureUser().subscribe(second);
+    refresh.next(user);
+    refresh.complete();
+
+    expect(http.get).toHaveBeenCalledExactlyOnceWith(path);
+    expect(http.post).toHaveBeenCalledExactlyOnceWith('/api/v1/auth/refresh', null);
+    expect(first).toHaveBeenCalledExactlyOnceWith(user);
+    expect(second).toHaveBeenCalledExactlyOnceWith(user);
+    expect(service.user()).toEqual(user);
+  });
+
+  it('reads identity again after a successful refresh with an empty body', () => {
     const { http, service } = setup();
     http.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })))
       .mockReturnValueOnce(of(user));
-    http.post.mockReturnValue(of(undefined));
+    http.post.mockReturnValue(of(null));
     service.ensureUser().subscribe(value => expect(value).toEqual(user));
     expect(http.get.mock.calls).toEqual([[path], [path]]);
     expect(http.post).toHaveBeenCalledExactlyOnceWith('/api/v1/auth/refresh', null);
@@ -77,7 +98,7 @@ describe('AuthSessionService restoration', () => {
 
   it('stops refresh-driven restoration throughout sign-out and can retry after uncertainty', () => {
     const { http, service } = setup();
-    const refresh = new Subject<void>();
+    const refresh = new Subject<typeof user>();
     http.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })))
       .mockReturnValueOnce(of(user));
     http.post.mockReturnValue(refresh);
@@ -86,7 +107,7 @@ describe('AuthSessionService restoration', () => {
 
     service.beginSignOut();
     service.ensureUser().subscribe(value => expect(value).toBeNull());
-    refresh.next();
+    refresh.next(user);
     refresh.complete();
     expect(served).toHaveBeenCalledWith(null);
     expect(http.get).toHaveBeenCalledTimes(1);

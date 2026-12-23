@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { RetryablePosts } from '../../../core/publication/retryable-posts';
 
 export type ListVisibility = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
 export type ListSource = 'OWNED' | 'LIKED' | 'ALL';
@@ -346,6 +347,8 @@ export interface ListProgressData {
 
 @Injectable({ providedIn: 'root' })
 export class ListsApiService {
+  private readonly retryablePosts = new RetryablePosts();
+
   constructor(private readonly http: HttpClient) {}
 
   getOwnedListOrder(cursor?: string | null): Observable<ListOrderPage> {
@@ -407,16 +410,15 @@ export class ListsApiService {
   }
 
   addItem(listId: string, content: ListContentReference, position: number | null = null): Observable<unknown> {
-    return this.http.post(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+    return this.retryablePosts.post(this.http, `/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content,
-      position,
-      description: null,
-      customPosterUrl: null,
+      ...(position !== null ? { position } : {}),
     });
   }
 
   addItemsBulk(listId: string, items: ListContentReference[]): Observable<{ id: string }[]> {
-    return this.http.post<{ id: string }[]>(
+    return this.retryablePosts.post<{ id: string }[]>(
+      this.http,
       `/api/v1/lists/${encodeURIComponent(listId)}/items/bulk`,
       { items },
     );
@@ -450,7 +452,7 @@ export class ListsApiService {
   }
 
   createComment(listId: string, request: { text: string; parentCommentId?: string | null; containsSpoiler?: boolean }): Observable<ListComment> {
-    return this.http.post<ListComment>(`/api/v1/lists/${encodeURIComponent(listId)}/comments`, request);
+    return this.retryablePosts.post<ListComment>(this.http, `/api/v1/lists/${encodeURIComponent(listId)}/comments`, request);
   }
 
   updateItem(listId: string, itemId: string, request: { position?: number; description?: string; customPosterUrl?: string | null }): Observable<unknown> {

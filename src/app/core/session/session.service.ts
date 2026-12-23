@@ -75,7 +75,11 @@ export class AuthSessionService {
   refreshSession(): Observable<boolean> {
     if (!this.canRenew(this.revision)) return of(false);
     if (!this.refreshRequest) {
-      const request = this.http.post<void>(SESSION_REFRESH_URL, null).pipe(
+      const request = this.http.post<SessionUser | null>(SESSION_REFRESH_URL, null).pipe(
+        tap(user => {
+          if (user && typeof user.id === 'string' && typeof user.username === 'string'
+            && typeof user.email === 'string') this.updateUser(user);
+        }),
         map(() => true),
         catchError(() => of(false)),
         takeUntil(this.discardRequests),
@@ -123,7 +127,11 @@ export class AuthSessionService {
           return of(null);
         }
         return this.refreshSession().pipe(
-          switchMap((refreshed) => refreshed ? this.http.get<SessionUser>(SESSION_IDENTITY_URL) : of(null)),
+          switchMap((refreshed) => {
+            if (!refreshed) return of(null);
+            const renewedUser = this.userState();
+            return renewedUser ? of(renewedUser) : this.http.get<SessionUser>(SESSION_IDENTITY_URL);
+          }),
           catchError(() => of(null)),
         );
       }),

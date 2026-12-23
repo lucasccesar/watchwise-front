@@ -146,7 +146,7 @@ describe('List editor read model', () => {
         { type: 'MOVIE', tmdbId: '102' },
         { type: 'MOVIE', tmdbId: '103' },
       ],
-    });
+    }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(api.removeItemsBulk).toHaveBeenCalledBefore(post);
     expect(api.addItem).not.toHaveBeenCalled();
   });

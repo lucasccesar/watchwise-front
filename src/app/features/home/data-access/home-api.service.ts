@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { RetryablePosts } from '../../../core/publication/retryable-posts';
 
 export interface GenreCount {
   genre: string;
@@ -195,6 +196,8 @@ export interface DiaryEntryUpdateRequest {
 
 @Injectable({ providedIn: 'root' })
 export class HomeApiService {
+  private readonly retryablePosts = new RetryablePosts();
+
   constructor(private readonly http: HttpClient) {}
 
   getHomeSummary(userId: string, includeDiaryActivity = false): Observable<HomeSummary> {
@@ -205,7 +208,9 @@ export class HomeApiService {
   }
 
   createDiaryEntry(request: DiaryEntryCreationRequest): Observable<unknown> {
-    return this.http.post<unknown>('/api/v1/diary', request);
+    const { watchedInTheater, ...entry } = request;
+    const body = request.content.type === 'MOVIE' ? request : entry;
+    return this.retryablePosts.post(this.http, '/api/v1/diary', body);
   }
 
   updateDiaryEntry(

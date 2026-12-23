@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { DestroyRef, Injector, runInInjectionContext, signal } from '@angular/core';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -337,4 +337,21 @@ describe('SettingsImportComponent review queue', () => {
     expect(component.preview()?.items).toHaveLength(1);
     expect(api.getReviewItems).toHaveBeenNthCalledWith(2, 'import-1', 'cursor-40', 40);
   });
+});
+
+it.each(['preview', 'result'] as const)('preserves the zero-based %s response and translates later request pages', endpoint => {
+  const get = vi.fn((_url: string, options: { params: HttpParams }) => of({
+    items: [], page: Number(options.params.get('page')) === 0 ? 0 : Number(options.params.get('page')) - 1,
+  }));
+  const api = new ImportsApiService({ get } as unknown as HttpClient);
+  const request = endpoint === 'preview' ? api.getPreview.bind(api) : api.getResult.bind(api);
+  const pages: number[] = [];
+  request('import-1', 0).subscribe(result => pages.push(result.page));
+  request('import-1', 1).subscribe(result => pages.push(result.page));
+
+  expect(get.mock.calls.map(([url, options]) => [url, options.params.get('page')])).toEqual([
+    [`/api/v1/imports/import-1/${endpoint}`, '0'],
+    [`/api/v1/imports/import-1/${endpoint}`, '2'],
+  ]);
+  expect(pages).toEqual([0, 1]);
 });
