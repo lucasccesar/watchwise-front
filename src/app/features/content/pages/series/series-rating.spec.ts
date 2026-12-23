@@ -49,7 +49,7 @@ describe('Series season rating', () => {
 const cachedId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const canonicalId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 const showPage = (contentId: string, tmdbId = '1396', type = 'SERIES') => ({
-  details: { type, tmdbId, contentId, title: 'Breaking Bad' }, viewerState: {},
+  details: { type, tmdbId, contentId, title: 'Breaking Bad' }, viewerState: {}, stats: { commentsCount: 0 },
 }) as unknown as SeriesPage;
 const response = <T>(content: T[] = [], page = 1, hasNext = false): ContentPageResult<T> => ({
   content, page, hasNext, size: 20, totalPages: hasNext ? page + 1 : page, totalElements: content.length,
@@ -210,13 +210,15 @@ describe('Series page references and requests', () => {
     work.destroy();
   });
 
-  it('reloads the comments only once after submitting a comment', () => {
+  it('uses the created comment without reloading the series', () => {
     const work = openSeries();
     work.component['loadSeries']('1396', cachedId);
     work.api.getComments.mockClear();
     work.component['commentDraft'].set('Comentário');
     work.component['submitComment']();
-    expect(work.api.getComments).toHaveBeenCalledExactlyOnceWith(cachedId, 1);
+    expect(work.api.getComments).not.toHaveBeenCalled();
+    expect(work.component['comments']()).toEqual([{ id: 'new' }]);
+    expect(work.component['page']()?.stats.commentsCount).toBe(1);
     work.destroy();
   });
 

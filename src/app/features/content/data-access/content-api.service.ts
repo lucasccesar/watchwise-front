@@ -832,12 +832,12 @@ export class ContentApiService {
     return this.http.delete<void>(`/api/v1/diary/${encodeURIComponent(diaryEntryId)}`);
   }
 
-  addToWatchlist(tmdbId: string): Observable<unknown> {
-    return this.http.post('/api/v1/users/me/watchlist/MOVIE', { tmdbId });
+  addToWatchlist(tmdbId: string): Observable<{ id?: string }> {
+    return this.http.post<{ id?: string }>('/api/v1/users/me/watchlist/MOVIE', { tmdbId });
   }
 
-  addSeriesToWatchlist(tmdbId: string): Observable<unknown> {
-    return this.http.post('/api/v1/users/me/watchlist/SERIES', { tmdbId });
+  addSeriesToWatchlist(tmdbId: string): Observable<{ id?: string }> {
+    return this.http.post<{ id?: string }>('/api/v1/users/me/watchlist/SERIES', { tmdbId });
   }
 
   removeFromWatchlist(entryId: string): Observable<void> {

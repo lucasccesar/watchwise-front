@@ -178,10 +178,14 @@ function openSeason() {
     getSeasonPage: vi.fn().mockReturnValue(of({
       details: { type: 'SEASON', title: 'Temporada 1', contentId: 'season-1' },
       viewerState: { myRating: null },
+      stats: { commentsCount: 1 },
     } as SeasonContentPage)),
     getReviews: vi.fn<ContentApiService['getReviews']>().mockReturnValue(of(sectionPage())),
     getComments: vi.fn<ContentApiService['getComments']>().mockReturnValue(of(sectionPage())),
     getListPickerOptions: vi.fn<ContentApiService['getListPickerOptions']>().mockReturnValue(of(sectionPage())),
+    setCommentLike: vi.fn(),
+    setReviewLike: vi.fn(),
+    deleteComment: vi.fn(() => of(undefined)),
     createComment: vi.fn<ContentApiService['createComment']>().mockReturnValue(of({ id: 'comment' } as ContentComment)),
   };
   const injector = Injector.create({ providers: [
@@ -191,8 +195,8 @@ function openSeason() {
     { provide: SessionLifecycleService, useValue: lifecycle },
     { provide: ContentApiService, useValue: api },
     { provide: DiaryApiService, useValue: {} },
-    { provide: ConfirmationDialogService, useValue: {} },
-    { provide: ToastNotificationsService, useValue: { error: vi.fn() } },
+    { provide: ConfirmationDialogService, useValue: { requestConfirmation: vi.fn().mockResolvedValue(true) } },
+    { provide: ToastNotificationsService, useValue: { error: vi.fn(), success: vi.fn() } },
     { provide: Title, useValue: { setTitle: vi.fn() } },
     { provide: DOCUMENT, useValue: { head: {} } },
     { provide: Renderer2, useValue: { createElement: () => ({}), setAttribute: vi.fn(), appendChild: vi.fn(), removeChild: vi.fn() } },
@@ -291,13 +295,82 @@ describe('season reviews and comments', () => {
     expect(component['commentStatus']()).not.toBe('error');
   });
 
-  it('fetches comments once through the season reload after posting', () => {
+
+});
+
+const author = { id: 'viewer', username: 'viewer', name: 'Viewer', profilePicture: null };
+const storedComment: ContentComment = {
+  id: 'existing', user: author, parentCommentId: null, text: 'Comentário',
+  containsSpoiler: false, createdAt: '', updatedAt: '', likesCount: 1, likedByMe: false,
+};
+const storedReview: ContentReview = {
+  id: 'review', source: 'CONTENT_REVIEW', reviewer: author, comment: 'Crítica', score: 8,
+  watchedDate: null, watchNumber: null, watchedInTheater: null, likesCount: 1,
+  commentsCount: 0, likedByMe: false,
+};
+
+describe('local content mutations', () => {
+  it.each([false, true])('updates a comment reaction locally (failed request: %s)', (fail) => {
     const { component, api } = openSeason();
+    const response = new Subject<void>();
+    api.setCommentLike.mockReturnValue(response);
     api.getComments.mockClear();
+    component['comments'].set([storedComment]);
+
+    component['toggleCommentLike'](storedComment);
+    expect(component['comments']()[0]).toMatchObject({ likedByMe: true, likesCount: 2 });
+    expect(api.setCommentLike).toHaveBeenCalledExactlyOnceWith(storedComment.id, true);
+    if (fail) response.error(new HttpErrorResponse({ status: 500 }));
+    else response.next();
+
+    expect(api.getComments).not.toHaveBeenCalled();
+    expect(component['comments']()[0]).toMatchObject({ likedByMe: !fail, likesCount: fail ? 1 : 2 });
+  });
+
+  it.each(['RECENT', 'FOLLOWING', 'POPULAR'] as const)('only refreshes review order for POPULAR (%s)', (sort) => {
+    const { component, api } = openSeason();
+    const response = new Subject<void>();
+    api.setReviewLike.mockReturnValue(response);
+    api.getReviews.mockClear();
+    component['reviewSort'].set(sort);
+    component['reviews'].set([storedReview]);
+
+    component['toggleReviewLike'](storedReview);
+    expect(component['reviews']()[0]).toMatchObject({ likedByMe: true, likesCount: 2 });
+    response.next();
+
+    expect(api.getReviews).toHaveBeenCalledTimes(sort === 'POPULAR' ? 1 : 0);
+  });
+
+  it('inserts the created comment and updates its count without reloading', () => {
+    const { component, api } = openSeason();
+    const created = { ...storedComment, id: 'new' };
+    api.createComment.mockReturnValueOnce(of(created));
+    api.getComments.mockClear();
+    api.getSeasonPage.mockClear();
+    component['comments'].set([storedComment]);
     component['commentDraft'].set('Novo comentário');
+
     component['submitComment']();
 
-    expect(api.createComment).toHaveBeenCalledExactlyOnceWith('season-1', { text: 'Novo comentário', parentCommentId: null });
-    expect(api.getComments).toHaveBeenCalledExactlyOnceWith('season-1', 1);
+    expect(component['comments']()).toEqual([created, storedComment]);
+    expect(component['page']()?.stats.commentsCount).toBe(2);
+    expect(api.getComments).not.toHaveBeenCalled();
+    expect(api.getSeasonPage).not.toHaveBeenCalled();
+  });
+
+  it('deletes a comment and updates its count without reloading', async () => {
+    const { component, api } = openSeason();
+    component['comments'].set([storedComment]);
+    api.getComments.mockClear();
+    api.getSeasonPage.mockClear();
+
+    await component['deleteComment'](storedComment);
+
+    expect(api.deleteComment).toHaveBeenCalledExactlyOnceWith(storedComment.id);
+    expect(component['comments']()).toEqual([]);
+    expect(component['page']()?.stats.commentsCount).toBe(0);
+    expect(api.getComments).not.toHaveBeenCalled();
+    expect(api.getSeasonPage).not.toHaveBeenCalled();
   });
 });

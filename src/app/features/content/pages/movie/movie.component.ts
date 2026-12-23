@@ -1,4 +1,5 @@
 import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../utils/list-picker-membership.utils';
+import { removeCommentThread, setLocalLike } from '../../utils/content-comment-state';
 import { contentNavigationState, hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -377,7 +378,10 @@ export class MovieComponent implements OnInit, OnDestroy {
     this.commentsRequest = this.api.getComments(contentId, pageNumber).subscribe({
       next: (response) => {
         this.commentPage.set(response);
-        this.comments.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
+        this.comments.update(current => pageNumber === 1 ? response.content : [
+          ...current,
+          ...response.content.filter(comment => !current.some(item => item.id === comment.id)),
+        ]);
         this.commentStatus.set('ready');
       },
       error: (error: unknown) => {
@@ -736,14 +740,32 @@ export class MovieComponent implements OnInit, OnDestroy {
   protected toggleWatchlist(): void {
     const viewer = this.page()?.viewerState;
     if (!viewer || this.actionPending()) return;
-    if (viewer.inWatchlist && viewer.watchlistEntryId) {
-      this.runAction(this.api.removeFromWatchlist(viewer.watchlistEntryId), () => this.reload());
+    if (viewer.inWatchlist) {
+      if (!viewer.watchlistEntryId) {
+        this.reload();
+        return;
+      }
+      this.runAction(this.api.removeFromWatchlist(viewer.watchlistEntryId), () => this.applyWatchlist(false, null));
       return;
     }
-    this.runAction(this.api.addToWatchlist(this.tmdbId()), () => {
+    this.runAction(this.api.addToWatchlist(this.tmdbId()), created => {
       this.showToast(this.copy.contentUpdated);
-      this.reload();
+      const id = extractCreatedListItemId(created);
+      this.applyWatchlist(true, id);
+      if (!id) this.reload();
     });
+  }
+
+  private applyWatchlist(inWatchlist: boolean, watchlistEntryId: string | null): void {
+    this.page.update(page => page ? {
+      ...page, viewerState: { ...page.viewerState, inWatchlist, watchlistEntryId },
+    } : page);
+  }
+
+  private applyDropped(dropped: boolean, droppedEntryId: string | null): void {
+    this.page.update(page => page ? {
+      ...page, viewerState: { ...page.viewerState, dropped, droppedEntryId },
+    } : page);
   }
 
   protected toggleDropped(): void {
@@ -752,9 +774,9 @@ export class MovieComponent implements OnInit, OnDestroy {
     const action = dropped
       ? this.api.removeDropped(this.tmdbId())
       : this.api.markDropped(this.tmdbId());
-    this.runAction(action, () => {
+    this.runAction<unknown>(action, created => {
       this.showToast(this.copy.contentUpdated);
-      this.reload();
+      this.applyDropped(!dropped, extractCreatedListItemId(created));
     });
   }
 
@@ -772,14 +794,13 @@ export class MovieComponent implements OnInit, OnDestroy {
           containsSpoiler: this.commentHasSpoiler(),
         })
         .subscribe({
-          next: () => {
+          next: (created) => {
             this.commentPending.set(false);
             this.commentDraft.set('');
             this.commentHasSpoiler.set(false);
             this.replyTo.set(null);
             this.showToast(this.copy.commentPosted);
-            this.loadComments(1);
-            this.refreshPageStats();
+            this.insertComment(created);
           },
           error: (error: unknown) => {
             this.commentPending.set(false);
@@ -792,23 +813,43 @@ export class MovieComponent implements OnInit, OnDestroy {
 
   protected async deleteComment(comment: ContentComment): Promise<void> {
     if (!this.isOwnComment(comment)) return;
+    const contentId = this.contentId();
     const confirmed = await this.confirmation.requestConfirmation({
       message: this.copy.commentDeleteConfirm,
       confirmLabel: this.copy.commentDelete,
     });
-    if (!confirmed || !this.isOwnComment(comment)) return;
-    this.runAction(this.api.deleteComment(comment.id), () => this.loadComments(1));
+    if (!confirmed || this.contentId() !== contentId || !this.isOwnComment(comment)) return;
+    this.runAction(this.api.deleteComment(comment.id), () => {
+      const current = this.comments();
+      const remaining = removeCommentThread(current, comment.id);
+      this.comments.set(remaining);
+      this.updateCommentCount(-Math.max(1, current.length - remaining.length));
+    });
   }
 
   protected toggleCommentLike(comment: ContentComment): void {
-    this.runAction(this.api.setCommentLike(comment.id, !comment.likedByMe), () => this.loadComments(1));
+    if (this.actionPending()) return;
+    const liked = !comment.likedByMe;
+    const apply = (state: boolean) => this.comments.update(items => items.map(item =>
+      item.id === comment.id ? setLocalLike(item, state) : item,
+    ));
+    apply(liked);
+    this.runAction(this.api.setCommentLike(comment.id, liked), () => {
+      apply(liked);
+    }, undefined, () => apply(!liked));
   }
 
   protected toggleReviewLike(review: ContentReview): void {
-    this.runAction(
-      this.api.setReviewLike(review.id, review.source, !review.likedByMe),
-      () => this.loadReviews(1),
-    );
+    if (this.actionPending()) return;
+    const liked = !review.likedByMe;
+    const apply = (state: boolean) => this.reviews.update(items => items.map(item =>
+      item.id === review.id && item.source === review.source ? setLocalLike(item, state) : item,
+    ));
+    apply(liked);
+    this.runAction(this.api.setReviewLike(review.id, review.source, liked), () => {
+      apply(liked);
+      if (this.reviewSort() === 'POPULAR') this.loadReviews(1);
+    }, undefined, () => apply(!liked));
   }
 
   protected imageUrl(path: string | null | undefined, size: TmdbImageSize = 'w500'): string | null {
@@ -980,7 +1021,12 @@ export class MovieComponent implements OnInit, OnDestroy {
     if (menu && event.target instanceof Node && !menu.contains(event.target) && !isWatchedMenuTrigger) menu.open = false;
   }
 
-  private runAction<T>(request: Observable<T>, success: (value: T) => void): void {
+  private runAction<T>(
+    request: Observable<T>,
+    success: (value: T) => void,
+    failure?: (error: unknown) => void,
+    rollback?: () => void,
+  ): void {
     if (this.actionPending()) return;
     this.actionPending.set(true);
     this.requestSubscriptions.add(
@@ -991,24 +1037,26 @@ export class MovieComponent implements OnInit, OnDestroy {
         },
         error: (error: unknown) => {
           this.actionPending.set(false);
+          rollback?.();
           if (this.handleSessionError(error)) return;
-          this.showToast(this.errorMessage(error), 'error');
+          if (failure) failure(error);
+          else this.showToast(this.errorMessage(error), 'error');
         },
       }),
     );
   }
 
-  private refreshPageStats(): void {
-    const contentId = this.contentId();
-    if (!contentId) return;
-    this.requestSubscriptions.add(
-      this.api.getPage(contentId).subscribe({
-        next: (page) => this.page.set(page),
-        error: (error: unknown) => {
-          if (!this.handleSessionError(error)) this.showToast(this.errorMessage(error), 'error');
-        },
-      }),
-    );
+  private insertComment(comment: ContentComment): void {
+    if (this.comments().some(item => item.id === comment.id)) return;
+    this.comments.update(items => [comment, ...items]);
+    this.updateCommentCount(1);
+  }
+
+  private updateCommentCount(delta: number): void {
+    this.page.update(page => page ? {
+      ...page,
+      stats: { ...page.stats, commentsCount: Math.max(0, page.stats.commentsCount + delta) },
+    } : page);
   }
 
   private findMovieItemInList(

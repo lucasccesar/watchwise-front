@@ -1,4 +1,5 @@
 import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../utils/list-picker-membership.utils';
+import { removeCommentThread, setLocalLike } from '../../utils/content-comment-state';
 import { localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -1095,7 +1096,10 @@ export class SeasonComponent implements OnDestroy {
     this.commentsRequest = this.api.getComments(contentId, pageNumber).subscribe({
       next: (response) => {
         this.commentPage.set(response);
-        this.comments.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
+        this.comments.update(current => pageNumber === 1 ? response.content : [
+          ...current,
+          ...response.content.filter(comment => !current.some(item => item.id === comment.id)),
+        ]);
         this.commentStatus.set('ready');
       },
       error: (error: unknown) => {
@@ -1125,11 +1129,11 @@ export class SeasonComponent implements OnDestroy {
     if (!text || text.length > this.commentMaxLength || !this.contentId() || this.commentPending()) return;
     this.commentPending.set(true);
     this.requests.add(this.api.createComment(this.contentId(), { text, parentCommentId: this.replyTo()?.id ?? null }).subscribe({
-      next: () => {
+      next: (created) => {
         this.commentPending.set(false);
         this.commentDraft.set('');
         this.replyTo.set(null);
-        this.reload();
+        this.insertComment(created);
       },
       error: (error: unknown) => {
         this.commentPending.set(false);
@@ -1139,21 +1143,44 @@ export class SeasonComponent implements OnDestroy {
   }
 
   protected toggleCommentLike(comment: ContentComment): void {
-    this.runAction(this.api.setCommentLike(comment.id, !comment.likedByMe), () => this.loadComments(1));
+    if (this.actionPending()) return;
+    const liked = !comment.likedByMe;
+    const apply = (state: boolean) => this.comments.update(items => items.map(item =>
+      item.id === comment.id ? setLocalLike(item, state) : item,
+    ));
+    apply(liked);
+    this.runAction(this.api.setCommentLike(comment.id, liked), () => {
+      apply(liked);
+    }, undefined, () => apply(!liked));
   }
 
   protected toggleReviewLike(review: ContentReview): void {
-    this.runAction(this.api.setReviewLike(review.id, review.source, !review.likedByMe), () => this.loadReviews(1));
+    if (this.actionPending()) return;
+    const liked = !review.likedByMe;
+    const apply = (state: boolean) => this.reviews.update(items => items.map(item =>
+      item.id === review.id && item.source === review.source ? setLocalLike(item, state) : item,
+    ));
+    apply(liked);
+    this.runAction(this.api.setReviewLike(review.id, review.source, liked), () => {
+      apply(liked);
+      if (this.reviewSort() === 'POPULAR') this.loadReviews(1);
+    }, undefined, () => apply(!liked));
   }
 
   protected async deleteComment(comment: ContentComment): Promise<void> {
     if (comment.user.id !== this.session.user()?.id) return;
+    const contentId = this.contentId();
     const confirmed = await this.confirmation.requestConfirmation({
       message: this.copy.commentDeleteConfirm,
       confirmLabel: this.copy.commentDelete,
     });
-    if (!confirmed || comment.user.id !== this.session.user()?.id) return;
-    this.runAction(this.api.deleteComment(comment.id), () => this.loadComments(1));
+    if (!confirmed || this.contentId() !== contentId || comment.user.id !== this.session.user()?.id) return;
+    this.runAction(this.api.deleteComment(comment.id), () => {
+      const current = this.comments();
+      const remaining = removeCommentThread(current, comment.id);
+      this.comments.set(remaining);
+      this.updateCommentCount(-Math.max(1, current.length - remaining.length));
+    });
   }
 
   protected readonly videoOpener = signal<HTMLElement | null>(null);
@@ -1291,7 +1318,25 @@ export class SeasonComponent implements OnDestroy {
     }));
   }
 
-  private runAction<T>(request: Observable<T>, success: (result: T) => void): void {
+  private insertComment(comment: ContentComment): void {
+    if (this.comments().some(item => item.id === comment.id)) return;
+    this.comments.update(items => [comment, ...items]);
+    this.updateCommentCount(1);
+  }
+
+  private updateCommentCount(delta: number): void {
+    this.page.update(page => page ? {
+      ...page,
+      stats: { ...page.stats, commentsCount: Math.max(0, page.stats.commentsCount + delta) },
+    } : page);
+  }
+
+  private runAction<T>(
+    request: Observable<T>,
+    success: (value: T) => void,
+    failure?: (error: unknown) => void,
+    rollback?: () => void,
+  ): void {
     if (this.actionPending()) return;
     this.actionPending.set(true);
     this.requests.add(request.subscribe({
@@ -1301,7 +1346,10 @@ export class SeasonComponent implements OnDestroy {
       },
       error: (error: unknown) => {
         this.actionPending.set(false);
-        if (!this.handleSessionError(error)) this.showToast(this.errorMessage(error), 'error');
+        rollback?.();
+        if (this.handleSessionError(error)) return;
+        if (failure) failure(error);
+        else this.showToast(this.errorMessage(error), 'error');
       },
     }));
   }

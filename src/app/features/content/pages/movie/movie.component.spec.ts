@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { type UserListPickerOption } from '../../data-access/content-api.service';
+import type { ContentComment, ContentReview, UserListPickerOption } from '../../data-access/content-api.service';
 import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder } from '@angular/forms';
@@ -20,7 +20,8 @@ const other = '70000000-0000-4000-8000-000000000004';
 const movie = {
   details: { contentId: id, tmdbId: '680', type: 'MOVIE', title: 'Pulp Fiction' },
   metadata: { tmdbUrl: 'https://www.themoviedb.org/movie/680' },
-  viewerState: { playsCount: 1, latestDiaryEntryId: 'first-watch', lists: [] },
+  stats: { commentsCount: 1 },
+  viewerState: { inWatchlist: false, watchlistEntryId: null, dropped: false, playsCount: 1, latestDiaryEntryId: 'first-watch', lists: [] },
 };
 const emptyPanel = { content: [] };
 
@@ -41,11 +42,19 @@ function openMovie(hint?: string, result = of(movie), initial?: {
     getReviews: vi.fn().mockReturnValue(of(emptyPanel)),
     getComments: vi.fn().mockReturnValue(of(emptyPanel)),
     getListPickerOptions: vi.fn().mockReturnValue(of(emptyPanel)),
+    setCommentLike: vi.fn(),
+    setReviewLike: vi.fn(),
+    deleteComment: vi.fn(() => of(undefined)),
     getFollowing: vi.fn().mockReturnValue(of(emptyPanel)),
     getDiaryEntry: vi.fn(),
     addMovieToList: vi.fn(),
     removeListItem: vi.fn(),
     getListItems: vi.fn(),
+    createComment: vi.fn(),
+    addToWatchlist: vi.fn(() => of({ id: 'watchlist-1' })),
+    removeFromWatchlist: vi.fn(() => of(undefined)),
+    markDropped: vi.fn(() => of(undefined)),
+    removeDropped: vi.fn(() => of(undefined)),
   };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: {
@@ -56,7 +65,7 @@ function openMovie(hint?: string, result = of(movie), initial?: {
     { provide: ContentApiService, useValue: api },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }), clear: vi.fn() } },
     { provide: SessionLifecycleService, useValue: lifecycle },
-    { provide: ConfirmationDialogService, useValue: {} },
+    { provide: ConfirmationDialogService, useValue: { requestConfirmation: vi.fn().mockResolvedValue(true) } },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: DomSanitizer, useValue: {} },
     { provide: DOCUMENT, useValue: {
@@ -269,4 +278,103 @@ it.each([false, true])('removes a movie with a known list-item id (just added: %
     '/api/v1/lists/list-1/items/' + (justAdded ? 'item-100' : 'item-99'),
   );
   expect(component['userLists']()[0]).toMatchObject({ containsContent: false, contentItemId: null });
+});
+
+const author = { id: 'viewer', username: 'viewer', name: 'Viewer', profilePicture: null };
+const storedComment: ContentComment = {
+  id: 'existing', user: author, parentCommentId: null, text: 'Comentário',
+  containsSpoiler: false, createdAt: '', updatedAt: '', likesCount: 1, likedByMe: false,
+};
+const storedReview: ContentReview = {
+  id: 'review', source: 'CONTENT_REVIEW', reviewer: author, comment: 'Crítica', score: 8,
+  watchedDate: null, watchNumber: null, watchedInTheater: null, likesCount: 1,
+  commentsCount: 0, likedByMe: false,
+};
+
+describe('local content mutations', () => {
+  it.each([false, true])('updates a comment reaction locally (failed request: %s)', (fail) => {
+    const { component, api } = openMovie();
+    const response = new Subject<void>();
+    api.setCommentLike.mockReturnValue(response);
+    api.getComments.mockClear();
+    component['comments'].set([storedComment]);
+
+    component['toggleCommentLike'](storedComment);
+    expect(component['comments']()[0]).toMatchObject({ likedByMe: true, likesCount: 2 });
+    expect(api.setCommentLike).toHaveBeenCalledExactlyOnceWith(storedComment.id, true);
+    if (fail) response.error(new HttpErrorResponse({ status: 500 }));
+    else response.next();
+
+    expect(api.getComments).not.toHaveBeenCalled();
+    expect(component['comments']()[0]).toMatchObject({ likedByMe: !fail, likesCount: fail ? 1 : 2 });
+  });
+
+  it.each(['RECENT', 'FOLLOWING', 'POPULAR'] as const)('only refreshes review order for POPULAR (%s)', (sort) => {
+    const { component, api } = openMovie();
+    const response = new Subject<void>();
+    api.setReviewLike.mockReturnValue(response);
+    api.getReviews.mockClear();
+    component['reviewSort'].set(sort);
+    component['reviews'].set([storedReview]);
+
+    component['toggleReviewLike'](storedReview);
+    expect(component['reviews']()[0]).toMatchObject({ likedByMe: true, likesCount: 2 });
+    response.next();
+
+    expect(api.getReviews).toHaveBeenCalledTimes(sort === 'POPULAR' ? 1 : 0);
+  });
+
+  it('inserts the created comment and updates its count without reloading', () => {
+    const { component, api } = openMovie();
+    const created = { ...storedComment, id: 'new' };
+    api.createComment.mockReturnValueOnce(of(created));
+    api.getComments.mockClear();
+    api.getPage.mockClear();
+    component['comments'].set([storedComment]);
+    component['commentDraft'].set('Novo comentário');
+
+    component['submitComment']();
+
+    expect(component['comments']()).toEqual([created, storedComment]);
+    expect(component['page']()?.stats.commentsCount).toBe(2);
+    expect(api.getComments).not.toHaveBeenCalled();
+    expect(api.getPage).not.toHaveBeenCalled();
+  });
+
+  it('deletes a comment and updates its count without reloading', async () => {
+    const { component, api } = openMovie();
+    component['comments'].set([storedComment]);
+    api.getComments.mockClear();
+    api.getPage.mockClear();
+
+    await component['deleteComment'](storedComment);
+
+    expect(api.deleteComment).toHaveBeenCalledExactlyOnceWith(storedComment.id);
+    expect(component['comments']()).toEqual([]);
+    expect(component['page']()?.stats.commentsCount).toBe(0);
+    expect(api.getComments).not.toHaveBeenCalled();
+    expect(api.getPage).not.toHaveBeenCalled();
+  });
+});
+
+it('toggles the watchlist and dropped state directly after successful writes', () => {
+  const { component, api } = openMovie();
+  api.getPage.mockClear();
+  api.getReviews.mockClear();
+  api.getComments.mockClear();
+
+  component['toggleWatchlist']();
+  expect(component['page']()?.viewerState).toMatchObject({ inWatchlist: true, watchlistEntryId: 'watchlist-1' });
+  component['toggleWatchlist']();
+  expect(api.removeFromWatchlist).toHaveBeenCalledExactlyOnceWith('watchlist-1');
+  expect(component['page']()?.viewerState).toMatchObject({ inWatchlist: false, watchlistEntryId: null });
+
+  component['toggleDropped']();
+  expect(component['page']()?.viewerState.dropped).toBe(true);
+  component['toggleDropped']();
+  expect(component['page']()?.viewerState.dropped).toBe(false);
+
+  expect(api.getPage).not.toHaveBeenCalled();
+  expect(api.getReviews).not.toHaveBeenCalled();
+  expect(api.getComments).not.toHaveBeenCalled();
 });
