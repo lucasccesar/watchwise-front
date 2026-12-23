@@ -299,12 +299,6 @@ export interface ProfileSummaryTopFiveEntry extends TopFiveEntry {
   card: ProfileContentCard | null;
 }
 
-export interface TopFiveCreateRequest {
-  tmdbId: string;
-  position?: number | null;
-  customPosterUrl?: string | null;
-}
-
 @Injectable({ providedIn: 'root' })
 export class ProfileApiService {
   constructor(private readonly http: HttpClient) {}
@@ -326,14 +320,11 @@ export class ProfileApiService {
       : this.http.delete(url);
   }
 
-  addTopFive(type: TopFiveContentType, request: TopFiveCreateRequest): Observable<TopFiveEntry> {
-    return this.http.post<TopFiveEntry>('/api/v1/users/me/top5/' + type, request);
-  }
-
-  removeTopFive(type: TopFiveContentType, entryId: string): Observable<void> {
-    return this.http.delete<void>(
-      '/api/v1/users/me/top5/' + type + '/' + encodeURIComponent(entryId),
-    );
+  replaceTopFive(
+    type: TopFiveContentType,
+    items: { tmdbId: string; customPosterUrl: string | null }[],
+  ): Observable<TopFiveEntry[]> {
+    return this.http.put<TopFiveEntry[]>('/api/v1/users/me/top5/' + type, { items });
   }
 
   getSummary(userId: string, type: ProfileContentMode): Observable<ProfileSummary> {

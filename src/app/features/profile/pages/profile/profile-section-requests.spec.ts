@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, NavigationEnd, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
@@ -15,7 +15,7 @@ import { ListsApiService } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService } from '../../../picks/data-access/picks-api.service';
 import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
-import { ProfileApiService, type ProfileHeader } from '../../data-access/profile-api.service';
+import { ProfileApiService, type ProfileHeader, type ProfileSummaryTopFiveEntry } from '../../data-access/profile-api.service';
 import { ProfileShellState } from '../../state/profile-shell.state';
 import { ProfileOverviewComponent } from '../profile-overview/profile-overview.component';
 import { ProfileShellComponent } from '../profile-shell/profile-shell.component';
@@ -36,7 +36,12 @@ const sectionComponents = {
   progress: ProfileProgressComponent,
 };
 
-function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: string, banner: string | null = null) {
+function createPage(
+  section: keyof typeof sectionComponents,
+  seriesTmdbId?: string,
+  banner: string | null = null,
+  options: { ownedByViewer?: boolean; http?: HttpClient } = {},
+) {
   const params = new BehaviorSubject(convertToParamMap({ username: 'alice', seriesTmdbId }));
   const queryParamMap = new BehaviorSubject(convertToParamMap({}));
   const routeData = new BehaviorSubject({ profileSection: section });
@@ -50,13 +55,13 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
   const denied = new Set<string>();
   const profileApi = {
     getHeader: vi.fn((username: string) => of<ProfileHeader>({
-      id: username, username, banner, blockRelationship: 'NONE', access: denied.has(username) ? 'PRIVATE' : 'VISIBLE',
+      id: username, username, banner, ownedByViewer: options.ownedByViewer, blockRelationship: 'NONE', access: denied.has(username) ? 'PRIVATE' : 'VISIBLE',
     })),
     getUser: vi.fn((id: string) => of<{ id: string; username: string; isProfilePublic?: boolean; viewerRelation?: string }>({ id, username: id })),
     getEpisodeMap: read(),
     getEpisodeGrid: read(),
     getAllTimeStats: read(),
-    getSummary: vi.fn(() => of({ recentReviews: [], recentActivity: [], top5: [] })),
+    getSummary: vi.fn(() => of({ recentReviews: [], recentActivity: [], top5: [] as ProfileSummaryTopFiveEntry[] })),
   };
   const picksApi = { getUserPicks: read() };
   const diaryApi = { getDiaryPage: read(), getSeriesInProgress: read(), getUserReviewsPage: read() };
@@ -71,7 +76,8 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
     { provide: DOCUMENT, useValue: {} },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
-    { provide: ProfileApiService, useValue: profileApi },
+    { provide: ProfileApiService, useValue: options.http
+      ? Object.assign(new ProfileApiService(options.http), profileApi) : profileApi },
     { provide: DiaryApiService, useValue: diaryApi },
     { provide: ListsApiService, useValue: listsApi },
     { provide: WatchlistApiService, useValue: watchlistApi },
@@ -329,5 +335,55 @@ describe('Overview backdrop requests', () => {
     expect(diaryApi.getUserReviewsPage).toHaveBeenLastCalledWith('bob', 1, 1);
     expect(reviews.observed).toBe(false);
     injector.destroy();
+  });
+});
+
+describe('Top 5 editor requests', () => {
+  it('replaces five movies in one PUT with the new order and valid TMDB poster URLs', async () => {
+    const entries = ['1', '2', '3', '4', '5'].map((tmdbId, index) => ({
+      id: 'entry-' + tmdbId,
+      type: 'MOVIE' as const,
+      content: { id: 'content-' + tmdbId, tmdbId, type: 'MOVIE' },
+      position: index + 1,
+      customPosterUrl: index === 1 ? '/custom.jpg' : null,
+      score: null,
+      hasWatched: false,
+      card: null,
+    }));
+    const replacement = { ...entries[4], id: 'entry-6', content: { id: 'content-6', tmdbId: '6', type: 'MOVIE' } };
+    const saved = [entries[1], entries[0], entries[2], entries[3], replacement]
+      .map((entry, index) => ({ ...entry, position: index + 1 }));
+    const put = vi.fn(() => of(saved));
+    const post = vi.fn(() => of(replacement));
+    const remove = vi.fn(() => of(undefined));
+    const { page, profileApi, injector } = createPage('profile', undefined, null, {
+      ownedByViewer: true,
+      http: { put, post, delete: remove } as unknown as HttpClient,
+    });
+
+    try {
+      page.topFive.set(page.resolveTopFive(entries));
+      page.openTopFiveEditor({ currentTarget: null });
+      const container = {};
+      page.dropTopFiveEntry({ previousContainer: container, container, previousIndex: 1, currentIndex: 0 });
+      page.removeTopFiveEditorEntry('entry-5');
+      page.selectTopFiveSearchResult({ tmdbId: '6', type: 'MOVIE', title: 'Replacement' });
+      profileApi.getSummary.mockReturnValueOnce(of({ recentReviews: [], recentActivity: [], top5: saved }));
+      await page.saveTopFiveEditor();
+
+      expect(put).toHaveBeenCalledExactlyOnceWith('/api/v1/users/me/top5/MOVIE', {
+        items: [
+          { tmdbId: '2', customPosterUrl: 'https://image.tmdb.org/t/p/w342/custom.jpg' },
+          { tmdbId: '1', customPosterUrl: null },
+          { tmdbId: '3', customPosterUrl: null },
+          { tmdbId: '4', customPosterUrl: null },
+          { tmdbId: '6', customPosterUrl: null },
+        ],
+      });
+      expect(post).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      expect(page.topFive().map((entry: { id: string }) => entry.id))
+        .toEqual(['entry-2', 'entry-1', 'entry-3', 'entry-4', 'entry-6']);
+    } finally { injector.destroy(); }
   });
 });

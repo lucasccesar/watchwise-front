@@ -20,6 +20,7 @@ import { ProfileContentCard, ProfileContentMode, ProfileDiaryPreview, ProfileSum
 import { movieMessages } from '../../../content/i18n/movie.messages';
 import { resolveRating, type RatingSource } from '../../../../shared/utils/community-rating';
 import { episodeContentNavigationState } from '../../../../shared/utils/episode-content-route';
+import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
 import { WatchLogDialogComponent } from '../../../../shared/components/watch-log-dialog/watch-log-dialog.component';
 import { RatingDialogComponent, type RatingDialogSubmission } from '../../../../shared/components/rating-dialog/rating-dialog.component';
 import { SeriesBulkWatchDialogComponent } from '../../../../shared/components/series-bulk-watch-dialog/series-bulk-watch-dialog.component';
@@ -654,49 +655,19 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     this.topFiveSearchError.set(null);
   }
 
-  private async persistTopFiveDraft(
+  private persistTopFiveDraft(
     type: TopFiveContentType,
     draft: ResolvedTopFive[],
   ): Promise<TopFiveEntry[]> {
-    let current: TopFiveEntry[] = this.topFive()
-      .map(({ id, type: entryType, content, position, customPosterUrl, score }) => ({
-        id, type: entryType, content, position, customPosterUrl, score,
-      }))
-      .sort((first, second) => first.position - second.position);
-    const desiredKeys = new Set(draft.map((entry) => this.topFiveContentKey(entry)));
-
-    for (const entry of [...current].reverse()) {
-      if (desiredKeys.has(this.topFiveContentKey(entry))) continue;
-      await firstValueFrom(this.profileApi.removeTopFive(type, entry.id));
-      current = current
-        .filter((item) => item.id !== entry.id)
-        .map((item, index) => ({ ...item, position: index + 1 }));
-    }
-
-    for (let index = 0; index < draft.length; index += 1) {
-      const entry = draft[index];
-      const contentKey = this.topFiveContentKey(entry);
-      const currentIndex = current.findIndex((item) => this.topFiveContentKey(item) === contentKey);
-      if (currentIndex === index) continue;
-
-      if (currentIndex >= 0) {
-        const existing = current[currentIndex];
-        await firstValueFrom(this.profileApi.removeTopFive(type, existing.id));
-        current = current
-          .filter((item) => item.id !== existing.id)
-          .map((item, itemIndex) => ({ ...item, position: itemIndex + 1 }));
-      }
-
-      const created = await firstValueFrom(this.profileApi.addTopFive(type, {
+    const items = draft.map(entry => {
+      const posterUrl = tmdbImageUrl(entry.customPosterUrl, 'w342');
+      return {
         tmdbId: entry.content.tmdbId,
-        position: index + 1,
-        customPosterUrl: entry.customPosterUrl,
-      }));
-      current.splice(index, 0, created);
-      current = current.map((item, itemIndex) => ({ ...item, position: itemIndex + 1 }));
-    }
-
-    return current;
+        customPosterUrl: posterUrl && posterUrl.length <= 2048
+          && /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/.+$/.test(posterUrl) ? posterUrl : null,
+      };
+    });
+    return firstValueFrom(this.profileApi.replaceTopFive(type, items));
   }
 
   private async refreshTopFiveFromSummary(userId: string, mode: ProfileContentMode): Promise<void> {
