@@ -118,8 +118,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
 
   protected readonly recentEpisodeEntries = signal<DiaryRecord[]>([]);
 
-  protected readonly reviewComments = signal<Record<string, string>>({});
-
   protected readonly profileShareVariants = signal<Partial<Record<ShareProfileContentType, ShareProfileContentVariant>>>({});
 
   protected readonly shareReviewDialogModel = signal<ShareReviewDialogModel | null>(null);
@@ -128,6 +126,9 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
 
   protected readonly recentReviewLikeBusyIds = signal<ReadonlySet<string>>(new Set());
 
+  private overviewUserId: string | null = null;
+  private backdropRequested = false;
+  private backdropRequest?: Subscription;
   private readonly latestMovieReviewBackdropPath = signal<string | null | undefined>(undefined);
 
   protected readonly episodeStillPaths = signal<Record<string, string>>({});
@@ -269,7 +270,7 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
   });
 
   protected readonly recentReviewComment = (review: ProfileDiaryPreview): string | null =>
-    this.reviewComments()[review.id] || review.comment || null;
+    review.comment || null;
 
   protected recentReviewTitle(review: ProfileDiaryPreview): string {
     const type = review.content?.type?.toUpperCase();
@@ -371,7 +372,8 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     const profile = this.profile();
     if (!profile) return undefined;
     if (profile.banner) return profile.banner;
-    return this.latestMovieReviewBackdropPath();
+    return this.summary()?.recentReviews?.find(review => review.card?.backdropPath)?.card?.backdropPath
+      ?? this.latestMovieReviewBackdropPath();
   });
 
   protected readonly shareModel = computed<ShareCardModel>(() => {
@@ -845,8 +847,8 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
       : null;
     const review = entry.contentType === 'SERIES'
       ? this.profileContentReviewForPass('SERIES', entry.content.id, seriesPassNumber)
-      : this.profileShareReviews().find((item) => item.content.type.toUpperCase() === entry.contentType
-        && (item.content.tmdbId === entry.content.tmdbId || item.content.seriesTmdbId === entry.content.tmdbId)) ?? null;
+      : this.availableShareReviews().find(item => item.content.type.toUpperCase() === 'MOVIE'
+        && item.content.tmdbId === entry.content.tmdbId) ?? null;
     const viewerPassReview = this.isOwnProfile() ? review : null;
     const reviewViewerState = review?.card?.viewerState;
     const reviewId = entry.contentType === 'SERIES'
@@ -919,6 +921,24 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     }
     if (review) {
       this.openShareReviewDialog(this.shareReviewModelForDiaryEntry(review, true), selection.event);
+      return;
+    }
+    const userId = this.profile()?.id;
+    if (entry.contentType === 'MOVIE' && !viewerState.myReview && userId) {
+      const isCurrent = this.captureProfileContext();
+      this.profileOverviewRequest?.add(this.diaryApi.getUserReviewsPage(userId, 1, 50, { type: 'MOVIE' })
+        .pipe(catchError(() => of(null)))
+        .subscribe(reviews => {
+          if (!isCurrent()) return;
+          const loaded = reviews?.content.find(item => item.content.tmdbId === entry.content.tmdbId);
+          if (!loaded) {
+            openShareWithoutReview();
+            return;
+          }
+          this.profileShareReviews.update(current => current.some(item => item.id === loaded.id)
+            ? current : [...current, loaded]);
+          this.openShareReviewDialog(this.shareReviewModelForDiaryEntry(loaded, true), selection.event);
+        }));
       return;
     }
     openShareWithoutReview();
@@ -1151,13 +1171,31 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     this.activateProfileRatingTarget(target);
   }
 
+  private availableShareReviews(): ProfileShareReviewRecord[] {
+    const recentReviews = this.summary()?.recentReviews ?? [];
+    return [
+      ...recentReviews.flatMap((review): ProfileShareReviewRecord[] => review.content ? [{
+        id: review.id,
+        source: review.source === 'CONTENT_REVIEW' ? 'CONTENT_REVIEW' : 'DIARY',
+        content: review.content,
+        card: review.card,
+        comment: review.comment ?? null,
+        score: review.score,
+        watchNumber: review.watchNumber ?? null,
+        customPosterUrl: review.customPosterUrl ?? null,
+        seriesTitle: review.seriesTitle,
+      }] : []),
+      ...this.profileShareReviews(),
+    ];
+  }
+
   private profileContentReviewForPass(
     contentType: 'SERIES' | 'SEASON',
     contentId: string,
     watchNumber: number | null,
   ): ProfileShareReviewRecord | null {
     if (watchNumber === null) return null;
-    return this.profileShareReviews().find((review) => review.source === 'CONTENT_REVIEW'
+    return this.availableShareReviews().find((review) => review.source === 'CONTENT_REVIEW'
       && review.content.type.toUpperCase() === contentType
       && (review.content.id === contentId || review.content.tmdbId === contentId || review.content.seriesTmdbId === contentId)
       && review.watchNumber === watchNumber) ?? null;
@@ -1356,6 +1394,7 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     this.sectionRequest = undefined;
     const mode = this.mode();
     if (!preserveExisting) this.resetSectionData();
+    this.overviewUserId = userId;
     this.profileOverviewLoading.set(!preserveExisting);
 
     this.profileOverviewRequest?.unsubscribe();
@@ -1371,6 +1410,7 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
         this.summary.set(summary);
         this.topFive.set(this.resolveTopFive(summary.top5 ?? []));
         this.profileOverviewLoading.set(false);
+        this.loadOverviewBackdrop(userId);
       },
       error: (error: unknown) => {
         if (!isCurrent()) return;
@@ -1398,29 +1438,28 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
           this.loadEpisodeStillPaths(recentEpisodes?.content ?? []);
         }));
     }
+  }
 
-    overviewRequest.add(this.diaryApi.getUserReviewsPage(userId, 1, 50)
-      .pipe(catchError(() => of(null)))
-      .subscribe((reviews) => {
-        if (!isCurrent()) return;
-        const latestMovieReview = reviews?.content.find((review) => review.content.type === 'MOVIE');
-        this.latestMovieReviewBackdropPath.set(latestMovieReview?.card?.backdropPath ?? null);
-        this.shell.overviewBackdrop.set(this.profileHeroBackdrop());
-        this.reviewComments.set(Object.fromEntries((reviews?.content ?? [])
-          .filter((review) => Boolean(review.comment))
-          .map((review) => [review.id, review.comment as string])));
-        this.profileShareReviews.set((reviews?.content ?? []).map((review) => ({
-          id: review.id,
-          source: review.source,
-          content: review.content,
-          card: review.card,
-          comment: review.comment,
-          score: review.score,
-          watchNumber: review.watchNumber ?? null,
-          customPosterUrl: review.customPosterUrl,
-          seriesTitle: review.seriesTitle,
-        })));
-      }));
+  private loadOverviewBackdrop(userId: string): void {
+    const path = this.profileHeroBackdrop();
+    this.shell.overviewBackdrop.set(path);
+    if (path !== undefined) {
+      if (!this.profile()?.banner) this.latestMovieReviewBackdropPath.set(path);
+      return;
+    }
+    if (this.backdropRequested) return;
+
+    this.backdropRequested = true;
+    this.backdropRequest = this.diaryApi.getUserReviewsPage(userId, 1, 1).pipe(
+      catchError(() => of(null)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(reviews => {
+      if (this.overviewUserId !== userId || this.profile()?.id !== userId || this.status() !== 'ready') return;
+      if (this.latestMovieReviewBackdropPath() === undefined) {
+        this.latestMovieReviewBackdropPath.set(reviews?.content[0]?.card?.backdropPath ?? null);
+      }
+      this.shell.overviewBackdrop.set(this.profileHeroBackdrop());
+    });
   }
 
   private profileShareVariantFor(
@@ -1545,11 +1584,16 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     this.profileShareVariants.set({});
     this.episodeStillsRequest?.unsubscribe();
     this.summary.set(null);
-    this.latestMovieReviewBackdropPath.set(undefined);
+    if (this.profile()?.id !== this.overviewUserId || this.status() !== 'ready') {
+      this.backdropRequest?.unsubscribe();
+      this.backdropRequested = false;
+      this.overviewUserId = null;
+      this.latestMovieReviewBackdropPath.set(undefined);
+      this.shell.overviewBackdrop.set(undefined);
+      this.profileShareReviews.set([]);
+    }
     this.recentMovieEntries.set([]);
     this.recentEpisodeEntries.set([]);
-    this.reviewComments.set({});
-    this.profileShareReviews.set([]);
     this.recentReviewLikeBusyIds.set(new Set());
     this.episodeStillPaths.set({});
     this.topFive.set([]);

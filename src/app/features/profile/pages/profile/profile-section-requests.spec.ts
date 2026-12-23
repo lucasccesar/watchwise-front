@@ -13,9 +13,11 @@ import { ContentApiService } from '../../../content/data-access/content-api.serv
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { ListsApiService } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService } from '../../../picks/data-access/picks-api.service';
+import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
 import { ProfileApiService, type ProfileHeader } from '../../data-access/profile-api.service';
 import { ProfileShellState } from '../../state/profile-shell.state';
+import { ProfileOverviewComponent } from '../profile-overview/profile-overview.component';
 import { ProfileShellComponent } from '../profile-shell/profile-shell.component';
 import { ProfileCollectionsComponent } from '../profile-collections/profile-collections.component';
 import { ProfileEpisodeMapComponent } from '../profile-episode-map/profile-episode-map.component';
@@ -24,6 +26,7 @@ import { ProfileHistoryComponent } from '../profile-history/profile-history.comp
 import { ProfileProgressComponent } from '../profile-progress/profile-progress.component';
 
 const sectionComponents = {
+  profile: ProfileOverviewComponent,
   lists: ProfileCollectionsComponent,
   picks: ProfileCollectionsComponent,
   watchlist: ProfileCollectionsComponent,
@@ -33,7 +36,7 @@ const sectionComponents = {
   progress: ProfileProgressComponent,
 };
 
-function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: string) {
+function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: string, banner: string | null = null) {
   const params = new BehaviorSubject(convertToParamMap({ username: 'alice', seriesTmdbId }));
   const queryParamMap = new BehaviorSubject(convertToParamMap({}));
   const routeData = new BehaviorSubject({ profileSection: section });
@@ -47,15 +50,16 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
   const denied = new Set<string>();
   const profileApi = {
     getHeader: vi.fn((username: string) => of<ProfileHeader>({
-      id: username, username, blockRelationship: 'NONE', access: denied.has(username) ? 'PRIVATE' : 'VISIBLE',
+      id: username, username, banner, blockRelationship: 'NONE', access: denied.has(username) ? 'PRIVATE' : 'VISIBLE',
     })),
     getUser: vi.fn((id: string) => of<{ id: string; username: string; isProfilePublic?: boolean; viewerRelation?: string }>({ id, username: id })),
     getEpisodeMap: read(),
     getEpisodeGrid: read(),
     getAllTimeStats: read(),
+    getSummary: vi.fn(() => of({ recentReviews: [], recentActivity: [], top5: [] })),
   };
   const picksApi = { getUserPicks: read() };
-  const diaryApi = { getDiaryPage: read(), getSeriesInProgress: read() };
+  const diaryApi = { getDiaryPage: read(), getSeriesInProgress: read(), getUserReviewsPage: read() };
   const watchlistApi = { getView: read() };
   const listsApi = { getUserListsView: read() };
   const injector = Injector.create({providers: [
@@ -73,6 +77,7 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
     { provide: WatchlistApiService, useValue: watchlistApi },
     { provide: PicksApiService, useValue: picksApi },
     { provide: ContentApiService, useValue: {} },
+    { provide: SearchApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: ConfirmationDialogService, useValue: {} },
     ProfileShellState,
@@ -295,5 +300,34 @@ describe('History request context', () => {
     expect(page.diary()).toBeNull();
     expect(profileApi.getAllTimeStats).toHaveBeenCalledTimes(1);
     expect(diaryApi.getDiaryPage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Overview backdrop requests', () => {
+  it('does not read reviews with a profile banner in either mode', () => {
+    const { page, diaryApi, injector } = createPage('profile', undefined, 'https://cdn.example/banner.jpg');
+    page.chooseMode('EPISODE');
+
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
+    expect(page.profileHeroBackdrop()).toBe('https://cdn.example/banner.jpg');
+    injector.destroy();
+  });
+
+  it('uses one review per profile as a fallback and keeps its response across mode changes', () => {
+    const { page, diaryApi, pending, open, injector } = createPage('profile');
+    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledExactlyOnceWith('alice', 1, 1);
+    const reviews = pending[0];
+
+    page.chooseMode('EPISODE');
+    page.chooseMode('MOVIE');
+    reviews.next({ content: [{ id: 'review', content: { type: 'MOVIE' }, card: { backdropPath: '/alice.jpg' } }] });
+    expect(page.profileHeroBackdrop()).toBe('/alice.jpg');
+    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledOnce();
+
+    open('bob');
+    expect(page.profileHeroBackdrop()).toBeUndefined();
+    expect(diaryApi.getUserReviewsPage).toHaveBeenLastCalledWith('bob', 1, 1);
+    expect(reviews.observed).toBe(false);
+    injector.destroy();
   });
 });

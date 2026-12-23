@@ -104,7 +104,7 @@ describe('Profile overview header', () => {
     header.next(visible);
     expect(profileApi.getSummary).toHaveBeenCalledWith('viewer', 'MOVIE');
     expect(diaryApi.getDiaryPage).toHaveBeenCalledWith('viewer', { page: 1, size: 6, type: 'MOVIE', sortBy: 'NEWEST' });
-    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledWith('viewer', 1, 50);
+    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledWith('viewer', 1, 1);
     expect(state.followState()).toBe('SELF');
     expect(page['last30DayMinutes']()).toBe(31);
   });
@@ -117,7 +117,7 @@ describe('Profile overview header', () => {
     expect(profileApi.getHeader).toHaveBeenCalledTimes(1);
     expect(profileApi.getSummary).toHaveBeenLastCalledWith('viewer', 'EPISODE');
     expect(diaryApi.getDiaryPage).toHaveBeenLastCalledWith('viewer', { page: 1, size: 30, type: 'EPISODE', sortBy: 'NEWEST' });
-    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledTimes(2);
+    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledOnce();
     expect(page['last30DayMinutes']()).toBe(47);
   });
 
@@ -183,8 +183,7 @@ describe('Profile overview header', () => {
     diaryApi.getUserReviewsPage.mockReturnValue(reviews);
     open();
     expect(page['profileOverviewLoading']()).toBe(true);
-    reviews.next({ content: [] });
-    expect(page['profileOverviewLoading']()).toBe(true);
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
     expect(page['profileShareReviews']()).toEqual([]);
     expect(page['summary']()).toBeNull();
 
@@ -197,19 +196,37 @@ describe('Profile overview header', () => {
     expect(page['profileOverviewLoading']()).toBe(false);
   });
 
-  it('retains the current backdrop during a mode change until the replacement arrives', () => {
-    const { page, open, state, profileApi, diaryApi } = createProfilePage({});
+  it('uses the summary backdrop before requesting a fallback', () => {
+    const { open, state, profileApi, diaryApi } = createProfilePage({
+      recentReviews: [{ id: 'recent', card: { backdropPath: '/summary.jpg' } }],
+    });
     profileApi.getHeader.mockReturnValue(of(visible));
-    const reviews = new Subject<{ content: unknown[] }>();
-    diaryApi.getUserReviewsPage
-      .mockReturnValueOnce(of({ content: [{ id: 'one', content: { type: 'MOVIE' }, card: { backdropPath: '/old.jpg' } }] }))
-      .mockReturnValueOnce(reviews);
+
     open();
-    expect(state.overviewBackdrop()).toBe('/old.jpg');
-    page['chooseMode']('EPISODE');
-    expect(state.overviewBackdrop()).toBe('/old.jpg');
-    reviews.next({ content: [{ id: 'two', content: { type: 'MOVIE' }, card: { backdropPath: '/new.jpg' } }] });
-    expect(state.overviewBackdrop()).toBe('/new.jpg');
+
+    expect(state.overviewBackdrop()).toBe('/summary.jpg');
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
+  });
+
+  it('looks up a missing movie review only when opening its share dialog and reuses it', () => {
+    const { page, open, profileApi, diaryApi } = createProfilePage({ recentReviews: [], recentActivity: [] });
+    profileApi.getHeader.mockReturnValue(of({ ...visible, banner: '/banner.jpg' }));
+    const review = { id: 'movie-review', source: 'DIARY', content: { id: 'movie', tmdbId: '42', type: 'MOVIE' },
+      comment: 'Crítica', card: { title: 'Filme' }, watchNumber: 1, score: 9, customPosterUrl: null };
+    diaryApi.getUserReviewsPage.mockReturnValue(of({ content: [review] }));
+    const share = vi.spyOn(page as unknown as { openShareReviewDialog: () => void }, 'openShareReviewDialog').mockImplementation(() => undefined);
+    const entry = {
+      contentType: 'MOVIE', title: 'Filme', content: { id: 'movie', tmdbId: '42' }, viewerRating: 9,
+    } as Parameters<ProfileOverviewComponent['handlePosterAction']>[0];
+    const selection = { action: { id: 'share-review' }, event: {} } as Parameters<ProfileOverviewComponent['handlePosterAction']>[1];
+
+    open();
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
+    page['handlePosterAction'](entry, selection);
+    page['handlePosterAction'](entry, selection);
+
+    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledOnce();
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ review: 'Crítica' }), selection.event);
   });
 
   it('uses a query parameter for the exact name and preserves the legacy identity route', () => {
