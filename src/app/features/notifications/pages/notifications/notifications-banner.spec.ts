@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
@@ -18,6 +18,7 @@ class TestNotifications extends NotificationsComponent {
   readonly cards = this.notifications;
   readonly total = this.totalCount;
   readonly unread = this.unreadCount;
+  readonly filtered = this.filteredCount;
   readonly more = this.loadMore;
   readonly changeFilter = this.setFilter;
   readonly mark = this.markRead;
@@ -51,20 +52,21 @@ function setup(initial = {}) {
     rejectFollowRequest: vi.fn((): Observable<void> => of(undefined)),
   };
   const toasts = { error: vi.fn(), success: vi.fn() };
+  const hasUnreadNotifications = signal(false);
   const home = { getHomeSummary: vi.fn(() => backdrop) };
   const navigation = createQueryNavigation(initial);
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { queryParamMap: navigation.queryParamMap } },
     { provide: Router, useValue: navigation },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
-    { provide: AppShellStateService, useValue: { hasUnreadNotifications: signal(false) } },
+    { provide: AppShellStateService, useValue: { hasUnreadNotifications } },
     { provide: NotificationsApiService, useValue: api },
     { provide: HomeApiService, useValue: home },
     { provide: ToastNotificationsService, useValue: toasts },
   ] });
   const component = runInInjectionContext(injector, () => new TestNotifications(api as unknown as NotificationsApiService));
   component.ngOnInit();
-  return { component, list, backdrop, api, home, injector, navigation, toasts };
+  return { component, list, backdrop, api, home, injector, navigation, toasts, hasUnreadNotifications };
 }
 
 describe('Notifications banner', () => {
@@ -132,7 +134,7 @@ describe('Notifications banner', () => {
     expect(component.banner()).toBeUndefined();
   });
 
-  it('preserves pagination, filtering and the mark-read refresh', () => {
+  it('preserves pagination and filtering when returning to the unread view', () => {
     const { component, list, backdrop, api, injector, navigation } = setup();
     try {
       list.next(firstPage);
@@ -150,9 +152,6 @@ describe('Notifications banner', () => {
       expect(navigation.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
         queryParams: { filter: 'unread' }, replaceUrl: true,
       }));
-      expect(api.getView).toHaveBeenLastCalledWith({ page: 1, size: 20, isRead: false });
-      component.mark(item);
-      expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith('first');
       expect(api.getView).toHaveBeenLastCalledWith({ page: 1, size: 20, isRead: false });
       expect(api.getBannerBackdrop).toHaveBeenCalledTimes(1);
       expect(backdrop.observed).toBe(true);
@@ -172,6 +171,57 @@ describe('Notifications banner', () => {
 });
 
 describe('Notifications list', () => {
+  it.each(['all', 'unread'] as const)('updates read state locally after loading two pages (%s)', filter => {
+    const { component, list, api, injector, hasUnreadNotifications } = setup({ filter });
+    try {
+      const second = { ...item, id: 'second' };
+      const snapshot = { ...firstPage, totalElements: 2, unreadNotifications: 2 };
+      list.next(snapshot);
+      list.complete();
+      api.getView.mockReturnValueOnce(of({ ...snapshot, page: 2, hasNext: false, content: [second] }));
+      component.more();
+      api.getView.mockClear();
+
+      component.mark(item);
+
+      expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith(item.id);
+      expect(api.getView).not.toHaveBeenCalled();
+      expect(component.cards()).toEqual(filter === 'all' ? [{ ...item, isRead: true }, second] : [second]);
+      expect(component.filtered()).toBe(filter === 'all' ? 2 : 1);
+      expect(component.unread()).toBe(1);
+      expect(hasUnreadNotifications()).toBe(true);
+    } finally { injector.destroy(); }
+  });
+
+  it.each([false, true])('updates the follow decision locally (read write failed: %s)', fail => {
+    const { component, list, api, injector, hasUnreadNotifications } = setup();
+    try {
+      const request: NotificationView = { ...item, type: 'FOLLOW_REQUEST', latestActor: {
+        id: 'requester', name: 'Requester', username: 'requester', profilePicture: null, isProfilePublic: true,
+      } };
+      list.next({ ...firstPage, content: [request] });
+      list.complete();
+      if (fail) {
+        api.markAsRead.mockImplementationOnce(() => new Observable(subscriber => {
+          subscriber.error(new HttpErrorResponse({ status: 503 }));
+        }));
+      }
+      api.getView.mockClear();
+
+      component.decide(request, 'accepted');
+
+      expect(api.acceptFollowRequest).toHaveBeenCalledExactlyOnceWith('requester');
+      expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith(item.id);
+      expect(api.markAsRead).toHaveBeenCalledAfter(api.acceptFollowRequest);
+      expect(component.decision(item.id)).toBe('accepted');
+      expect(api.getView).not.toHaveBeenCalled();
+      expect(component.cards()[0].isRead).toBe(!fail);
+      expect(component.unread()).toBe(fail ? 1 : 0);
+      expect(hasUnreadNotifications()).toBe(fail);
+    } finally { injector.destroy(); }
+  });
+
+
   it('clamps an out-of-range URL without fetching the pages again', () => {
     const { component, list, api, injector, navigation } = setup({ page: '3' });
     try {

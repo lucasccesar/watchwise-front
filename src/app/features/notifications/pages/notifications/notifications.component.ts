@@ -64,6 +64,7 @@ export class NotificationsComponent {
   private readonly busyNotificationIds = new Set<string>();
   private pageRequest?: Subscription;
   private requestedPage = 1;
+  private unreadPageShifted = false;
 
   constructor(private readonly api: NotificationsApiService) {}
 
@@ -108,7 +109,7 @@ export class NotificationsComponent {
         finalize(() => this.busyNotificationIds.delete(item.id)),
       )
       .subscribe({
-        next: () => this.load(true),
+        next: () => this.markNotificationReadLocally(item.id),
         error: () => this.toasts.error(this.copy.actionError),
       });
   }
@@ -148,17 +149,35 @@ export class NotificationsComponent {
       ? this.api.acceptFollowRequest(requesterId)
       : this.api.rejectFollowRequest(requesterId);
     request.pipe(
-      switchMap(() => this.api.markAsRead(item.id).pipe(catchError(() => of(undefined)))),
+      switchMap(() => item.isRead ? of(true) : this.api.markAsRead(item.id).pipe(
+        map(() => true),
+        catchError(() => of(false)),
+      )),
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.busyNotificationIds.delete(item.id)),
     ).subscribe({
-      next: () => {
+      next: (markedRead) => {
         this.followDecisions.update((current) => new Map(current).set(item.id, decision));
         this.toasts.success(decision === 'accepted' ? this.copy.acceptedMessage : this.copy.declinedMessage);
-        this.load(true);
+        if (markedRead) this.markNotificationReadLocally(item.id);
       },
       error: () => this.toasts.error(this.copy.actionError),
     });
+  }
+
+  private markNotificationReadLocally(id: string): void {
+    const existing = this.notifications().find(item => item.id === id);
+    if (!existing || existing.isRead) return;
+    if (this.filter() === 'unread') {
+      this.notifications.update(items => items.filter(item => item.id !== id));
+      this.filteredCount.update(count => Math.max(0, count - 1));
+      this.hasNext.set(this.notifications().length < this.filteredCount());
+      this.unreadPageShifted = true;
+    } else {
+      this.notifications.update(items => items.map(item => item.id === id ? { ...item, isRead: true } : item));
+    }
+    this.unreadCount.update(count => Math.max(0, count - 1));
+    this.shellState.hasUnreadNotifications.set(this.unreadCount() > 0);
   }
 
   protected followDecision(id: string): FollowDecision | null {
@@ -319,9 +338,14 @@ export class NotificationsComponent {
     const criteria = this.readFilter();
     const size = 20;
     const end = this.requestedPage;
+    // Unread items shift between server pages after a local removal.
+    const start = append && this.unreadPageShifted
+      ? Math.min(end, Math.floor(this.notifications().length / size) + 1)
+      : append ? end : 1;
+    this.unreadPageShifted = false;
     let first = !append;
     this.loadingMore.set(append);
-    this.pageRequest = this.api.getView({ page: append ? end : 1, size, ...criteria })
+    this.pageRequest = this.api.getView({ page: start, size, ...criteria })
       .pipe(
         expand(result => result.hasNext && result.page < end
           ? this.api.getView({ page: result.page + 1, size, ...criteria }) : EMPTY),
@@ -339,6 +363,7 @@ export class NotificationsComponent {
         },
         error: () => {
           this.loadingMore.set(false);
+          if (append && start < end) this.unreadPageShifted = true;
           if (keepCurrentView) {
             this.toasts.error(this.copy.loadError);
             return;
