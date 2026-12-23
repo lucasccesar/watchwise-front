@@ -10,14 +10,22 @@ import { createQueryNavigation } from '../../../../shared/testing/query-navigati
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 
 const totalsPath = '/api/v1/users/me/picks/totals';
+const explorePath = '/api/v1/picks/explore/view';
 const catalogPath = '/api/v1/picks-templates';
 const templatePage = { content: [], page: 1, size: 5, totalElements: 0, totalPages: 0, hasNext: false };
 
+const spotlight = (id: string) => ({
+  ...templatePage, content: [{ id }], totalElements: 60, totalPages: 3, hasNext: true,
+});
+const exploreView = (myTotals: { picksCount: number | null; templatesCount: number | null }) => ({
+  popularWeek: templatePage, mostPicked: spotlight('MOST_PICKED'), recent: spotlight('RECENT'), myTotals,
+});
+
 function open(query?: Record<string, string>, totals: { picksCount: number | null; templatesCount: number | null } | null = {
   picksCount: 3, templatesCount: 2,
-}, pendingSort?: string) {
+}, pendingView = false) {
   const navigation = createQueryNavigation(query);
-  const pending = new Subject<typeof templatePage>();
+  const pending = new Subject<ReturnType<typeof exploreView>>();
   const likeResponse = new Subject<void>();
   const post = vi.fn((_url: string) => likeResponse);
   const toastError = vi.fn();
@@ -25,9 +33,12 @@ function open(query?: Record<string, string>, totals: { picksCount: number | nul
     if (url === totalsPath) return totals === null
       ? throwError(() => new HttpErrorResponse({ status: 503 }))
       : of(totals);
+    if (url === explorePath) {
+      if (pendingView) return pending;
+      return totals === null ? throwError(() => new HttpErrorResponse({ status: 503 })) : of(exploreView(totals));
+    }
     if (url === catalogPath) {
       const sort = options?.params.get('sort');
-      if (sort === pendingSort) return pending;
       return of(sort === 'POPULAR_WEEK' ? templatePage : {
         ...templatePage, content: [{ id: sort }], totalElements: 60, totalPages: 3, hasNext: true,
       });
@@ -49,16 +60,17 @@ function open(query?: Record<string, string>, totals: { picksCount: number | nul
 }
 
 describe('Picks Explore header totals', () => {
-  it('loads all three sections and one header request on opening, without reloading totals on a filter', () => {
+  it('loads all three sections and totals in one request and uses the same view for filters', () => {
     const { page, get } = open();
-    expect(get.mock.calls.map(([url]) => url)).toEqual([totalsPath, catalogPath, catalogPath, catalogPath]);
+    expect(get.mock.calls.map(([url]) => url)).toEqual([explorePath]);
     expect(page['heroStats']()).toBe('3 escolhas · 2 modelos');
     expect(page['myTemplateCountLabel']()).toBe('2 modelos');
     expect(page['popular']()?.content).toEqual([]);
     expect(page['recent']()?.content[0]?.id).toBe('RECENT');
     expect(page['mostPicked']()?.content[0]?.id).toBe('MOST_PICKED');
     page['selectOrigin']('COMMUNITY');
-    expect(get.mock.calls.filter(([url]) => url === totalsPath)).toHaveLength(1);
+    expect(get.mock.calls.map(([url]) => url)).toEqual([explorePath, explorePath]);
+    expect(get.mock.lastCall?.[1]?.params.get('origin')).toBe('COMMUNITY');
   });
 
   it('loads fresh totals on a new route instance and keeps catalog pagination and sort', () => {
@@ -76,24 +88,21 @@ describe('Picks Explore header totals', () => {
     expect(get.mock.calls[1][1]?.params.get('size')).toBe('5');
   });
 
-  it('renders ready collections while a different collection is pending', () => {
-    const { page, pending } = open(undefined, undefined, 'RECENT');
+  it('hydrates the three collections together when the consolidated read resolves', () => {
+    const { page, pending } = open(undefined, undefined, true);
+    expect(page['status']()).toBe('loading');
+
+    pending.next(exploreView({ picksCount: 1, templatesCount: 0 }));
+
     expect(page['status']()).toBe('ready');
+    expect(page['recent']()?.content[0]?.id).toBe('RECENT');
     expect(page['mostPicked']()?.content[0]?.id).toBe('MOST_PICKED');
-    expect(page['recent']()).toBeNull();
-    expect(page['loadingSections']()).toEqual(new Set(['RECENT']));
-    pending.next(templatePage);
-    expect(page['recent']()).toEqual(templatePage);
-    expect(page['loadingSections']()).toEqual(new Set());
   });
 
-  it('clears the failed section loading state while retaining ready collections', () => {
-    const { page, pending } = open(undefined, undefined, 'RECENT');
-    pending.error(new HttpErrorResponse({ status: 503 }));
-    expect(page['status']()).toBe('ready');
-    expect(page['loadingSections']()).toEqual(new Set());
-    expect(page['sectionErrors']()).toEqual(new Set(['RECENT']));
-    expect(page['mostPicked']()?.content[0]?.id).toBe('MOST_PICKED');
+  it('shows the explore error when the consolidated read fails', () => {
+    const { page } = open(undefined, null);
+    expect(page['status']()).toBe('error');
+    expect(page['heroStats']()).toBeNull();
   });
 
   it('reports a failed like and makes the card available to retry', () => {
@@ -133,7 +142,6 @@ describe('Picks Explore header totals', () => {
     [{ picksCount: 0, templatesCount: 0 }, '0 escolhas · 0 modelos', '0 modelos'],
     [{ picksCount: null, templatesCount: 2 }, null, '2 modelos'],
     [{ picksCount: 3, templatesCount: null }, null, '0 modelos'],
-    [null, null, '0 modelos'],
   ] as const)('preserves zero, partial and unavailable totals (%j)', (totals, hero, strip) => {
     const { page } = open(undefined, totals);
     expect(page['heroStats']()).toBe(hero);

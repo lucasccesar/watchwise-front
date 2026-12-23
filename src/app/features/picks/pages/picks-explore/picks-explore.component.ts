@@ -39,8 +39,6 @@ export class PicksExploreComponent {
   protected readonly allSort = signal<PicksTemplateSort>('POPULAR_WEEK');
   protected readonly allPage = signal(1);
   protected readonly error = signal('');
-  protected readonly sectionErrors = signal<ReadonlySet<PicksTemplateSort>>(new Set());
-  protected readonly loadingSections = signal<ReadonlySet<PicksTemplateSort>>(new Set());
   protected readonly busyLikeIds = signal<ReadonlySet<string>>(new Set());
   protected readonly heroStats = computed(() => {
     const picks = this.myPicksCount();
@@ -52,7 +50,7 @@ export class PicksExploreComponent {
   });
   protected readonly heroBackdropPath = computed(() => this.section() === 'all'
     ? this.allTemplates()?.backdropPath ?? null
-    : this.popular()?.backdropPath ?? this.mostPicked()?.backdropPath ?? this.recent()?.backdropPath ?? null);
+    : null);
 
   private readonly api = inject(PicksApiService);
   private readonly route = inject(ActivatedRoute);
@@ -65,7 +63,7 @@ export class PicksExploreComponent {
   constructor() {
     const isCatalogRoute = this.route.snapshot.pathFromRoot.some((route) => route.routeConfig?.path === 'picks/templates');
     this.section.set(isCatalogRoute ? 'all' : 'explore');
-    this.loadStats();
+    if (isCatalogRoute) this.loadStats();
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => {
       this.myTemplatesOnly.set(isCatalogRoute && query.get('scope') === 'mine');
       this.origin.set(readViewOption(query.get('origin'), ['OFFICIAL', 'COMMUNITY'] as const));
@@ -100,36 +98,18 @@ export class PicksExploreComponent {
       }));
       return;
     }
-    this.sectionErrors.set(new Set());
-    const sections = [
-      ['POPULAR_WEEK', this.popular], ['MOST_PICKED', this.mostPicked], ['RECENT', this.recent],
-    ] as const;
-    this.loadingSections.set(new Set(sections.map(([sort]) => sort)));
-    sections.forEach(([, page]) => page.set(null));
-    for (const [sort, page] of sections) {
-      this.reads.add(this.api.getTemplates({ origin: this.origin() ?? undefined, name, page: 1, size: 5, sort })
-        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: result => {
-            page.set(result);
-            this.finishSection(sort);
-            this.status.set('ready');
-          },
-          error: (error: unknown) => {
-            this.sectionErrors.update(errors => new Set([...errors, sort]));
-            this.finishSection(sort);
-            if (this.sectionErrors().size === sections.length) this.fail(error);
-            else this.status.set('ready');
-          },
-        }));
-    }
-  }
-
-  private finishSection(sort: PicksTemplateSort): void {
-    this.loadingSections.update(sections => {
-      const remaining = new Set(sections);
-      remaining.delete(sort);
-      return remaining;
-    });
+    this.reads.add(this.api.getExploreView({ origin: this.origin() ?? undefined, name })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: ({ popularWeek, mostPicked, recent, myTotals }) => {
+          this.popular.set(popularWeek);
+          this.mostPicked.set(mostPicked);
+          this.recent.set(recent);
+          this.myPicksCount.set(myTotals.picksCount);
+          this.myTemplatesCount.set(myTotals.templatesCount);
+          this.status.set('ready');
+        },
+        error: (error: unknown) => this.fail(error),
+      }));
   }
 
   protected selectOrigin(origin: PicksOrigin | null): void { this.updateQueryParams({ origin }, true); }

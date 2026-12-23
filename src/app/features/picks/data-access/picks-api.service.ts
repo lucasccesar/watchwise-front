@@ -106,6 +106,7 @@ export type PicksMyListPage = Omit<PicksMyPickPage, 'content' | 'backdropPath'> 
 };
 
 export interface PicksTemplateCategory {
+  optionsPage?: PicksOptionViewPage;
   id: string;
   name: string;
   description: string | null;
@@ -252,9 +253,34 @@ export interface PicksCommentPage {
 
 export type PicksOptionViewPage = Omit<PicksCommentPage, 'content'> & { content: PicksOptionView[] };
 
+interface PicksTotals {
+  picksCount: number | null;
+  templatesCount: number | null;
+}
+
+export interface PicksExploreView {
+  popularWeek: Omit<PicksTemplatePage, 'backdropPath'>;
+  mostPicked: Omit<PicksTemplatePage, 'backdropPath'>;
+  recent: Omit<PicksTemplatePage, 'backdropPath'>;
+  myTotals: PicksTotals;
+}
+
+export interface PicksTemplateScreenView extends PicksTemplateDetail {
+  myPicks?: Omit<PicksCommentPage, 'content'> & { content: PicksTemplatePickView[] };
+  communityPicks?: Omit<PicksCommentPage, 'content'> & { content: PicksTemplatePickView[] };
+  comments?: PicksCommentPage;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PicksApiService {
   constructor(private readonly http: HttpClient) {}
+
+  getExploreView(options: { origin?: PicksOrigin; name?: string } = {}): Observable<PicksExploreView> {
+    let params = new HttpParams();
+    if (options.origin) params = params.set('origin', options.origin);
+    if (options.name?.trim()) params = params.set('name', options.name.trim());
+    return this.http.get<PicksExploreView>('/api/v1/picks/explore/view', { params });
+  }
 
   getTemplates(options: { origin?: PicksOrigin; name?: string; page?: number; size?: number; sort?: PicksTemplateSort }): Observable<PicksTemplatePage> {
     let params = new HttpParams().set('page', options.page ?? 1).set('size', options.size ?? 20).set('sort', options.sort ?? 'POPULAR_WEEK');
@@ -273,8 +299,8 @@ export class PicksApiService {
     return this.http.get<PicksMyListPage>('/api/v1/users/me/picks/list', { params });
   }
 
-  getMyTotals(): Observable<{ picksCount: number | null; templatesCount: number | null }> {
-    return this.http.get<{ picksCount: number | null; templatesCount: number | null }>('/api/v1/users/me/picks/totals');
+  getMyTotals(): Observable<PicksTotals> {
+    return this.http.get<PicksTotals>('/api/v1/users/me/picks/totals');
   }
 
   getMyTemplates(options: { page?: number; size?: number; sort?: PicksTemplateSort } = {}): Observable<PicksTemplatePage> {
@@ -287,18 +313,29 @@ export class PicksApiService {
     return this.http.get<PicksTemplateDetail>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}`);
   }
 
-  getTemplateOptionViews(templateId: string, categoryId: string, page = 1): Observable<PicksOptionViewPage> {
-    return this.http.get<PicksOptionViewPage>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/categories/${encodeURIComponent(categoryId)}/options/view`, { params: new HttpParams().set('page', page).set('size', 100) });
+  getTemplateView(
+    templateId: string,
+    options: { include?: 'all' | 'options'; communitySort?: 'POPULAR' | 'RECENT' } = {},
+  ): Observable<PicksTemplateScreenView> {
+    let params = new HttpParams();
+    if (options.include) params = params.set('include', options.include);
+    if (options.communitySort) params = params.set('communitySort', options.communitySort);
+    return this.http.get<PicksTemplateScreenView>(
+      `/api/v1/picks-templates/${encodeURIComponent(templateId)}/view`,
+      { params },
+    );
+  }
+
+  getTemplateOptionViews(templateId: string, categoryId: string, page = 1, size = 20): Observable<PicksOptionViewPage> {
+    return this.http.get<PicksOptionViewPage>(
+      `/api/v1/picks-templates/${encodeURIComponent(templateId)}/categories/${encodeURIComponent(categoryId)}/options/view`,
+      { params: new HttpParams().set('page', page).set('size', Math.min(20, size)) },
+    );
   }
 
   getTemplatePicks(templateId: string, options: { page?: number; size?: number; sort?: 'POPULAR' | 'RECENT' } = {}): Observable<PicksCommentPage & { content: PicksTemplatePickView[] }> {
     let params = new HttpParams().set('page', options.page ?? 1).set('size', options.size ?? 10).set('sort', options.sort ?? 'RECENT');
     return this.http.get<PicksCommentPage & { content: PicksTemplatePickView[] }>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/picks/view`, { params });
-  }
-
-  getMyTemplatePicks(templateId: string, page = 1, size = 10): Observable<PicksCommentPage & { content: PicksTemplatePickView[] }> {
-    const params = new HttpParams().set('page', page).set('size', size);
-    return this.http.get<PicksCommentPage & { content: PicksTemplatePickView[] }>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/my-picks/view`, { params });
   }
 
   createPick(templateId: string, request: { visibility: 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE'; selections: PickCreationSelection[] }): Observable<{ id: string }> {
@@ -353,11 +390,6 @@ export class PicksApiService {
 
   unlikeTemplate(templateId: string): Observable<void> {
     return this.http.delete<void>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/like`);
-  }
-
-  getTemplateComments(templateId: string, page = 1, size = 20): Observable<PicksCommentPage> {
-    const params = new HttpParams().set('page', page).set('size', size);
-    return this.http.get<PicksCommentPage>(`/api/v1/picks-templates/${encodeURIComponent(templateId)}/comments`, { params });
   }
 
   createTemplateComment(templateId: string, request: { text: string; parentCommentId?: string; containsSpoiler?: boolean }): Observable<PicksCommentPreview> {

@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
@@ -19,16 +20,20 @@ describe('PickFillComponent fixed option pagination', () => {
     content: ids.map((id) => ({ id } as PicksOptionView)), page, size: 20, totalElements: 21, totalPages: 2, hasNext,
   });
 
-  function createComponent(firstPage = of(optionPage(1, ['first-a'], true)), categories = [first, second]) {
+  function createComponent(availableCategories?: PicksTemplateCategory[]) {
     const params = convertToParamMap({ templateId: 'template' });
     const paramMap = new BehaviorSubject(params);
     const searchApi = { search: vi.fn() };
     const router = { navigate: vi.fn() };
-    const api = {
-      getTemplate: vi.fn().mockReturnValue(of({ id: 'template', categories })),
-      getTemplateOptionViews: vi.fn().mockReturnValue(firstPage),
-      createPick: vi.fn(),
-    };
+    const categories = availableCategories ?? [
+      { ...first, optionsPage: optionPage(1, ['first-a'], true) },
+      { ...second, optionsPage: optionPage(1, ['second-a'], false) },
+    ];
+    const get = vi.fn((url: string, _options?: { params: HttpParams }) =>
+      url.endsWith('/options/view') ? of(optionPage(1, ['first-a'], true))
+        : of({ id: url.split('/').at(url.endsWith('/view') ? -2 : -1), categories }));
+    const api = Object.assign(new PicksApiService({ get } as unknown as HttpClient), { createPick: vi.fn() });
+    const getOptions = vi.spyOn(api, 'getTemplateOptionViews');
     const injector = Injector.create({ providers: [
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params }, paramMap } },
       { provide: Router, useValue: router },
@@ -37,7 +42,7 @@ describe('PickFillComponent fixed option pagination', () => {
       { provide: ToastNotificationsService, useValue: {} },
       { provide: PicksApiService, useValue: api },
     ] });
-    return { component: runInInjectionContext(injector, () => new PickFillComponent()), api, paramMap, searchApi, router };
+    return { component: runInInjectionContext(injector, () => new PickFillComponent()), api, get, getOptions, paramMap, searchApi, router };
   }
 
   const movieCategory: PicksTemplateCategory = { id: 'movie', name: 'Filme', description: null, group: 'PRIMARY', displayOrder: 0, allowedType: 'MOVIE', optionMode: 'OPEN', options: [] };
@@ -46,7 +51,7 @@ describe('PickFillComponent fixed option pagination', () => {
   const searchResult: SearchView = { scope: 'MOVIE', query: 'matrix', page: 1, size: 5, totalPages: 1, totalResults: 1, hasNext: false, contents: [movie], people: [], lists: [], templates: [], users: [] };
 
   it('discards a movie search when another category opens', () => {
-    const { component, searchApi } = createComponent(undefined, [movieCategory, personCategory]);
+    const { component, searchApi } = createComponent([movieCategory, personCategory]);
     const pending = new Subject<SearchView>();
     searchApi.search.mockReturnValueOnce(pending);
     component['openCategory'](movieCategory);
@@ -65,10 +70,9 @@ describe('PickFillComponent fixed option pagination', () => {
   });
 
   it('opens the new template and drops the previous template draft and publish response', () => {
-    const { component, api, paramMap, router } = createComponent(undefined, [movieCategory]);
+    const { component, api, paramMap, router } = createComponent([movieCategory]);
     const publication = new Subject<{ id: string }>();
     api.createPick.mockReturnValueOnce(publication);
-    api.getTemplate.mockReturnValueOnce(of({ id: 'next', categories: [movieCategory] }));
     component['openCategory'](movieCategory);
     component['chooseContent'](movie);
     component['setVisibility']('PRIVATE');
@@ -85,50 +89,33 @@ describe('PickFillComponent fixed option pagination', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('prefetches only the first fixed category and appends further pages in order', () => {
-    const { component, api } = createComponent();
-    expect(api.getTemplateOptionViews).toHaveBeenCalledExactlyOnceWith('template', 'first', 1);
+  it('loads all first pages from one options-only GET and fetches later pages on demand', () => {
+    const { component, get, getOptions } = createComponent();
+    expect(get.mock.calls.map(([url, options]) => [url, options?.params.toString()])).toEqual([
+      ['/api/v1/picks-templates/template/view', 'include=options'],
+    ]);
+    component['openCategory'](second);
+    expect(component['fixedOptions'](second.id).map(option => option.id)).toEqual(['second-a']);
     component['openCategory'](first);
-    expect(component['fixedOptions'](first.id).map((option) => option.id)).toEqual(['first-a']);
-    api.getTemplateOptionViews.mockReturnValueOnce(of(optionPage(2, ['first-a', 'first-b'], false)));
+    expect(component['fixedOptions'](first.id).map(option => option.id)).toEqual(['first-a']);
+    expect(getOptions).not.toHaveBeenCalled();
+
+    getOptions.mockReturnValueOnce(of(optionPage(2, ['first-a', 'first-b'], false)));
     component['loadMoreFixedOptions']();
-    expect(component['fixedOptions'](first.id).map((option) => option.id)).toEqual(['first-a', 'first-b']);
-    component['closeCategory']();
-    component['openCategory'](first);
-    expect(api.getTemplateOptionViews).toHaveBeenCalledTimes(2);
-  });
-
-  it('shares an unfinished prefetch with the first opening of the category', () => {
-    const pending = new Subject<ReturnType<typeof optionPage>>();
-    const { component, api } = createComponent(pending);
-    component['openCategory'](first);
-    expect(api.getTemplateOptionViews).toHaveBeenCalledExactlyOnceWith('template', 'first', 1);
-    pending.next(optionPage(1, ['first-a'], true));
-    pending.complete();
-    expect(component['fixedOptions'](first.id).map((option) => option.id)).toEqual(['first-a']);
-    expect(component['fixedOptionsLoading']()).toBe(false);
-  });
-
-  it('prefetches the largest fixed category when available and keeps the lighter category lazy', () => {
-    const dense = { ...second, options: [...second.options, ...first.options] };
-    const { component, api } = createComponent(of(optionPage(1, ['second-a'], true)), [first, dense]);
-
-    expect(api.getTemplateOptionViews).toHaveBeenCalledExactlyOnceWith('template', 'second', 1);
-    component['openCategory'](dense);
-    expect(component['fixedOptions'](dense.id).map((option) => option.id)).toEqual(['second-a']);
-    expect(api.getTemplateOptionViews).toHaveBeenCalledTimes(1);
+    expect(component['fixedOptions'](first.id).map(option => option.id)).toEqual(['first-a', 'first-b']);
+    expect(getOptions).toHaveBeenCalledExactlyOnceWith('template', 'first', 2, 20);
   });
 
   it('keeps a successful page after a failure, retries it and discards an abandoned request', () => {
-    const { component, api } = createComponent();
+    const { component, getOptions } = createComponent();
     component['openCategory'](first);
-    api.getTemplateOptionViews.mockReturnValueOnce(throwError(() => new Error('Read failed')));
+    getOptions.mockReturnValueOnce(throwError(() => new Error('Read failed')));
     component['loadMoreFixedOptions']();
     expect(component['fixedOptions'](first.id).map((option) => option.id)).toEqual(['first-a']);
     const late = new Subject<ReturnType<typeof optionPage>>();
-    api.getTemplateOptionViews.mockReturnValueOnce(late).mockReturnValueOnce(of(optionPage(1, ['second-a'], false)));
+    getOptions.mockReturnValueOnce(late);
     component['loadMoreFixedOptions']();
-    expect(api.getTemplateOptionViews).toHaveBeenLastCalledWith('template', 'first', 2);
+    expect(getOptions).toHaveBeenLastCalledWith('template', 'first', 2, 20);
     component['openCategory'](second);
     late.next(optionPage(2, ['stale'], false));
     expect(component['fixedOptions'](first.id).map((option) => option.id)).toEqual(['first-a']);

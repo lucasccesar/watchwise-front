@@ -75,11 +75,7 @@
 <ng-template #templateSection let-sort="sort" let-title="title" let-page="page">
   <section class="picks-section">
     <header class="picks-section-heading"><h2>{{ title }}</h2><a class="ww-nav-link" routerLink="/picks/templates" [queryParams]="{ sort, origin: origin(), name: query() }">{{ copy.seeAll }}<span aria-hidden="true">→</span></a></header>
-    @if (sectionErrors().has(sort)) {
-      <p class="picks-section-empty ww-empty-message">{{ copy.loadError }} <button type="button" (click)="load()">{{ copy.retry }}</button></p>
-    } @else if (loadingSections().has(sort)) {
-      <app-list-skeleton variant="cards" [label]="copy.loading" />
-    } @else if (page?.content.length) { <div class="picks-grid">@for (template of page.content; track template.id) { <ng-container *ngTemplateOutlet="templateCard; context: { $implicit: template }" /> }</div> }
+    @if (page?.content.length) { <div class="picks-grid">@for (template of page.content; track template.id) { <ng-container *ngTemplateOutlet="templateCard; context: { $implicit: template }" /> }</div> }
     @else { <p class="picks-section-empty ww-empty-message">{{ copy.noTemplates }}</p> }
   </section>
 </ng-template>

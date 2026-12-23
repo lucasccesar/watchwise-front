@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
-import { catchError, distinctUntilChanged, EMPTY, finalize, from, map, mergeMap, Subscription, tap } from 'rxjs';
+import { distinctUntilChanged, finalize, map, Subscription } from 'rxjs';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
 import { pickTemplatePageMessages, picksMessages } from '../../../../shared/i18n/catalogs/picks.messages';
 import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
@@ -49,7 +49,6 @@ export class PickTemplateComponent {
     [...this.optionPages()].map(([categoryId, page]) => [categoryId, page.content]),
   ));
   protected readonly loadingOptionPages = signal<ReadonlySet<string>>(new Set());
-  protected readonly loadingOptionViews = signal<ReadonlySet<string>>(new Set());
   protected readonly communitySort = signal<CommunitySort>('RECENT');
   protected readonly likesBusy = signal(false);
   protected readonly busyPickIds = signal<ReadonlySet<string>>(new Set());
@@ -70,7 +69,6 @@ export class PickTemplateComponent {
   private loading?: Subscription;
   private communityRefresh?: Subscription;
   private readonly optionPageRequests = new Map<string, Subscription>();
-  private optionCategoryOrder: string[] = [];
 
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(
@@ -106,31 +104,24 @@ export class PickTemplateComponent {
     this.myPicks.set([]); this.myPicksStatus.set('loading');
     this.communityPicks.set([]); this.communityStatus.set('loading');
     this.comments.set([]); this.commentsStatus.set('loading');
-    this.loadingOptionViews.set(new Set());
-    const loading = new Subscription();
-    this.loading = loading;
-    loading.add(this.api.getTemplate(this.templateId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (template) => {
-        this.detail.set(template);
-        this.status.set('ready');
-        this.loadOptionViews(template);
-      },
-      error: (error: unknown) => this.failInitialLoad(error),
-    }));
-    if (loading.closed) return;
-    loading.add(this.api.getMyTemplatePicks(this.templateId, 1, 10).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: mine => { this.myPicks.set(mine.content); this.myPicksStatus.set('ready'); },
-      error: () => this.myPicksStatus.set('error'),
-    }));
-    this.communityRefresh = this.api.getTemplatePicks(this.templateId, { page: 1, size: 10, sort: this.communitySort() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: community => { this.communityPicks.set(community.content); this.communityStatus.set('ready'); },
-      error: () => this.communityStatus.set('error'),
-    });
-    loading.add(this.communityRefresh);
-    loading.add(this.api.getTemplateComments(this.templateId, 1, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: comments => { this.comments.set(comments.content); this.commentsStatus.set('ready'); },
-      error: () => this.commentsStatus.set('error'),
-    }));
+    const options = this.communitySort() === 'POPULAR' ? { communitySort: 'POPULAR' as const } : {};
+    this.loading = this.api.getTemplateView(this.templateId, options)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (template) => {
+          this.detail.set(template);
+          this.optionPages.set(new Map(template.categories.flatMap(category => (
+            category.optionsPage ? [[category.id, category.optionsPage] as const] : []
+          ))));
+          this.myPicks.set(template.myPicks?.content ?? []);
+          this.myPicksStatus.set(template.myPicks ? 'ready' : 'error');
+          this.communityPicks.set(template.communityPicks?.content ?? []);
+          this.communityStatus.set(template.communityPicks ? 'ready' : 'error');
+          this.comments.set(template.comments?.content ?? []);
+          this.commentsStatus.set(template.comments ? 'ready' : 'error');
+          this.status.set('ready');
+        },
+        error: (error: unknown) => this.failInitialLoad(error),
+      });
   }
 
   protected refreshCommunity(sort: CommunitySort): void {
@@ -259,7 +250,7 @@ export class PickTemplateComponent {
     if (!current?.hasNext || this.loadingOptionPages().has(categoryId) || this.status() !== 'ready') return;
 
     this.loadingOptionPages.update(ids => new Set(ids).add(categoryId));
-    const request = this.api.getTemplateOptionViews(this.templateId, categoryId, current.page + 1).pipe(
+    const request = this.api.getTemplateOptionViews(this.templateId, categoryId, current.page + 1, current.size).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.optionPageRequests.delete(categoryId);
@@ -297,32 +288,5 @@ export class PickTemplateComponent {
     this.detail.set(null);
     this.status.set('error');
     this.error.set(error instanceof HttpErrorResponse && error.status === 0 ? this.copy.connectionError : this.copy.loadError);
-  }
-
-  private loadOptionViews(template: PicksTemplateDetail): void {
-    const fixed = template.categories.filter((category) => category.optionMode === 'FIXED' && category.options?.length);
-    this.optionCategoryOrder = fixed.map((category) => category.id);
-    this.loadingOptionViews.set(new Set(this.optionCategoryOrder));
-    const options = from(fixed).pipe(
-      mergeMap(category => this.api.getTemplateOptionViews(template.id, category.id).pipe(
-        tap(page => {
-          this.optionPages.update(current => {
-            const next = new Map(current).set(category.id, page);
-            return new Map(this.optionCategoryOrder.filter(id => next.has(id)).map(id => [id, next.get(id)!]));
-          });
-        }),
-        catchError(() => {
-          this.toasts.error(this.copy.optionsLoadError);
-          return EMPTY;
-        }),
-        finalize(() => this.loadingOptionViews.update(ids => {
-          const remaining = new Set(ids);
-          remaining.delete(category.id);
-          return remaining;
-        })),
-      ), 3),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-    this.loading?.add(options);
   }
 }

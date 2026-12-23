@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { distinctUntilChanged, map, Observable, shareReplay, Subscription } from 'rxjs';
+import { distinctUntilChanged, map, Subscription } from 'rxjs';
 import { ContentApiService, ContentEpisodeSelection, ContentSeasonSelection } from '../../../content/data-access/content-api.service';
 import { SearchApiService, SearchContentView, SearchPersonView, SearchView } from '../../../search-content/data-access/search-api.service';
 import { ContentImageAction, ContentImageActionSelection, ContentImageActionsComponent, ContentListTarget } from '../../../../shared/components/content-image-actions/content-image-actions.component';
@@ -50,7 +50,6 @@ export class PickFillComponent implements OnDestroy {
   private templateRequest?: Subscription;
   private searchRequest?: Subscription;
   private publishRequest?: Subscription;
-  private fixedOptionsPrefetch?: { categoryId: string; request: Observable<PicksOptionViewPage>; subscription: Subscription };
   protected readonly searchQuery = signal('');
   protected readonly searchBusy = signal(false);
   protected readonly searchError = signal('');
@@ -103,21 +102,17 @@ export class PickFillComponent implements OnDestroy {
 
   protected loadTemplate(): void {
     this.templateRequest?.unsubscribe();
-    this.fixedOptionsPrefetch?.subscription.unsubscribe();
-    this.fixedOptionsPrefetch = undefined;
     this.clearFixedOptionsRequest();
     this.optionPages.set(new Map());
     if (!this.templateId) { void this.router.navigateByUrl('/picks'); return; }
     this.loading.set(true); this.loadError.set('');
-    this.templateRequest = this.api.getTemplate(this.templateId).subscribe({
+    this.templateRequest = this.api.getTemplateView(this.templateId, { include: 'options' }).subscribe({
       next: (template) => {
         this.template.set(template);
         this.loading.set(false);
-        const { primary, secondary } = this.groups();
-        const prefetchCategory = [...primary, ...secondary]
-          .filter((category) => category.optionMode === 'FIXED' && category.options.length > 0)
-          .sort((left, right) => right.options.length - left.options.length)[0];
-        if (prefetchCategory) this.prefetchFixedOptions(prefetchCategory.id);
+        this.optionPages.set(new Map(template.categories.flatMap(category => (
+          category.optionsPage ? [[category.id, category.optionsPage] as const] : []
+        ))));
       },
       error: (error: unknown) => { this.loading.set(false); this.loadError.set(error instanceof HttpErrorResponse && error.status === 0 ? this.templateCopy.connectionError : this.templateCopy.loadError); },
     });
@@ -130,9 +125,6 @@ export class PickFillComponent implements OnDestroy {
     this.activeCategoryId.set(category.id); this.searchQuery.set(''); this.searchError.set(''); this.searchResults.set({ contents: [], people: [] });
     this.selectedSeries.set(null); this.seriesSeasons.set([]); this.clearEpisodeRequests(); this.episodeSeason.set(null);
     this.openMenu.set('');
-    if (category.optionMode === 'FIXED' && category.options.length && !this.optionPages().has(category.id)) {
-      this.loadMoreFixedOptions();
-    }
   }
   protected closeCategory(): void {
     this.searchRequest?.unsubscribe();
@@ -241,7 +233,6 @@ export class PickFillComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.templateRequest?.unsubscribe();
-    this.fixedOptionsPrefetch?.subscription.unsubscribe();
     this.searchRequest?.unsubscribe();
     this.publishRequest?.unsubscribe();
     this.clearEpisodeRequests();
@@ -295,17 +286,14 @@ export class PickFillComponent implements OnDestroy {
   protected loadMoreFixedOptions(): void {
     const category = this.activeCategory();
     const previous = this.activeOptionPage();
-    if (!category || category.optionMode !== 'FIXED' || this.fixedOptionsLoading() || previous?.hasNext === false) return;
+    if (!category || category.optionMode !== 'FIXED' || this.fixedOptionsLoading() || !previous?.hasNext) return;
 
     this.fixedOptionsLoading.set(true);
     this.fixedOptionsError.set(false);
-    const prefetch = this.fixedOptionsPrefetch;
-    const request = !previous && prefetch?.categoryId === category.id
-      ? prefetch.request
-      : this.api.getTemplateOptionViews(this.templateId, category.id, (previous?.page ?? 0) + 1);
+    const request = this.api.getTemplateOptionViews(this.templateId, category.id, previous.page + 1, previous.size);
     this.fixedOptionsRequest = request.subscribe({
       next: (page) => {
-        const options = new Map((previous?.content ?? []).map((option) => [option.id, option]));
+        const options = new Map(previous.content.map((option) => [option.id, option]));
         for (const option of page.content) options.set(option.id, option);
         this.optionPages.update((pages) => new Map(pages).set(category.id, { ...page, content: [...options.values()] }));
         this.fixedOptionsLoading.set(false);
@@ -321,21 +309,5 @@ export class PickFillComponent implements OnDestroy {
     this.fixedOptionsRequest?.unsubscribe();
     this.fixedOptionsLoading.set(false);
     this.fixedOptionsError.set(false);
-  }
-
-  private prefetchFixedOptions(categoryId: string): void {
-    const request = this.api.getTemplateOptionViews(this.templateId, categoryId, 1).pipe(
-      shareReplay({ bufferSize: 1, refCount: true }),
-    );
-    const subscription = new Subscription();
-    const prefetch = { categoryId, request, subscription };
-    this.fixedOptionsPrefetch = prefetch;
-    subscription.add(request.subscribe({
-      next: (page) => this.optionPages.update((pages) =>
-        pages.has(categoryId) ? pages : new Map(pages).set(categoryId, page)),
-      error: () => {
-        if (this.fixedOptionsPrefetch === prefetch) this.fixedOptionsPrefetch = undefined;
-      },
-    }));
   }
 }

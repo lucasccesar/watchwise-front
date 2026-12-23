@@ -28,7 +28,7 @@ describe('Picks episode selection', () => {
       { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params }, paramMap: of(params) } },
       { provide: Router, useValue: {} }, { provide: ContentApiService, useValue: api },
-      { provide: SearchApiService, useValue: {} }, { provide: PicksApiService, useValue: { getTemplate: () => NEVER } },
+      { provide: SearchApiService, useValue: {} }, { provide: PicksApiService, useValue: { getTemplateView: () => NEVER } },
     ] });
     const page = runInInjectionContext(injector, () => mode === 'create' ? new PickCreateComponent() : new PickFillComponent()) as any;
     const category = { key: 'category', id: 'category', allowedType: 'EPISODE', optionMode: 'FIXED', options: [], pendingNames: [] };
