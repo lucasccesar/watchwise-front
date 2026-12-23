@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AppShellStateService } from '../ui/app-shell-state.service';
 import { ImportProgressMonitorService } from '../../features/imports/data-access/import-progress-monitor.service';
+import { UserFollowStateCacheService } from '../../shared/data-access/user-follow-state-cache.service';
 import { AuthSessionService } from './session.service';
 
 const SESSION_STORAGE_PREFIXES = ['watchwise:publication:'];
@@ -13,6 +14,7 @@ export class SessionLifecycleService {
   private readonly shellState = inject(AppShellStateService);
   private readonly importMonitor = inject(ImportProgressMonitorService);
   private readonly router = inject(Router);
+  private readonly followStateCache = inject(UserFollowStateCacheService);
 
   clearAll(options: { navigateToLogin?: boolean } = {}): void {
     this.session.beginSignOut();
@@ -20,6 +22,7 @@ export class SessionLifecycleService {
     this.session.endSignOut();
     this.shellState.clearHomeState();
     this.importMonitor.clear();
+    this.followStateCache.clear();
     this.clearSessionStorage();
     if (options.navigateToLogin) {
       void this.router.navigateByUrl('/login', { replaceUrl: true });

@@ -1,6 +1,11 @@
 import '@angular/compiler';
+import { UserFollowStateCacheService } from '../../data-access/user-follow-state-cache.service';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Router } from '@angular/router';
+import { Observable, of, Subject } from 'rxjs';
+import { SessionLifecycleService } from '../../../core/session/session-lifecycle.service';
+import { AppShellStateService } from '../../../core/ui/app-shell-state.service';
+import { ImportProgressMonitorService } from '../../../features/imports/data-access/import-progress-monitor.service';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../core/session/session.service';
 import { ProfileApiService } from '../../../features/profile/data-access/profile-api.service';
@@ -12,27 +17,73 @@ import { SocialActionsMenuComponent } from './social-actions-menu.component';
 function openMenu() {
   const pending = new Subject<unknown>();
   const getUser = vi.fn(() => pending);
-  const setFollow = vi.fn(() => pending);
+  const setFollow = vi.fn((): Observable<unknown> => pending);
   const blockUser = vi.fn(() => pending);
   const createReport = vi.fn(() => pending);
   const toasts = { success: vi.fn(), error: vi.fn() };
   const injector = Injector.create({ providers: [
-    { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
+    UserFollowStateCacheService,
+    { provide: AuthSessionService, useValue: {
+      user: () => ({ id: 'viewer' }), beginSignOut: vi.fn(), endSignOut: vi.fn(), clear: vi.fn(),
+    } },
+    { provide: AppShellStateService, useValue: { clearHomeState: vi.fn() } },
+    { provide: ImportProgressMonitorService, useValue: { clear: vi.fn() } },
+    { provide: Router, useValue: {} },
     { provide: ProfileApiService, useValue: { getUser, setFollow } },
     { provide: SettingsApiService, useValue: { blockUser } },
     { provide: ReportApiService, useValue: { createReport } },
     { provide: ToastNotificationsService, useValue: toasts },
   ] });
-  const component = runInInjectionContext(injector, () => new SocialActionsMenuComponent());
-  component.author = { id: 'author', username: 'writer' };
-  component.itemId = 'comment';
-  return { component, injector, pending, toasts, getUser, setFollow, blockUser, createReport };
+  const create = () => {
+    const component = runInInjectionContext(injector, () => new SocialActionsMenuComponent());
+    component.author = { id: 'author', username: 'writer' };
+    component.itemId = 'comment';
+    return component;
+  };
+  return { component: create(), create, injector, pending, toasts, getUser, setFollow, blockUser, createReport };
 }
 
 const click = { stopPropagation: () => undefined } as MouseEvent;
 const submit = { preventDefault: () => undefined } as Event;
 
 describe('SocialActionsMenuComponent', () => {
+  it('shares pending and completed lookups, reflects follow writes, and clears the session cache', () => {
+    const { component, create, injector, pending, getUser, setFollow } = openMenu();
+    const second = create();
+    component['toggleMenu'](click);
+    second['toggleMenu'](click);
+    expect(getUser).toHaveBeenCalledExactlyOnceWith('author');
+    pending.next({ viewerRelation: 'NOT_FOLLOWING' });
+    pending.complete();
+    expect(second['followState']()).toBe('not-following');
+
+    setFollow.mockReturnValueOnce(of({ status: 'ACCEPTED' }));
+    component['followOrUnfollow'](click);
+    expect(second['followState']()).toBe('following');
+    create()['toggleMenu'](click);
+    expect(getUser).toHaveBeenCalledOnce();
+
+    runInInjectionContext(injector, () => new SessionLifecycleService()).clearAll();
+    create()['toggleMenu'](click);
+    expect(getUser).toHaveBeenCalledTimes(2);
+    injector.destroy();
+  });
+
+  it('cancels a pending follow lookup at logout', () => {
+    const { component, create, injector, pending, getUser } = openMenu();
+    component['toggleMenu'](click);
+    expect(pending.observed).toBe(true);
+
+    runInInjectionContext(injector, () => new SessionLifecycleService()).clearAll();
+
+    expect(pending.observed).toBe(false);
+    pending.next({ viewerRelation: 'FOLLOWING' });
+    create()['toggleMenu'](click);
+    expect(getUser).toHaveBeenCalledTimes(2);
+    injector.destroy();
+  });
+
+
   it.each([
     ['follow status', ({ component, getUser }) => {
       component['toggleMenu'](click);

@@ -1,5 +1,7 @@
 import '@angular/compiler';
+import { UserFollowStateCacheService } from '../../shared/data-access/user-follow-state-cache.service';
 import { Injector, runInInjectionContext } from '@angular/core';
+import { ProfileApiService } from '../../features/profile/data-access/profile-api.service';
 import { Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShellStateService } from '../ui/app-shell-state.service';
@@ -34,6 +36,8 @@ describe('SessionLifecycleService', () => {
         { provide: AppShellStateService, useValue: shellState },
         { provide: ImportProgressMonitorService, useValue: importMonitor },
         { provide: Router, useValue: router },
+        { provide: ProfileApiService, useValue: {} },
+        UserFollowStateCacheService,
       ],
     });
 

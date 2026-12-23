@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { UserFollowStateCacheService } from '../../../../shared/data-access/user-follow-state-cache.service';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
@@ -11,6 +12,7 @@ import { ProfileApiService } from '../../../profile/data-access/profile-api.serv
 import { SettingsApiService } from '../../../settings/data-access/settings-api.service';
 import { FeedActivity, FeedApiService, FeedPage } from '../../data-access/feed-api.service';
 import { ReportApiService } from '../../data-access/report-api.service';
+import { SocialActionsMenuComponent } from '../../../../shared/components/social-actions-menu/social-actions-menu.component';
 import { SocialComponent } from './social.component';
 
 function activity(id: string, overrides: Partial<FeedActivity> = {}): FeedActivity {
@@ -27,24 +29,52 @@ function page(content: FeedActivity[], nextCursor: string | null = null): FeedPa
 
 function setup(initial: FeedPage) {
   const feedApi = { getFeed: vi.fn<FeedApiService['getFeed']>().mockReturnValue(of(initial)) };
+  const session = { user: () => ({ id: 'viewer' }) } as AuthSessionService;
+  const profileApi = {
+    getUser: vi.fn(() => of({ viewerRelation: 'NOT_FOLLOWING' })),
+    setFollow: vi.fn(() => of({ status: 'ACCEPTED' })),
+  };
   const settingsApi = { blockUser: vi.fn().mockReturnValue(of(undefined)) };
   const contentApi = { setReviewLike: vi.fn<ContentApiService['setReviewLike']>() };
   const injector = Injector.create({ providers: [
+    UserFollowStateCacheService,
+    { provide: AuthSessionService, useValue: session },
+    { provide: ProfileApiService, useValue: profileApi },
+    { provide: SettingsApiService, useValue: settingsApi },
+    { provide: ReportApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
   ] });
   const component = runInInjectionContext(injector, () => new SocialComponent(
     feedApi as unknown as FeedApiService, contentApi as unknown as ContentApiService, {} as PicksApiService,
-    { user: () => ({ id: 'viewer' }) } as AuthSessionService, {} as Router,
-    {} as ProfileApiService, settingsApi as unknown as SettingsApiService, {} as ReportApiService,
+    session, {} as Router,
+    profileApi as unknown as ProfileApiService, settingsApi as unknown as SettingsApiService, {} as ReportApiService,
   ));
   component.ngOnInit();
-  return { component, feedApi, settingsApi, contentApi, destroy: () => {
+  return { component, feedApi, settingsApi, contentApi, injector, profileApi, destroy: () => {
     component.ngOnDestroy();
     injector.destroy();
   } };
 }
 
 describe('SocialComponent', () => {
+  it('shares an author lookup and the resulting follow action with a standalone menu', () => {
+    const { component, injector, profileApi, destroy } = setup(page([]));
+    const menu = runInInjectionContext(injector, () => new SocialActionsMenuComponent());
+    const comment = { id: 'comment', text: 'Comentário', user: { id: 'author', username: 'author' } };
+    const click = { stopPropagation: vi.fn() } as unknown as MouseEvent;
+    menu.author = comment.user;
+
+    component['toggleCommentMenu'](comment, click);
+    menu['toggleMenu'](click);
+    expect(profileApi.getUser).toHaveBeenCalledExactlyOnceWith('author');
+
+    component['toggleFollowCommentAuthor'](comment, click);
+    expect(menu['followState']()).toBe('following');
+    expect(profileApi.getUser).toHaveBeenCalledOnce();
+    destroy();
+  });
+
+
   it('groups activities with malformed dates under the unavailable date label', () => {
     const malformed = activity('bad', { createdAt: 'invalid' });
     const { component, destroy } = setup(page([malformed]));

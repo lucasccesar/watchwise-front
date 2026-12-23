@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, HostListener, Input, Output, inject, signal } from '@angular/core';
+import { finalize } from 'rxjs';
+import { UserFollowStateCacheService } from '../../data-access/user-follow-state-cache.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthSessionService } from '../../../core/session/session.service';
 import { ProfileApiService } from '../../../features/profile/data-access/profile-api.service';
@@ -44,7 +46,7 @@ export class SocialActionsMenuComponent {
 
   protected readonly copy = socialMessages;
   protected readonly menuOpen = signal(false);
-  protected readonly followState = signal<FollowState | null>(null);
+  private readonly followLookup = signal<{ userId: string; status: 'loading' | 'error' } | null>(null);
   protected readonly pendingAction = signal<PendingUserAction | null>(null);
   protected readonly reportTarget = signal<ReportAction | null>(null);
   protected readonly reportReason = signal<SocialReportReason | null>(null);
@@ -61,6 +63,7 @@ export class SocialActionsMenuComponent {
 
   private readonly session = inject(AuthSessionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly followStateCache = inject(UserFollowStateCacheService);
   private readonly profileApi = inject(ProfileApiService);
   private readonly settingsApi = inject(SettingsApiService);
   private readonly reportApi = inject(ReportApiService);
@@ -77,6 +80,13 @@ export class SocialActionsMenuComponent {
   protected get isOwnAuthor(): boolean {
     const viewerId = this.session.user()?.id;
     return !this.author?.id || this.author.id === viewerId;
+  }
+
+  protected followState(): FollowState | null {
+    const userId = this.author?.id;
+    if (!userId) return null;
+    const local = this.followLookup();
+    return this.followStateCache.peek(userId) ?? (local?.userId === userId ? local.status : null);
   }
 
   protected get followActionLabel(): string {
@@ -178,8 +188,7 @@ export class SocialActionsMenuComponent {
       : this.settingsApi.blockUser(userId);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        if (action === 'unfollow') this.followState.set('not-following');
-        else this.followState.set('not-following');
+        this.followStateCache.setFollowState(userId, 'not-following');
         this.pendingAction.set(null);
         this.busy.set(false);
         this.toasts.success(action === 'unfollow'
@@ -280,11 +289,16 @@ export class SocialActionsMenuComponent {
   private ensureFollowState(): void {
     const userId = this.author?.id;
     if (!userId || userId === this.session.user()?.id || this.followState() === 'loading') return;
-    if (this.followState() === 'following' || this.followState() === 'not-following') return;
-    this.followState.set('loading');
-    this.profileApi.getUser(userId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (profile) => this.followState.set(profile.viewerRelation === 'FOLLOWING' ? 'following' : 'not-following'),
-      error: () => this.followState.set('error'),
+    if (this.followStateCache.peek(userId)) return;
+    const lookup = { userId, status: 'loading' } as const;
+    this.followLookup.set(lookup);
+    this.followStateCache.getFollowState(userId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.followLookup.update(current => current === lookup ? null : current)),
+    ).subscribe({
+      error: () => {
+        if (this.followLookup() === lookup) this.followLookup.set({ userId, status: 'error' });
+      },
     });
   }
 
@@ -294,7 +308,7 @@ export class SocialActionsMenuComponent {
     this.busy.set(true);
     this.profileApi.setFollow(userId, following).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.followState.set(following ? 'following' : 'not-following');
+        this.followStateCache.setFollowState(userId, following ? 'following' : 'not-following');
         this.busy.set(false);
         this.toasts.success(this.copy.followSuccess.replace('{user}', this.authorName));
         this.actionCompleted.emit({ action: 'followed', userId });

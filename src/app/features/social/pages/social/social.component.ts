@@ -1,8 +1,9 @@
+import { UserFollowStateCacheService } from '../../../../shared/data-access/user-follow-state-cache.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, Subscription } from 'rxjs';
+import { finalize, Observable, Subscription } from 'rxjs';
 import { AuthSessionService, SessionUser } from '../../../../core/session/session.service';
 import { ContentApiService, ContentComment } from '../../../content/data-access/content-api.service';
 import { PicksApiService, PicksCommentPreview } from '../../../picks/data-access/picks-api.service';
@@ -78,7 +79,7 @@ export class SocialComponent implements OnInit, OnDestroy {
   protected readonly commentActionBusyIds = signal<ReadonlySet<string>>(new Set());
   protected readonly commentEditId = signal<string | null>(null);
   protected readonly commentEditDraft = signal('');
-  protected readonly commentFollowStates = signal<ReadonlyMap<string, CommentFollowState>>(new Map());
+  private readonly commentFollowLookups = signal<ReadonlyMap<string, 'LOADING' | 'ERROR'>>(new Map());
   protected readonly loadError = signal('');
   protected readonly activeActivityMenu = signal<string | null>(null);
   protected readonly activeCommentMenu = signal<string | null>(null);
@@ -101,6 +102,7 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   private request?: Subscription;
   private moreRequest?: Subscription;
+  private readonly followStateCache = inject(UserFollowStateCacheService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toasts = inject(ToastNotificationsService);
 
@@ -355,7 +357,10 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   protected commentFollowState(comment: FeedCommentPreview): CommentFollowState | null {
     const userId = comment.user.id;
-    return userId ? this.commentFollowStates().get(userId) ?? null : null;
+    if (!userId) return null;
+    const cached = this.followStateCache.peek(userId);
+    if (cached) return cached === 'following' ? 'FOLLOWING' : 'NOT_FOLLOWING';
+    return this.commentFollowLookups().get(userId) ?? null;
   }
 
   protected commentFollowActionLabel(comment: FeedCommentPreview): string {
@@ -389,7 +394,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     this.setUserActionBusy(userId, true);
     this.profileApi.setFollow(userId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.setCommentFollowState(userId, 'FOLLOWING');
+        this.followStateCache.setFollowState(userId, 'following');
         this.addFollowedCommentUser(comment);
         this.toasts.success(this.userActionLabel(this.copy.followSuccess, comment));
         this.setUserActionBusy(userId, false);
@@ -608,12 +613,11 @@ export class SocialComponent implements OnInit, OnDestroy {
       : this.settingsApi.blockUser(pending.userId);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        if (pending.source === 'activity') this.removeFollowedAuthor(pending.userId);
-        else {
-          const wasFollowing = this.commentFollowStates().get(pending.userId) === 'FOLLOWING';
-          if (pending.kind === 'unfollow' || wasFollowing) this.removeFollowedAuthor(pending.userId);
-          this.setCommentFollowState(pending.userId, 'NOT_FOLLOWING');
+        const wasFollowing = this.followStateCache.peek(pending.userId) === 'following';
+        if (pending.source === 'activity' || pending.kind === 'unfollow' || wasFollowing) {
+          this.removeFollowedAuthor(pending.userId);
         }
+        this.followStateCache.setFollowState(pending.userId, 'not-following');
         if (pending.kind === 'block') this.removeCommentAuthorFromFeed(pending.userId);
         const success = pending.kind === 'unfollow' ? this.copy.unfollowSuccess : this.copy.blockSuccess;
         this.toasts.success(this.userActionLabel(success, pending.subject));
@@ -902,10 +906,10 @@ export class SocialComponent implements OnInit, OnDestroy {
 
     this.settingsApi.blockUser(userId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        const wasFollowing = this.commentFollowStates().get(userId) === 'FOLLOWING'
+        const wasFollowing = this.followStateCache.peek(userId) === 'following'
           || !!this.data()?.content.some((activity) => activity.user.id === userId);
         if (wasFollowing) this.removeFollowedAuthor(userId);
-        this.setCommentFollowState(userId, 'NOT_FOLLOWING');
+        this.followStateCache.setFollowState(userId, 'not-following');
         this.removeCommentAuthorFromFeed(userId);
         this.closeReportDialog();
         this.toasts.success(this.copy.reportSuccessAndBlocked.replace('{user}', target.reportedUserName));
@@ -924,18 +928,19 @@ export class SocialComponent implements OnInit, OnDestroy {
   }
 
   private ensureCommentFollowState(userId: string | undefined): void {
-    if (!userId) return;
-    const state = this.commentFollowStates().get(userId);
-    if (state === 'LOADING' || state === 'FOLLOWING' || state === 'NOT_FOLLOWING') return;
-    this.setCommentFollowState(userId, 'LOADING');
-    this.profileApi.getUser(userId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (profile) => this.setCommentFollowState(userId, profile.viewerRelation === 'FOLLOWING' ? 'FOLLOWING' : 'NOT_FOLLOWING'),
-      error: () => this.setCommentFollowState(userId, 'ERROR'),
+    if (!userId || this.followStateCache.peek(userId) || this.commentFollowLookups().get(userId) === 'LOADING') return;
+    this.commentFollowLookups.update(current => new Map(current).set(userId, 'LOADING'));
+    this.followStateCache.getFollowState(userId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.commentFollowLookups.update(current => {
+        if (current.get(userId) !== 'LOADING') return current;
+        const next = new Map(current);
+        next.delete(userId);
+        return next;
+      })),
+    ).subscribe({
+      error: () => this.commentFollowLookups.update(current => new Map(current).set(userId, 'ERROR')),
     });
-  }
-
-  private setCommentFollowState(userId: string, state: CommentFollowState): void {
-    this.commentFollowStates.update((current) => new Map(current).set(userId, state));
   }
 
   private setCommentActionBusy(commentId: string, busy: boolean): void {
