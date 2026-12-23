@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
-import { forkJoin, from, mergeMap, Observable, of, Subscription, toArray } from 'rxjs';
+import { concatMap, forkJoin, from, Observable, of, Subscription, tap, toArray } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
@@ -1206,8 +1206,15 @@ export class DiaryComponent implements OnDestroy {
     });
     if (!confirmed || this.diaryActionPending()) return;
     this.diaryActionPending.set(true);
-    this.actionRequests.add(from(records).pipe(
-      mergeMap(record => this.contentApi.deleteDiaryEntry(record.id), 4),
+    const ids = [...new Set(records.map(record => record.id))];
+    const batches: string[][] = [];
+    for (let index = 0; index < ids.length; index += 100) {
+      batches.push(ids.slice(index, index + 100));
+    }
+    let removedBatch = false;
+    this.actionRequests.add(from(batches).pipe(
+      concatMap(batch => this.diaryApi.deleteDiaryEntriesBulk(batch)),
+      tap(() => { removedBatch = true; }),
       toArray(),
     ).subscribe({
       next: () => {
@@ -1218,6 +1225,7 @@ export class DiaryComponent implements OnDestroy {
       error: () => {
         this.diaryActionPending.set(false);
         this.toasts.error(this.homeCopy.genericError);
+        if (removedBatch) this.load(true);
       },
     }));
   }

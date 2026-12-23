@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { HttpClient } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -11,7 +12,7 @@ import { ContentApiService } from '../../../content/data-access/content-api.serv
 import { DiaryApiService } from '../../data-access/diary-api.service';
 import { DiaryComponent } from './diary.component';
 
-function diary(reviews = false) {
+function diary(reviews = false, http?: HttpClient) {
   const navigation = createQueryNavigation();
   const emptyPage = { content: [], page: 1, size: 15, totalElements: 0, totalPages: 1, hasNext: false };
   const api = {
@@ -29,7 +30,7 @@ function diary(reviews = false) {
     { provide: ContentApiService, useValue: contentApi },
     { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } }, queryParamMap: navigation.queryParamMap } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer', username: 'viewer' }) } },
-    { provide: DiaryApiService, useValue: api },
+    { provide: DiaryApiService, useValue: http ? Object.assign(new DiaryApiService(http), api) : api },
     { provide: Router, useValue: navigation },
   ] });
   const page = runInInjectionContext(injector, () => new DiaryComponent()) as any;
@@ -50,34 +51,36 @@ function timelinePage(...items: typeof records) {
 }
 
 describe('Diary control state', () => {
-  it('runs up to four history deletes concurrently and refreshes once after all seven finish', async () => {
-    const { page, api, contentApi, confirmation } = diary();
+  it.each([5, 101])('deletes %i history entries in batches of up to 100', async count => {
+    const first = new Subject<void>();
+    const second = new Subject<void>();
+    const remove = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const { page, api, contentApi, confirmation } = diary(false, { delete: remove } as unknown as HttpClient);
     vi.spyOn(confirmation, 'requestConfirmation').mockResolvedValue(true);
-    const requests = Array.from({ length: 7 }, () => new Subject<void>());
-    const sourceEntries = requests.map((request, index) => {
-      contentApi.deleteDiaryEntry.mockReturnValueOnce(request);
-      return { id: 'entry-' + index, reviewSource: 'DIARY' };
-    });
+    const sourceEntries = Array.from({ length: count }, (_, index) => ({
+      id: 'entry-' + index, reviewSource: 'DIARY',
+    }));
+    const ids = sourceEntries.map(entry => entry.id);
+    contentApi.deleteDiaryEntry.mockReturnValue(of(undefined));
     api.getDiaryTimelinePage.mockClear();
 
     await page.removeHistory({ derivedCompletion: true, sourceEntries });
-    expect(contentApi.deleteDiaryEntry).toHaveBeenCalledTimes(4);
-    expect(requests.filter(request => request.observed)).toHaveLength(4);
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('/api/v1/diary/bulk', { body: { ids: ids.slice(0, 100) } });
+    expect(contentApi.deleteDiaryEntry).not.toHaveBeenCalled();
     expect(page.diaryActionPending()).toBe(true);
-
-    for (const request of requests) {
-      expect(request.observed).toBe(true);
+    expect(api.getDiaryTimelinePage).not.toHaveBeenCalled();
+    first.next();
+    first.complete();
+    if (count > 100) {
+      expect(remove).toHaveBeenNthCalledWith(2, '/api/v1/diary/bulk', { body: { ids: ['entry-100'] } });
       expect(api.getDiaryTimelinePage).not.toHaveBeenCalled();
-      request.next();
-      request.complete();
-      expect(requests.filter(other => other.observed).length).toBeLessThanOrEqual(4);
+      second.next();
+      second.complete();
     }
-
-    expect(contentApi.deleteDiaryEntry.mock.calls.map(([id]) => id)).toEqual(sourceEntries.map(entry => entry.id));
     expect(api.getDiaryTimelinePage).toHaveBeenCalledOnce();
     expect(page.diaryActionPending()).toBe(false);
   });
-
 
   afterEach(() => vi.useRealTimers());
   it('waits for the committed history URL and ignores its unsupported theater filter', () => {

@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, Renderer2, runInInjectionContext, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -161,6 +161,29 @@ describe('season bulk watch completion flow', () => {
     expect(api.createBulkSeriesDiaryEntry).toHaveBeenCalledOnce();
     expect(api.setContentRating).not.toHaveBeenCalled();
     expect(api.createContentReview).not.toHaveBeenCalled();
+  });
+});
+
+describe('Season history removal', () => {
+  it('deletes all passes of a season in one request', () => {
+    const { component } = createSeasonComponent([]);
+    const get = vi.fn(() => of({ content: [], hasNext: false }));
+    const remove = vi.fn(() => of(undefined));
+    const http = { get, delete: remove } as unknown as HttpClient;
+    component.diaryApi = new DiaryApiService(http);
+    component.api = new ContentApiService(http);
+    component.session = { user: () => ({ id: 'viewer' }) };
+    component.showToast = vi.fn();
+    component.tmdbId.set('1399');
+    component.seasonNumber.set(2);
+    component.seasonHistoryConfirmOpen.set(true);
+
+    component.confirmRemoveSeasonHistory();
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('/api/v1/diary/series/1399/seasons/2');
+    expect(get).not.toHaveBeenCalled();
+    expect(component.seasonHistoryConfirmOpen()).toBe(false);
+    expect(component.reload).toHaveBeenCalledOnce();
   });
 });
 

@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { concatMap, forkJoin, from, map, Observable, Subscription, of, switchMap, throwError, toArray } from 'rxjs';
+import { forkJoin, map, Observable, Subscription, of, switchMap, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -676,39 +676,14 @@ export class SeasonComponent implements OnDestroy {
     const seasonNumber = this.seasonNumber();
     if (!userId || !seriesTmdbId || this.actionPending()) return;
 
-    const request = this.diaryApi.getEpisodeDiaryEntriesForSeries(userId, seriesTmdbId).pipe(
-      switchMap((entries) => {
-        const diaryEntryIds = entries
-          .filter((entry) => entry.content.seasonNumber === seasonNumber)
-          .map((entry) => entry.id);
-        if (!diaryEntryIds.length) return of({ deletedCount: 0, failedCount: 0 });
-
-        return from(diaryEntryIds).pipe(
-          concatMap((diaryEntryId) => this.api.deleteDiaryEntry(diaryEntryId).pipe(
-            map(() => true),
-            catchError((error: unknown) => error instanceof HttpErrorResponse && error.status === 401
-              ? throwError(() => error)
-              : of(false)),
-          )),
-          toArray(),
-          map((results) => ({
-            deletedCount: results.filter(Boolean).length,
-            failedCount: results.filter((deleted) => !deleted).length,
-          })),
-        );
-      }),
-    );
-
-    if (this.actionPending()) return;
     this.actionPending.set(true);
+    const request = this.diaryApi.deleteSeasonDiaryHistory(seriesTmdbId, seasonNumber);
     this.requests.add(request.subscribe({
-      next: ({ deletedCount, failedCount }) => {
+      next: () => {
         this.actionPending.set(false);
         this.seasonHistoryConfirmOpen.set(false);
         this.reload();
-        if (failedCount) this.showToast(this.copy.seasonHistoryRemovalPartial, 'error');
-        else if (deletedCount) this.showToast(this.copy.seasonHistoryRemoved);
-        else this.showToast(this.copy.seasonHistoryEmpty, 'error');
+        this.showToast(this.copy.seasonHistoryRemoved);
       },
       error: (error: unknown) => {
         this.actionPending.set(false);

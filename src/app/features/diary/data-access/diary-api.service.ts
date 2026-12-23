@@ -225,6 +225,16 @@ export class DiaryApiService {
     return this.http.delete<void>(`/api/v1/diary/series/${encodeURIComponent(seriesTmdbId)}`);
   }
 
+  deleteSeasonDiaryHistory(seriesTmdbId: string, seasonNumber: number): Observable<void> {
+    return this.http.delete<void>(
+      `/api/v1/diary/series/${encodeURIComponent(seriesTmdbId)}/seasons/${seasonNumber}`,
+    );
+  }
+
+  deleteDiaryEntriesBulk(ids: string[]): Observable<void> {
+    return this.http.delete<void>('/api/v1/diary/bulk', { body: { ids } });
+  }
+
   getAllDiaryEntries(userId: string, hasReview?: boolean): Observable<DiaryRecord[]> {
     return readAllPages(page => this.getDiaryPage(userId, { page, size: 1000, hasReview, sortBy: 'NEWEST' }));
   }
