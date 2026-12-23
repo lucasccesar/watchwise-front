@@ -57,6 +57,28 @@ function setup(initial: FeedPage) {
 }
 
 describe('SocialComponent', () => {
+  it('uses the follow status embedded in a comment author', () => {
+    const { component, profileApi, destroy } = setup(page([]));
+    const comment = { id: 'comment', text: 'Test', user: { id: 'author', viewerFollowStatus: 'ACCEPTED' as const } };
+
+    component['toggleCommentMenu'](comment, { stopPropagation: vi.fn() } as unknown as MouseEvent);
+
+    expect(profileApi.getUser).not.toHaveBeenCalled();
+    expect(component['commentFollowState'](comment)).toBe('FOLLOWING');
+    destroy();
+  });
+
+  it('uses the parent series title for a season activity', () => {
+    const season = activity('season', {
+      seriesTitle: 'Parent series',
+      content: { id: 'season', type: 'SEASON', tmdbId: null, seriesTmdbId: '42', seasonNumber: 2, episodeNumber: null },
+    });
+    const { component, destroy } = setup(page([season]));
+
+    expect(component['activitySubtitle'](season)).toBe('Parent series · T2');
+    destroy();
+  });
+
   it('shares an author lookup and the resulting follow action with a standalone menu', () => {
     const { component, injector, profileApi, destroy } = setup(page([]));
     const menu = runInInjectionContext(injector, () => new SocialActionsMenuComponent());

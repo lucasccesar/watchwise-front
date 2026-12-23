@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -12,7 +12,7 @@ import { ContentApiService } from '../../../content/data-access/content-api.serv
 import { DiaryApiService } from '../../data-access/diary-api.service';
 import { DiaryComponent } from './diary.component';
 
-function diary(reviews = false, http?: HttpClient) {
+function diary(reviews = false, http?: HttpClient, readTimeline = false) {
   const navigation = createQueryNavigation();
   const emptyPage = { content: [], page: 1, size: 15, totalElements: 0, totalPages: 1, hasNext: false };
   const api = {
@@ -30,7 +30,7 @@ function diary(reviews = false, http?: HttpClient) {
     { provide: ContentApiService, useValue: contentApi },
     { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: reviews ? 'reviews' : 'history' } }, queryParamMap: navigation.queryParamMap } },
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer', username: 'viewer' }) } },
-    { provide: DiaryApiService, useValue: http ? Object.assign(new DiaryApiService(http), api) : api },
+    { provide: DiaryApiService, useValue: http ? Object.assign(new DiaryApiService(http), readTimeline ? { getReviewsSummary: api.getReviewsSummary } : api) : api },
     { provide: Router, useValue: navigation },
   ] });
   const page = runInInjectionContext(injector, () => new DiaryComponent()) as any;
@@ -83,7 +83,7 @@ describe('Diary control state', () => {
   });
 
   afterEach(() => vi.useRealTimers());
-  it('waits for the committed history URL and ignores its unsupported theater filter', () => {
+  it('waits for the committed history URL and forwards its theater filter', () => {
     const { page, api, navigation } = diary();
     api.getDiaryTimelinePage.mockClear();
     navigation.navigate.mockResolvedValueOnce(true);
@@ -92,14 +92,30 @@ describe('Diary control state', () => {
     page.commitDiaryFilters();
 
     expect(navigation.navigate).toHaveBeenCalledWith([], expect.objectContaining({
-      queryParams: expect.objectContaining({ type: 'movies', theater: null }),
+      queryParams: expect.objectContaining({ type: 'movies', theater: 'true' }),
     }));
     expect(api.getDiaryTimelinePage).not.toHaveBeenCalled();
 
-    navigation.queryParamMap.next(convertToParamMap({ type: 'movies' }));
-    navigation.queryParamMap.next(convertToParamMap({ type: 'movies', unrelated: 'value' }));
+    navigation.queryParamMap.next(convertToParamMap({ type: 'movies', theater: 'true' }));
+    navigation.queryParamMap.next(convertToParamMap({ type: 'movies', theater: 'true', unrelated: 'value' }));
     expect(api.getDiaryTimelinePage).toHaveBeenCalledTimes(1);
-    expect(page.theaterOnly()).toBe(false);
+    expect(page.theaterOnly()).toBe(true);
+    expect(api.getDiaryTimelinePage).toHaveBeenLastCalledWith('viewer', expect.objectContaining({ theaterOnly: true }));
+  });
+
+  it('keeps hydrated history cards while filtering on the current endpoint', () => {
+    const entry = { ...records[1], card: { title: 'Cinema' } };
+    const get = vi.fn((_url: string, _options: { params: HttpParams }) => of(timelinePage(entry)));
+    const { page } = diary(false, { get } as unknown as HttpClient, true);
+    expect(get.mock.calls[0][1].params.has('theaterOnly')).toBe(false);
+
+    page.toggleTheaterFilter();
+
+    const [url, options] = get.mock.lastCall!;
+    expect(url).toBe('/api/v1/users/viewer/diary');
+    expect(options.params.get('includeCompletions')).toBe('true');
+    expect(options.params.get('theaterOnly')).toBe('true');
+    expect(page.entries()[0].card.title).toBe('Cinema');
   });
 
   it('keeps the theater filter available on the Reviews tab', () => {

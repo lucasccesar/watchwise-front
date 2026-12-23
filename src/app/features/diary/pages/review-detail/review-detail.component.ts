@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription, finalize, map, switchMap } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import {
   ContentApiService,
@@ -117,8 +117,7 @@ export class DiaryReviewDetailComponent implements OnDestroy {
     username: person.username,
     profilePicture: person.profilePicture,
   })));
-  protected readonly backdrop = signal<string | null>(null);
-  protected readonly parentTitle = signal('');
+  protected readonly backdrop = computed(() => tmdbImageUrl(this.entry()?.card?.backdropPath, 'w1280'));
   protected readonly reviewerProfile = signal<PublicUserProfile | null>(null);
   protected readonly reviewerPicture = computed(() => {
     const entry = this.entry();
@@ -128,7 +127,7 @@ export class DiaryReviewDetailComponent implements OnDestroy {
   protected readonly contentTitle = computed(() => {
     const entry = this.entry();
     return entry?.content?.type === 'EPISODE' || entry?.content?.type === 'SEASON'
-      ? this.parentTitle() || entry.card?.title || 'Conteúdo'
+      ? entry.seriesTitle || entry.card?.title || 'Conteúdo'
       : entry?.card?.title || 'Conteúdo';
   });
   protected readonly currentUser = this.session.user;
@@ -544,8 +543,6 @@ export class DiaryReviewDetailComponent implements OnDestroy {
     this.auxiliaryRequests = new Subscription();
     this.entry.set(null);
     this.reviewerProfile.set(null);
-    this.parentTitle.set('');
-    this.backdrop.set(null);
     this.comments.set([]);
     this.commentsPage = 0;
     this.locallyPublishedCommentIds.clear();
@@ -574,7 +571,6 @@ export class DiaryReviewDetailComponent implements OnDestroy {
             error: () => { /* Keep the profile data already available on the entry. */ },
           }));
         }
-        this.loadBackdrop(entry);
         this.loadComments(entry.id, 1);
         if (this.openReviewEditorAfterLoad) {
           this.openReviewEditorAfterLoad = false;
@@ -618,55 +614,6 @@ export class DiaryReviewDetailComponent implements OnDestroy {
         if (this.commentsPage === 0) this.commentsStatus.set('error');
       },
     });
-  }
-
-  private loadBackdrop(entry: DiaryEntryRecord): void {
-    const ref = entry.content;
-    if (!ref) return;
-    const seriesTmdbId = ref.type === 'EPISODE'
-      ? ref.seriesTmdbId
-      : ref.type === 'SERIES' || ref.type === 'SEASON' ? ref.seriesTmdbId || ref.tmdbId : null;
-    if (seriesTmdbId) {
-      this.auxiliaryRequests.add(this.api.createSeriesReference(seriesTmdbId).pipe(
-        switchMap((series) => this.api.getBackdropDetails(series.id).pipe(
-          map((details) => details.contentId === series.id && details.type === 'SERIES' ? details : null),
-        )),
-      ).subscribe({
-        next: (details) => {
-          if (this.entry()?.id !== entry.id || !details) return;
-          this.parentTitle.set(details.title || '');
-          this.setBackdrop(details.backdropPath);
-        },
-        error: () => { /* The record remains available without parent metadata. */ },
-      }));
-      return;
-    }
-    if (ref.type === 'MOVIE') {
-      if (!ref.id) return;
-
-      this.auxiliaryRequests.add(this.api.getBackdropDetails(ref.id).subscribe({
-        next: (details) => {
-          if (this.entry()?.id === entry.id && details.contentId === ref.id && details.type === 'MOVIE') {
-            this.setBackdrop(details.backdropPath);
-          }
-        },
-        error: () => { /* The record and its poster are available without a backdrop. */ },
-      }));
-      return;
-    }
-    if (ref.id) {
-      this.auxiliaryRequests.add(this.api.getPage(ref.id).subscribe({
-        next: (page) => {
-          if (this.entry()?.id === entry.id) this.setBackdrop(page.details.backdropPath);
-        },
-        error: () => { /* Keep the poster when the backdrop is unavailable. */ },
-      }));
-    }
-  }
-
-  private setBackdrop(path: string | null): void {
-    if (!path) return;
-    this.backdrop.set(tmdbImageUrl(path, 'w1280'));
   }
 
   private localDate(date: Date): string {

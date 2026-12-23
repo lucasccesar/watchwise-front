@@ -115,7 +115,8 @@ describe('Settings account changes and image preview', () => {
 });
 
 const previewUsers = Array.from({ length: 10 }, (_, index) => ({
-  id: String(index), username: 'user' + index, name: null, profilePicture: null,
+  id: String(index), username: 'user' + index, name: 'User ' + index, profilePicture: null,
+  createdAt: '2026-01-02T10:00:00Z',
 }));
 
 function openSettings(total: number) {
@@ -147,14 +148,14 @@ function openSettings(total: number) {
 }
 
 describe('Settings consolidated read', () => {
-  it('opens Settings with one HTTP request and uses undated previews', () => {
+  it('opens Settings with one HTTP request and preserves dates in both previews', () => {
     const { component, get } = openSettings(10);
 
     expect(get.mock.calls.map(([url]) => url)).toEqual(['/api/v1/users/me/settings']);
     expect(component['followRequests']()).toHaveLength(10);
-    expect(component['followRequests']()[0]).toMatchObject({ createdAt: null, description: null, isProfilePublic: null });
+    expect(component['followRequests']()[0]).toMatchObject({ createdAt: '2026-01-02T10:00:00Z', description: null, isProfilePublic: null });
     expect(component['blockedUsers']()).toHaveLength(10);
-    expect(component['blockedUsers']()[0].createdAt).toBeFalsy();
+    expect(component['blockedUsers']()[0].createdAt).toBe('2026-01-02T10:00:00Z');
     expect(component['blockedUsersHasNext']()).toBe(false);
     expect(component['followRequestsHasNext']()).toBe(false);
   });

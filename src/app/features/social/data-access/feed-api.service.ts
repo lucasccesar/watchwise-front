@@ -1,9 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import type { ViewerFollowStatus } from '../../content/data-access/content-api.service';
 import { HomeContentCard, HomeSocialActivity } from '../../home/data-access/home-api.service';
 
 export interface FeedActivity extends HomeSocialActivity {
+  seriesTitle?: string | null;
+  user: HomeSocialActivity['user'] & { viewerFollowStatus?: ViewerFollowStatus };
   top5Type?: 'MOVIE' | 'SERIES' | null;
   score?: number | null;
   comment?: string | null;
@@ -21,7 +24,7 @@ export interface FeedCommentPreview {
   containsSpoiler?: boolean;
   createdAt?: string | null;
   updatedAt?: string | null;
-  user: { id?: string; username?: string | null; name?: string | null; profilePicture?: string | null };
+  user: { id?: string; viewerFollowStatus?: ViewerFollowStatus; username?: string | null; name?: string | null; profilePicture?: string | null };
 }
 
 export interface FeedPage {
@@ -37,6 +40,7 @@ export interface FeedPage {
     name: string;
     profilePicture: string | null;
     isProfilePublic: boolean | null;
+    viewerFollowStatus?: ViewerFollowStatus;
   }>;
 }
 

@@ -47,6 +47,19 @@ const click = { stopPropagation: () => undefined } as MouseEvent;
 const submit = { preventDefault: () => undefined } as Event;
 
 describe('SocialActionsMenuComponent', () => {
+  it.each([['ACCEPTED', 'following'], ['NONE', 'not-following'], ['PENDING', 'pending']] as const)(
+    'initializes %s from the author without a profile lookup', (status, expected) => {
+      const { component, getUser, injector } = openMenu();
+      component.author = { ...component.author, viewerFollowStatus: status };
+
+      component['toggleMenu'](click);
+
+      expect(getUser).not.toHaveBeenCalled();
+      expect(component['followState']()).toBe(expected);
+      injector.destroy();
+    },
+  );
+
   it('shares pending and completed lookups, reflects follow writes, and clears the session cache', () => {
     const { component, create, injector, pending, getUser, setFollow } = openMenu();
     const second = create();

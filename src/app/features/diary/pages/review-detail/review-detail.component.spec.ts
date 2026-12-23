@@ -14,7 +14,7 @@ import { DiaryReviewDetailComponent } from './review-detail.component';
 const movieId = '101c38de-ebe1-4799-a35a-d689a3abdbaa';
 const detailsUrl = `/api/v1/contents/${movieId}/details`;
 const legacyUrl = `/api/v1/contents/${movieId}/page`;
-const viewerBackdrop = 'https://image.tmdb.org/t/p/w1280/viewer.svg';
+const entryBackdrop = 'https://image.tmdb.org/t/p/w1280/author.svg';
 const review = {
   id: 'own',
   userId: 'viewer',
@@ -35,7 +35,8 @@ function openReview(firstId: string, responses: Record<string, unknown> = {}, in
     own: review,
     other: { ...review, id: 'other', userId: 'author' },
     noText: { ...review, id: 'noText', comment: null, card: { ...review.card, backdropPath: null } },
-    episode: { ...review, id: 'episode', content: { type: 'EPISODE', seriesTmdbId: '42' } },
+    episode: { ...review, id: 'episode', seriesTitle: 'Série pai',
+      content: { type: 'EPISODE', seriesTmdbId: '42' }, card: { ...review.card, backdropPath: '/episode-parent.svg' } },
   };
   const get = vi.fn((url: string, options?: { params?: HttpParams }) => {
     if (Object.hasOwn(responses, url)) {
@@ -81,16 +82,13 @@ describe('Operações concorrentes na resenha', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('cancels the old backdrop when the same component opens a different entry', () => {
-    const stalePage = new Subject<{ details: { backdropPath: string } }>();
-    const { component, paramMap } = openReview('own', {
-      '/api/v1/diary/own': of({ ...review, content: { id: movieId, type: 'SEASON' } }),
-      [legacyUrl]: stalePage,
-    });
+  it('cancels the previous diary entry when navigating to another one', () => {
+    const stale = new Subject<typeof review>();
+    const { component, paramMap } = openReview('episode', { '/api/v1/diary/episode': stale });
     paramMap.next(convertToParamMap({ entryId: 'other' }));
-    expect(stalePage.observed).toBe(false);
-    stalePage.next({ details: { backdropPath: '/old.svg' } });
-    expect(component['backdrop']()).toBe(viewerBackdrop);
+    expect(stale.observed).toBe(false);
+    stale.next({ ...review, card: { ...review.card, backdropPath: '/old.svg' } });
+    expect(component['backdrop']()).toBe(entryBackdrop);
   });
 });
 
@@ -167,16 +165,16 @@ describe('Paginação de comentários em review', () => {
 
 describe('Fundo de review e registro de filme', () => {
   it.each([['own', false], ['own', true], ['other', false]] as const)(
-    'monta o fundo para %s (navegação interna: %s) sem buscar a página completa', (id, internal) => {
+    'monta o fundo para %s (navegação interna: %s) a partir do próprio registro', (id, internal) => {
       const { component, get, profile, post } = openReview(id, {}, internal);
       expect(get.mock.calls.map(([url]) => url)).toEqual([
-        `/api/v1/diary/${id}`, detailsUrl, `/api/v1/diary/${id}/comments`,
+        `/api/v1/diary/${id}`, `/api/v1/diary/${id}/comments`,
       ]);
       expect(post).not.toHaveBeenCalled();
       expect(component['status']()).toBe('ready');
       expect(component['contentTitle']()).toBe('Um filme');
       expect(component['posterUrl']()).toContain('/poster.svg');
-      expect(component['backdrop']()).toBe(viewerBackdrop);
+      expect(component['backdrop']()).toBe(entryBackdrop);
       expect(component['comments']()).toEqual([comment]);
       expect(component['entry']()).toMatchObject({ id, likedByMe: true, likesCount: 2, comment: 'Uma review' });
       if (id === 'other') expect(profile.getUser).toHaveBeenCalledExactlyOnceWith('author');
@@ -185,27 +183,15 @@ describe('Fundo de review e registro de filme', () => {
   );
 
   it.each([null, undefined, '   '])('mantém o pôster sem fundo próprio (%s)', (backdropPath) => {
-    const { component, get } = openReview('noText', { [detailsUrl]: of({ ...movieDetails, backdropPath }) });
-    expect(get).toHaveBeenCalledWith(detailsUrl);
+    const { component, get } = openReview('noText', { '/api/v1/diary/noText': of({
+      ...review, id: 'noText', comment: null, card: { ...review.card, backdropPath },
+    }) });
+    expect(get).not.toHaveBeenCalledWith(detailsUrl);
     expect(get).not.toHaveBeenCalledWith(legacyUrl);
     expect(component['backdrop']()).toBeNull();
     expect(component['posterUrl']()).toContain('/poster.svg');
     expect(component['entry']()?.comment).toBeNull();
     expect(component['comments']()).toEqual([comment]);
-  });
-
-  it('não usa o fundo de outra mídia', () => {
-    const { component } = openReview('own', { [detailsUrl]: of({ ...movieDetails, contentId: 'wrong' }) });
-    expect(component['backdrop']()).toBeNull();
-  });
-
-  it('mantém o registro e os comentários quando a leitura do fundo falha', () => {
-    const failure = throwError(() => new HttpErrorResponse({ status: 503 }));
-    const { component, get } = openReview('own', { [detailsUrl]: failure });
-    expect(get).not.toHaveBeenCalledWith(legacyUrl);
-    expect(component['status']()).toBe('ready');
-    expect(component['comments']()).toEqual([comment]);
-    expect(component['backdrop']()).toBeNull();
   });
 
   it.each([401, 403, 404])('interrompe o carregamento após HTTP %d do registro', (status) => {
@@ -219,30 +205,12 @@ describe('Fundo de review e registro de filme', () => {
     expect(component['status']()).toBe('error');
   });
 
-  it('não aplica o fundo atrasado do registro anterior', () => {
-    const pending = new Subject();
-    const { component, paramMap } = openReview('own', { [detailsUrl]: pending });
-    paramMap.next(convertToParamMap({ entryId: 'episode' }));
-    pending.next(movieDetails);
-    expect(component['backdrop']()).toContain('/series.svg');
-  });
-
-  it('ignora o detalhe do pai recebido após abrir um registro de filme', () => {
-    const pending = new Subject();
-    const { component, paramMap } = openReview('episode', { [seriesDetailsUrl]: pending });
-    paramMap.next(convertToParamMap({ entryId: 'own' }));
-    pending.next(seriesDetails);
-    expect(component['contentTitle']()).toBe('Um filme');
-    expect(component['backdrop']()).toBe(viewerBackdrop);
-  });
-
-  it('preserva a referência e lê título e fundo do pai pelo detalhe resumido', () => {
+  it('uses the episode parent title and backdrop without another content request', () => {
     const { component, get, post } = openReview('episode');
-    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/contents/reference', { type: 'SERIES', tmdbId: '42' });
-    expect(get).toHaveBeenCalledWith(seriesDetailsUrl);
-    expect(get).not.toHaveBeenCalledWith('/api/v1/contents/series/page');
-    expect(get).not.toHaveBeenCalledWith(detailsUrl);
-    expect(component['contentTitle']()).toBe('Série');
-    expect(component['backdrop']()).toContain('/series.svg');
+
+    expect(get.mock.calls.map(([url]) => url)).toEqual(['/api/v1/diary/episode', '/api/v1/diary/episode/comments']);
+    expect(post).not.toHaveBeenCalled();
+    expect(component['contentTitle']()).toBe('Série pai');
+    expect(component['backdrop']()).toContain('/episode-parent.svg');
   });
 });

@@ -46,6 +46,7 @@ export interface DiaryRecord {
     title: string | null;
     posterPath: string | null;
     backdropPath?: string | null;
+    stillPath?: string | null;
     customPosterUrl: string | null;
     releaseDate: string | null;
     releaseYear: number | null;
@@ -314,6 +315,7 @@ export class DiaryApiService {
       size: number;
       type?: DiaryContentType;
       hasReview?: boolean;
+      theaterOnly?: boolean;
       sortBy?: DiarySortBy;
       seriesTmdbId?: string;
       score?: number;
@@ -335,6 +337,7 @@ export class DiaryApiService {
       size: number;
       type?: DiaryContentType;
       hasReview?: boolean;
+      theaterOnly?: boolean;
       sortBy?: DiarySortBy;
       seriesTmdbId?: string;
       score?: number;
@@ -351,6 +354,7 @@ export class DiaryApiService {
       .set('sortBy', options.sortBy ?? 'NEWEST')
       .set('includeCompletions', includeCompletions);
     if (options.type) params = params.set('type', options.type);
+    if (options.theaterOnly) params = params.set('theaterOnly', true);
     if (options.hasReview !== undefined) params = params.set('hasReview', options.hasReview);
     if (options.seriesTmdbId) params = params.set('seriesTmdbId', options.seriesTmdbId);
     if (options.score !== undefined) params = params.set('score', options.score);

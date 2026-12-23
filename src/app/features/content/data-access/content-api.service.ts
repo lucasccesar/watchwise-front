@@ -412,19 +412,17 @@ export interface ContentPage {
   sections: { seasons: unknown[]; episodes: unknown[]; recentEpisodes: unknown[] };
 }
 
+export type ViewerFollowStatus = 'NONE' | 'PENDING' | 'ACCEPTED' | 'SELF';
+
 export interface UserPreview {
+  viewerFollowStatus?: ViewerFollowStatus;
   id: string;
   username: string;
   name: string;
   profilePicture: string | null;
 }
 
-export interface PublicUserPreview {
-  id: string;
-  username: string;
-  name: string;
-  profilePicture: string | null;
-}
+export type PublicUserPreview = UserPreview;
 
 export type FollowingUser = PublicUserPreview;
 
@@ -432,6 +430,7 @@ export type FollowingPage = ContentPageResult<FollowingUser>;
 
 export interface DiaryEntryRecord {
   id: string;
+  seriesTitle?: string | null;
   comment: string | null;
   score: number | null;
   watchedDate: string | null;
@@ -456,6 +455,7 @@ export interface DiaryEntryRecord {
   card?: {
     title: string | null;
     posterPath: string | null;
+    backdropPath?: string | null;
     customPosterUrl: string | null;
     releaseDate: string | null;
     releaseYear: number | null;

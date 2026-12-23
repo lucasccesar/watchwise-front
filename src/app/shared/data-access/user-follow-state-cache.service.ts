@@ -1,8 +1,9 @@
+import type { ViewerFollowStatus } from '../../features/content/data-access/content-api.service';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, Subject, defer, finalize, map, of, shareReplay, takeUntil, tap } from 'rxjs';
 import { ProfileApiService } from '../../features/profile/data-access/profile-api.service';
 
-export type CachedFollowState = 'following' | 'not-following';
+export type CachedFollowState = 'following' | 'not-following' | 'pending';
 
 @Injectable({ providedIn: 'root' })
 export class UserFollowStateCacheService {
@@ -15,10 +16,15 @@ export class UserFollowStateCacheService {
     return this.states().get(userId) ?? null;
   }
 
-  getFollowState(userId: string): Observable<CachedFollowState> {
+  getFollowState(userId: string, preview?: ViewerFollowStatus): Observable<CachedFollowState> {
     return defer(() => {
       const cached = this.peek(userId);
       if (cached) return of(cached);
+      if (preview) {
+        const state = preview === 'ACCEPTED' ? 'following' : preview === 'PENDING' ? 'pending' : 'not-following';
+        this.setFollowState(userId, state);
+        return of<CachedFollowState>(state);
+      }
       const pending = this.inflight.get(userId);
       if (pending) return pending;
 

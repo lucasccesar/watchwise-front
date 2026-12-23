@@ -104,7 +104,7 @@ describe('Profile overview header', () => {
     header.next(visible);
     expect(profileApi.getSummary).toHaveBeenCalledWith('viewer', 'MOVIE');
     expect(diaryApi.getDiaryPage).toHaveBeenCalledWith('viewer', { page: 1, size: 6, type: 'MOVIE', sortBy: 'NEWEST' });
-    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledWith('viewer', 1, 1);
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
     expect(state.followState()).toBe('SELF');
     expect(page['last30DayMinutes']()).toBe(31);
   });
@@ -117,7 +117,7 @@ describe('Profile overview header', () => {
     expect(profileApi.getHeader).toHaveBeenCalledTimes(1);
     expect(profileApi.getSummary).toHaveBeenLastCalledWith('viewer', 'EPISODE');
     expect(diaryApi.getDiaryPage).toHaveBeenLastCalledWith('viewer', { page: 1, size: 30, type: 'EPISODE', sortBy: 'NEWEST' });
-    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledOnce();
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
     expect(page['last30DayMinutes']()).toBe(47);
   });
 
@@ -196,9 +196,9 @@ describe('Profile overview header', () => {
     expect(page['profileOverviewLoading']()).toBe(false);
   });
 
-  it('uses the summary backdrop before requesting a fallback', () => {
+  it('uses the summary backdrop without requesting reviews', () => {
     const { open, state, profileApi, diaryApi } = createProfilePage({
-      recentReviews: [{ id: 'recent', card: { backdropPath: '/summary.jpg' } }],
+      heroBackdropPath: '/summary.jpg',
     });
     profileApi.getHeader.mockReturnValue(of(visible));
 

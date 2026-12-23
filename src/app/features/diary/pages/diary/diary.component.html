@@ -123,6 +123,7 @@
             </div>
           }
         </div>
+          <button type="button" class="diary-filter-button diary-theater-filter-button" [class.diary-filter-button-active]="theaterOnly()" [attr.aria-pressed]="theaterOnly()" (click)="toggleTheaterFilter()" data-ww-select-trigger><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2h20v-2a3 3 0 0 1 0-6V7H2v2Zm11 0v1m0 2v1m0 2v1"/></svg>{{ copy.watchedInTheaters }}</button>
         </div>
         <button type="button" class="diary-collapse-button" [attr.aria-label]="grouped() ? copy.ungroupDays : copy.groupByDay" [attr.title]="grouped() ? copy.ungroupDays : copy.groupByDay" [attr.aria-pressed]="!grouped()" (click)="toggleGrouping()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="grouped() ? 'M4 12h16M12 3v7m-4-4 4 4 4-4M12 21v-7m-4 4 4-4 4 4' : 'M4 12h16M12 10V3m-4 4 4-4 4 4M12 14v7m-4-4 4 4 4-4'" /></svg></button>
       </div>

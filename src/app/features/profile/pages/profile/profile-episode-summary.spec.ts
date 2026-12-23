@@ -31,6 +31,7 @@ function createProfilePage(summary: Record<string, unknown>, section: keyof type
     getUserReviewsPage: vi.fn().mockReturnValue(of({ content: [] })),
     getAllDiaryEntries: vi.fn().mockReturnValue(of([])),
   };
+  const contentApi = { getSeasonEpisodes: vi.fn(() => of([])) };
   const profileApi = { getSummary: vi.fn().mockReturnValue(of(summary)) };
   const paramMap = convertToParamMap({});
   const queryParamMap = convertToParamMap({ mode: 'EPISODE' });
@@ -49,7 +50,7 @@ function createProfilePage(summary: Record<string, unknown>, section: keyof type
     { provide: WatchlistApiService, useValue: {} },
     { provide: PicksApiService, useValue: {} },
     { provide: SearchApiService, useValue: {} },
-    { provide: ContentApiService, useValue: {} },
+    { provide: ContentApiService, useValue: contentApi },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: ConfirmationDialogService, useValue: {} },
     ProfileShellState,
@@ -60,7 +61,7 @@ function createProfilePage(summary: Record<string, unknown>, section: keyof type
   if (section === 'profile') {
     state.setResolved({ id: 'viewer', username: 'viewer', name: 'Viewer' }, 'SELF', 'ready');
   }
-  return { page, diaryApi, profileApi };
+  return { page, diaryApi, profileApi, contentApi };
 }
 
 describe('Profile episode summary', () => {
@@ -74,6 +75,19 @@ describe('Profile episode summary', () => {
       { seasonNumber: 1, episodeNumber: 1, score: 8, averageScore: 6, ratingCount: 1 },
     ],
   };
+
+  it('uses the summary backdrop and the diary card still without auxiliary reads', () => {
+    const { page, diaryApi, contentApi } = createProfilePage({ heroBackdropPath: '/profile.jpg', recentReviews: [] });
+    const entry = { id: 'episode', content: { seriesTmdbId: '1399', seasonNumber: 1, episodeNumber: 2 },
+      card: { stillPath: '/episode.jpg', backdropPath: '/series.jpg' } };
+    diaryApi.getDiaryPage.mockReturnValueOnce(of({ content: [entry] }));
+    page.loadSection('viewer');
+
+    expect(page.profileHeroBackdrop()).toBe('/profile.jpg');
+    expect(page.episodeStill(page.recentEpisodeEntries()[0])).toBe('https://image.tmdb.org/t/p/w780/episode.jpg');
+    expect(contentApi.getSeasonEpisodes).not.toHaveBeenCalled();
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
+  });
 
   it('caches linked episode cells, sparse coordinates and per-season averages for the selected rating mode', () => {
     const { page } = createProfilePage({}, 'episode-ratings-map-show');

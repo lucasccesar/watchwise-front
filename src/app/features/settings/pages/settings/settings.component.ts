@@ -566,7 +566,7 @@ export class SettingsComponent {
 
     const privacy = settings.privacy;
     this.followRequests.set(privacy.pendingFollowRequests.map(item => ({
-      ...item, description: null, isProfilePublic: null, createdAt: null,
+      ...item, description: null, isProfilePublic: null, createdAt: item.createdAt ?? null,
     })));
     this.followRequestCount.set(privacy.pendingFollowRequestsCount);
     this.followRequestsPage.set(0);
@@ -575,7 +575,7 @@ export class SettingsComponent {
 
     this.blockedUsers.set(privacy.blockedUsers.map(item => ({
       user: { ...item, description: null, isProfilePublic: null, createdAt: null },
-      createdAt: '',
+      createdAt: item.createdAt ?? '',
     })));
     this.blockedUserCount.set(privacy.blockedUsersCount);
     this.blockedUsersPage.set(0);

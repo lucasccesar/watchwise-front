@@ -1,6 +1,8 @@
+import type { ViewerFollowStatus } from '../../../features/content/data-access/content-api.service';
+import { profileMessages } from '../../i18n/catalogs/profile.messages';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, HostListener, Input, Output, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
-import { UserFollowStateCacheService } from '../../data-access/user-follow-state-cache.service';
+import { UserFollowStateCacheService, type CachedFollowState } from '../../data-access/user-follow-state-cache.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthSessionService } from '../../../core/session/session.service';
 import { ProfileApiService } from '../../../features/profile/data-access/profile-api.service';
@@ -12,6 +14,7 @@ import { ToastNotificationsService } from '../toast-notifications/toast-notifica
 
 export interface SocialActionMenuUser {
   id: string;
+  viewerFollowStatus?: ViewerFollowStatus;
   username?: string | null;
   name?: string | null;
 }
@@ -23,7 +26,7 @@ export interface SocialActionMenuEvent {
   userId: string;
 }
 
-type FollowState = 'loading' | 'following' | 'not-following' | 'error';
+type FollowState = CachedFollowState | 'loading' | 'error';
 type PendingUserAction = 'unfollow' | 'block';
 type ReportAction = 'comment' | 'review' | 'user';
 
@@ -79,7 +82,7 @@ export class SocialActionsMenuComponent {
 
   protected get isOwnAuthor(): boolean {
     const viewerId = this.session.user()?.id;
-    return !this.author?.id || this.author.id === viewerId;
+    return !this.author?.id || this.author.id === viewerId || this.author.viewerFollowStatus === 'SELF';
   }
 
   protected followState(): FollowState | null {
@@ -93,12 +96,14 @@ export class SocialActionsMenuComponent {
     const state = this.followState();
     if (state === 'loading') return this.copy.commentFollowLoading;
     if (state === 'error') return this.copy.commentFollowUnavailable;
+    if (state === 'pending') return profileMessages.followPending;
     const template = state === 'following' ? this.copy.unfollowUser : this.copy.followCommentUser;
     return template.replace('{user}', this.authorName);
   }
 
   protected get userActionBusy(): boolean {
-    return this.busy() || !this.author?.id || this.followState() === 'loading' || this.followState() === 'error';
+    const state = this.followState();
+    return this.busy() || !this.author?.id || state === 'loading' || state === 'error' || state === 'pending';
   }
 
   protected get confirmationTitle(): string {
@@ -288,11 +293,11 @@ export class SocialActionsMenuComponent {
 
   private ensureFollowState(): void {
     const userId = this.author?.id;
-    if (!userId || userId === this.session.user()?.id || this.followState() === 'loading') return;
+    if (!userId || this.isOwnAuthor || this.followState() === 'loading') return;
     if (this.followStateCache.peek(userId)) return;
     const lookup = { userId, status: 'loading' } as const;
     this.followLookup.set(lookup);
-    this.followStateCache.getFollowState(userId).pipe(
+    this.followStateCache.getFollowState(userId, this.author.viewerFollowStatus).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.followLookup.update(current => current === lookup ? null : current)),
     ).subscribe({

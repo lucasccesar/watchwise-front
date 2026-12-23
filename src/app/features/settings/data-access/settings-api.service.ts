@@ -28,6 +28,7 @@ export interface SettingsPage<T> {
 }
 
 export interface SettingsConnectionPreview {
+  createdAt?: string | null;
   id: string;
   username: string;
   name: string | null;

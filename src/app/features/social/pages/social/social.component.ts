@@ -1,3 +1,4 @@
+import { profileMessages } from '../../../../shared/i18n/catalogs/profile.messages';
 import { UserFollowStateCacheService } from '../../../../shared/data-access/user-follow-state-cache.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
@@ -32,7 +33,7 @@ type SocialStatus = 'loading' | 'ready' | 'error';
 type SocialCommentResponse = ContentComment | PicksCommentPreview;
 type SocialReportKind = 'review' | 'user' | 'comment';
 type SocialActionSubject = FeedActivity | FeedCommentPreview;
-type CommentFollowState = 'LOADING' | 'FOLLOWING' | 'NOT_FOLLOWING' | 'ERROR';
+type CommentFollowState = 'LOADING' | 'FOLLOWING' | 'NOT_FOLLOWING' | 'PENDING' | 'ERROR';
 
 interface SocialReportTarget {
   kind: SocialReportKind;
@@ -225,7 +226,7 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   protected activitySubtitle(activity: FeedActivity): string {
     const card = this.cardForActivity(activity);
-    if (activity.content?.type === 'EPISODE') {
+    if (activity.content?.type === 'EPISODE' || (activity.content?.type === 'SEASON' && activity.seriesTitle)) {
       const parts = [activity.seriesTitle || (card?.type === 'SERIES' ? card.title : null), activity.content.seasonNumber !== null ? `T${activity.content.seasonNumber}` : null,
         activity.content.episodeNumber !== null ? `E${activity.content.episodeNumber}` : null].filter(Boolean);
       return parts.join(' · ') || this.activityVerb(activity);
@@ -343,7 +344,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     this.activeActivityMenu.set(null);
     const opening = this.activeCommentMenu() !== comment.id;
     this.activeCommentMenu.set(opening ? comment.id : null);
-    if (opening && !this.isOwnComment(comment)) this.ensureCommentFollowState(comment.user.id);
+    if (opening && !this.isOwnComment(comment)) this.ensureCommentFollowState(comment.user);
   }
 
   protected commentMenuOpen(commentId: string): boolean {
@@ -352,20 +353,21 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   protected isOwnComment(comment: FeedCommentPreview): boolean {
     const userId = comment.user.id;
-    return !!userId && userId === this.viewer()?.id;
+    return comment.user.viewerFollowStatus === 'SELF' || (!!userId && userId === this.viewer()?.id);
   }
 
   protected commentFollowState(comment: FeedCommentPreview): CommentFollowState | null {
     const userId = comment.user.id;
     if (!userId) return null;
     const cached = this.followStateCache.peek(userId);
-    if (cached) return cached === 'following' ? 'FOLLOWING' : 'NOT_FOLLOWING';
+    if (cached) return cached === 'pending' ? 'PENDING' : cached === 'following' ? 'FOLLOWING' : 'NOT_FOLLOWING';
     return this.commentFollowLookups().get(userId) ?? null;
   }
 
   protected commentFollowActionLabel(comment: FeedCommentPreview): string {
     const state = this.commentFollowState(comment);
     if (state === 'LOADING') return this.copy.commentFollowLoading;
+    if (state === 'PENDING') return profileMessages.followPending;
     if (state === 'ERROR' || !comment.user.id) return this.copy.commentFollowUnavailable;
     const template = state === 'FOLLOWING' ? this.copy.unfollowUser : this.copy.followCommentUser;
     return this.userActionLabel(template, comment);
@@ -373,7 +375,7 @@ export class SocialComponent implements OnInit, OnDestroy {
 
   protected isCommentUserActionBusy(comment: FeedCommentPreview): boolean {
     const state = this.commentFollowState(comment);
-    return !comment.user.id || state === 'LOADING' || this.busyUserActionIds().has(comment.user.id);
+    return !comment.user.id || state === 'LOADING' || state === 'PENDING' || this.busyUserActionIds().has(comment.user.id);
   }
 
   protected toggleFollowCommentAuthor(comment: FeedCommentPreview, event: MouseEvent): void {
@@ -383,7 +385,7 @@ export class SocialComponent implements OnInit, OnDestroy {
     const state = this.commentFollowState(comment);
     if (!userId || this.isCommentUserActionBusy(comment) || state === 'LOADING') return;
     if (state === 'ERROR' || state === null) {
-      this.ensureCommentFollowState(userId);
+      this.ensureCommentFollowState(comment.user);
       return;
     }
     if (state === 'FOLLOWING') {
@@ -927,10 +929,11 @@ export class SocialComponent implements OnInit, OnDestroy {
     this.reportBlockUser.set(false);
   }
 
-  private ensureCommentFollowState(userId: string | undefined): void {
+  private ensureCommentFollowState(author: FeedCommentPreview['user']): void {
+    const userId = author.id;
     if (!userId || this.followStateCache.peek(userId) || this.commentFollowLookups().get(userId) === 'LOADING') return;
     this.commentFollowLookups.update(current => new Map(current).set(userId, 'LOADING'));
-    this.followStateCache.getFollowState(userId).pipe(
+    this.followStateCache.getFollowState(userId, author.viewerFollowStatus).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.commentFollowLookups.update(current => {
         if (current.get(userId) !== 'LOADING') return current;
@@ -1047,12 +1050,7 @@ export class SocialComponent implements OnInit, OnDestroy {
       containsSpoiler: comment.containsSpoiler,
       createdAt: comment.createdAt,
       updatedAt: 'updatedAt' in comment ? comment.updatedAt : null,
-      user: {
-        id: comment.user.id,
-        username: comment.user.username,
-        name: comment.user.name,
-        profilePicture: comment.user.profilePicture,
-      },
+      user: { ...comment.user },
     };
   }
 

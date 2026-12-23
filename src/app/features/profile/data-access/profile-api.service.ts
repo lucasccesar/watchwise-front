@@ -138,6 +138,7 @@ export interface RatingCount {
 }
 
 export interface ProfileSummary {
+  heroBackdropPath?: string | null;
   watchTime: {
     totalMinutesWatched: number;
     minutesWatchedLast30Days: number;

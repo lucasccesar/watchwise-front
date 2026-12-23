@@ -319,21 +319,16 @@ describe('Overview backdrop requests', () => {
     injector.destroy();
   });
 
-  it('uses one review per profile as a fallback and keeps its response across mode changes', () => {
-    const { page, diaryApi, pending, open, injector } = createPage('profile');
-    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledExactlyOnceWith('alice', 1, 1);
-    const reviews = pending[0];
-
+  it('uses the backdrop of the active summary without loading profile reviews', () => {
+    const { page, diaryApi, profileApi, open, injector } = createPage('profile');
+    profileApi.getSummary.mockReturnValueOnce(of({ recentReviews: [], recentActivity: [], top5: [],
+      heroBackdropPath: '/alice.jpg' }));
     page.chooseMode('EPISODE');
-    page.chooseMode('MOVIE');
-    reviews.next({ content: [{ id: 'review', content: { type: 'MOVIE' }, card: { backdropPath: '/alice.jpg' } }] });
     expect(page.profileHeroBackdrop()).toBe('/alice.jpg');
-    expect(diaryApi.getUserReviewsPage).toHaveBeenCalledOnce();
 
     open('bob');
-    expect(page.profileHeroBackdrop()).toBeUndefined();
-    expect(diaryApi.getUserReviewsPage).toHaveBeenLastCalledWith('bob', 1, 1);
-    expect(reviews.observed).toBe(false);
+    expect(page.profileHeroBackdrop()).toBeNull();
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
     injector.destroy();
   });
 });

@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectionStrategy, Component, ViewEncapsulation, ElementRef, QueryList, ViewChild, ViewChildren, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
-import { firstValueFrom, forkJoin, of, Subject, Subscription, switchMap, timer } from 'rxjs';
+import { firstValueFrom, of, Subject, Subscription, switchMap, timer } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DiaryRecord } from '../../../diary/data-access/diary-api.service';
@@ -128,11 +128,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
   protected readonly recentReviewLikeBusyIds = signal<ReadonlySet<string>>(new Set());
 
   private overviewUserId: string | null = null;
-  private backdropRequested = false;
-  private backdropRequest?: Subscription;
-  private readonly latestMovieReviewBackdropPath = signal<string | null | undefined>(undefined);
-
-  protected readonly episodeStillPaths = signal<Record<string, string>>({});
 
   protected readonly summarySlide = signal(0);
 
@@ -176,7 +171,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
 
   private profileOverviewRequest?: Subscription;
 
-  private episodeStillsRequest?: Subscription;
 
   @ViewChild('summaryGrid') private summaryGrid?: ElementRef<HTMLElement>;
 
@@ -373,8 +367,8 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     const profile = this.profile();
     if (!profile) return undefined;
     if (profile.banner) return profile.banner;
-    return this.summary()?.recentReviews?.find(review => review.card?.backdropPath)?.card?.backdropPath
-      ?? this.latestMovieReviewBackdropPath();
+    const summary = this.summary();
+    return summary ? summary.heroBackdropPath ?? null : undefined;
   });
 
   protected readonly shareModel = computed<ShareCardModel>(() => {
@@ -1277,8 +1271,7 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
   }
 
   protected episodeStill(entry: DiaryRecord): string | null {
-    const key = this.episodeKey(entry);
-    return this.imageUrl((key ? this.episodeStillPaths()[key] : null) || entry.card?.backdropPath || entry.seriesPosterPath || entry.card?.posterPath, 'w780');
+    return this.imageUrl(entry.card?.stillPath || entry.card?.backdropPath || entry.seriesPosterPath || entry.card?.posterPath, 'w780');
   }
 
   protected profileGenrePercentage(count: number, items: readonly { count: number }[]): string {
@@ -1387,7 +1380,7 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
         this.summary.set(summary);
         this.topFive.set(this.resolveTopFive(summary.top5 ?? []));
         this.profileOverviewLoading.set(false);
-        this.loadOverviewBackdrop(userId);
+        this.shell.overviewBackdrop.set(this.profileHeroBackdrop());
       },
       error: (error: unknown) => {
         if (!isCurrent()) return;
@@ -1412,31 +1405,8 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
         .subscribe((recentEpisodes) => {
           if (!isCurrent()) return;
           this.recentEpisodeEntries.set(recentEpisodes?.content ?? []);
-          this.loadEpisodeStillPaths(recentEpisodes?.content ?? []);
         }));
     }
-  }
-
-  private loadOverviewBackdrop(userId: string): void {
-    const path = this.profileHeroBackdrop();
-    this.shell.overviewBackdrop.set(path);
-    if (path !== undefined) {
-      if (!this.profile()?.banner) this.latestMovieReviewBackdropPath.set(path);
-      return;
-    }
-    if (this.backdropRequested) return;
-
-    this.backdropRequested = true;
-    this.backdropRequest = this.diaryApi.getUserReviewsPage(userId, 1, 1).pipe(
-      catchError(() => of(null)),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(reviews => {
-      if (this.overviewUserId !== userId || this.profile()?.id !== userId || this.status() !== 'ready') return;
-      if (this.latestMovieReviewBackdropPath() === undefined) {
-        this.latestMovieReviewBackdropPath.set(reviews?.content[0]?.card?.backdropPath ?? null);
-      }
-      this.shell.overviewBackdrop.set(this.profileHeroBackdrop());
-    });
   }
 
   private profileShareVariantFor(
@@ -1494,45 +1464,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     return `${source} ${entry.averageScore.toFixed(1)}`;
   }
 
-  private loadEpisodeStillPaths(entries: readonly DiaryRecord[]): void {
-    this.episodeStillsRequest?.unsubscribe();
-    const isCurrent = this.captureProfileContext();
-    const latestEpisodes = entries.slice(0, 4);
-    const seasons = new Map<string, { seriesTmdbId: string; seasonNumber: number }>();
-    for (const entry of latestEpisodes) {
-      const { seriesTmdbId, seasonNumber } = entry.content;
-      if (!seriesTmdbId || seasonNumber === null) continue;
-      seasons.set(`${seriesTmdbId}:${seasonNumber}`, { seriesTmdbId, seasonNumber });
-    }
-    if (!seasons.size) return;
-    const requests = [...seasons.entries()].map(([key, season]) => this.contentApi
-      .getSeasonEpisodes(season.seriesTmdbId, season.seasonNumber)
-      .pipe(map((episodes) => [key, episodes] as const), catchError(() => of([key, []] as const))));
-    this.episodeStillsRequest = forkJoin(requests)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((seasonEpisodes) => {
-        if (!isCurrent() || this.mode() !== 'EPISODE') return;
-        const paths: Record<string, string> = {};
-        for (const entry of latestEpisodes) {
-          const episodeKey = this.episodeKey(entry);
-          const { seriesTmdbId, seasonNumber, episodeNumber } = entry.content;
-          if (!episodeKey || !seriesTmdbId || seasonNumber === null || episodeNumber === null) continue;
-          const seasonKey = `${seriesTmdbId}:${seasonNumber}`;
-          const episodes = seasonEpisodes.find(([key]) => key === seasonKey)?.[1] ?? [];
-          const stillPath = episodes.find((episode) => episode.episodeNumber === episodeNumber)?.stillUrl;
-          if (stillPath) paths[episodeKey] = stillPath;
-        }
-        this.episodeStillPaths.set(paths);
-      });
-  }
-
-  private episodeKey(entry: DiaryRecord): string | null {
-    const { seriesTmdbId, seasonNumber, episodeNumber } = entry.content;
-    return seriesTmdbId && seasonNumber !== null && episodeNumber !== null
-      ? `${seriesTmdbId}:${seasonNumber}:${episodeNumber}`
-      : null;
-  }
-
   protected override resetSectionNavigation(): void {
     this.topFiveEditorOpen.set(false);
     this.topFiveEditorItems.set([]);
@@ -1559,20 +1490,15 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
   protected resetSectionData(): void {
     this.profileOverviewRequest?.unsubscribe();
     this.profileShareVariants.set({});
-    this.episodeStillsRequest?.unsubscribe();
     this.summary.set(null);
     if (this.profile()?.id !== this.overviewUserId || this.status() !== 'ready') {
-      this.backdropRequest?.unsubscribe();
-      this.backdropRequested = false;
       this.overviewUserId = null;
-      this.latestMovieReviewBackdropPath.set(undefined);
       this.shell.overviewBackdrop.set(undefined);
       this.profileShareReviews.set([]);
     }
     this.recentMovieEntries.set([]);
     this.recentEpisodeEntries.set([]);
     this.recentReviewLikeBusyIds.set(new Set());
-    this.episodeStillPaths.set({});
     this.topFive.set([]);
     this.resetWatchActions();
     this.shareReviewDialogModel.set(null);
@@ -1580,7 +1506,6 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
   override ngOnDestroy(): void {
     super.ngOnDestroy();
     this.profileOverviewRequest?.unsubscribe();
-    this.episodeStillsRequest?.unsubscribe();
     this.profileGenreLabelChanges?.unsubscribe();
     this.profileGenreLabelObserver?.disconnect();
     this.shell.openOverviewShare = undefined;

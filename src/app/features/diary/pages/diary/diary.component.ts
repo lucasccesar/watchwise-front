@@ -255,7 +255,7 @@ export class DiaryComponent implements OnDestroy {
       const maximum = Math.max(minimum, Math.min(10, readViewPage(query.get('scoreTo') ?? '10')));
       const dateFrom = this.queryDate(query.get('from'));
       const dateTo = this.queryDate(query.get('to'));
-      const theater = this.isReviewsPage && query.get('theater') === 'true';
+      const theater = query.get('theater') === 'true';
       const normalizedQuery = JSON.stringify([page, type, sort, minimum, maximum, dateFrom, dateTo, theater]);
       if (lastQuery === normalizedQuery) return;
       const initialized = lastQuery !== null;
@@ -1299,16 +1299,17 @@ export class DiaryComponent implements OnDestroy {
         seasons: 'SEASON',
         episodes: 'EPISODE',
       } as const)[typeFilter],
+      theaterOnly: this.theaterOnly(),
       dateFrom: this.dateFrom() || undefined,
       dateTo: this.dateTo() || undefined,
       scoreFrom: this.ratingApplied() ? this.ratingMin() : undefined,
       scoreTo: this.ratingApplied() ? this.ratingMax() : undefined,
       sortBy: ({ newest: 'NEWEST', oldest: 'OLDEST', highest: 'RATING_DESC', lowest: 'RATING_ASC' } as const)[this.sortOrder()],
     };
-    const reviewFilters = { ...filters, theaterOnly: this.theaterOnly() };
+
     const readPage = (page: number): Observable<DiaryTimelinePage> => {
       if (this.isReviewsPage) {
-        return this.diaryApi.getReviewsPage(userId, page, this.reviewsPageSize, reviewFilters).pipe(map((response) => ({
+        return this.diaryApi.getReviewsPage(userId, page, this.reviewsPageSize, filters).pipe(map((response) => ({
           ...response,
           content: response.content.map((entry) => ({ kind: 'PERSISTED_ENTRY' as const, entry })),
         })));
@@ -1349,7 +1350,7 @@ export class DiaryComponent implements OnDestroy {
       to: this.dateTo() || null,
       scoreFrom: this.ratingMin() === 1 ? null : this.ratingMin(),
       scoreTo: this.ratingMax() === 10 ? null : this.ratingMax(),
-      theater: this.isReviewsPage && this.theaterOnly() ? 'true' : null,
+      theater: this.theaterOnly() ? 'true' : null,
     }, true);
   }
 
