@@ -2,10 +2,10 @@ import { Directive, computed, inject, signal } from '@angular/core';
 import { forkJoin, Observable, of, switchMap } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DiaryApiService, DiaryRecord } from '../../diary/data-access/diary-api.service';
+import { DiaryApiService } from '../../diary/data-access/diary-api.service';
 import { ContentApiService, type ContentViewerState } from '../../content/data-access/content-api.service';
 import { ConfirmationDialogService } from '../../../shared/components/confirmation-dialog/confirmation-dialog.service';
-import { ProfileContentCard } from '../data-access/profile-api.service';
+import type { ProfileContentCard, ProfileDiaryPreview } from '../data-access/profile-api.service';
 import { trendingMessages } from '../../../shared/i18n/catalogs/trending.messages';
 import { movieMessages } from '../../content/i18n/movie.messages';
 import { WatchLogSubmission } from '../../../shared/components/watch-log-dialog/watch-log-dialog.component';
@@ -37,8 +37,8 @@ export type ProfileRatingDialogTarget = ProfileActionContent & { viewerState: Pr
 export type ProfileShareReviewRecord = {
   id: string;
   source?: 'DIARY' | 'CONTENT_REVIEW' | null;
-  content: DiaryRecord['content'];
-  card: (NonNullable<DiaryRecord['card']> & { viewerState?: ProfileContentCard['viewerState'] }) | null;
+  content: NonNullable<ProfileDiaryPreview['content']>;
+  card: Pick<ProfileContentCard, 'title' | 'posterPath' | 'backdropPath' | 'customPosterUrl' | 'releaseYear' | 'viewerState'> | null;
   comment: string | null;
   score: number | null;
   watchNumber: number | null;

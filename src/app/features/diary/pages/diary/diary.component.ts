@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readViewOption, readViewPage, writeViewQuery } from '../../../../shared/utils/view-query-state';
-import { forkJoin, Observable, of, Subscription } from 'rxjs';
+import { forkJoin, from, mergeMap, Observable, of, Subscription, toArray } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
@@ -1206,7 +1206,10 @@ export class DiaryComponent implements OnDestroy {
     });
     if (!confirmed || this.diaryActionPending()) return;
     this.diaryActionPending.set(true);
-    this.actionRequests.add(forkJoin(records.map(record => this.contentApi.deleteDiaryEntry(record.id))).subscribe({
+    this.actionRequests.add(from(records).pipe(
+      mergeMap(record => this.contentApi.deleteDiaryEntry(record.id), 4),
+      toArray(),
+    ).subscribe({
       next: () => {
         this.diaryActionPending.set(false);
         this.toasts.success(this.copy.removeHistorySuccess);

@@ -152,7 +152,7 @@ describe('Settings consolidated read', () => {
 
     expect(get.mock.calls.map(([url]) => url)).toEqual(['/api/v1/users/me/settings']);
     expect(component['followRequests']()).toHaveLength(10);
-    expect(component['followRequests']()[0].createdAt).toBeNull();
+    expect(component['followRequests']()[0]).toMatchObject({ createdAt: null, description: null, isProfilePublic: null });
     expect(component['blockedUsers']()).toHaveLength(10);
     expect(component['blockedUsers']()[0].createdAt).toBeFalsy();
     expect(component['blockedUsersHasNext']()).toBe(false);

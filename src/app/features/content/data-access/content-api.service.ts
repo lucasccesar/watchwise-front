@@ -608,6 +608,10 @@ export class ContentApiService {
     );
   }
 
+  deleteCustomPoster(contentId: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/users/me/content-posters/${encodeURIComponent(contentId)}`);
+  }
+
   getSeriesSeasons(seriesTmdbId: string): Observable<ContentSeasonSelection[]> {
     return this.http.get<ContentSeasonSelection[]>(`/api/v1/contents/selection/series/${encodeURIComponent(seriesTmdbId)}/seasons`);
   }

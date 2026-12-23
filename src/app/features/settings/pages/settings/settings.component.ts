@@ -565,7 +565,9 @@ export class SettingsComponent {
     this.session.updateUser({ ...current, ...sessionUser });
 
     const privacy = settings.privacy;
-    this.followRequests.set(privacy.pendingFollowRequests.map(item => ({ ...item, createdAt: null })));
+    this.followRequests.set(privacy.pendingFollowRequests.map(item => ({
+      ...item, description: null, isProfilePublic: null, createdAt: null,
+    })));
     this.followRequestCount.set(privacy.pendingFollowRequestsCount);
     this.followRequestsPage.set(0);
     this.followRequestsHasNext.set(privacy.pendingFollowRequestsCount > privacy.pendingFollowRequests.length);

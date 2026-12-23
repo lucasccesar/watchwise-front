@@ -14,3 +14,14 @@ describe('Content selection GET contracts', () => {
     ]);
   });
 });
+
+it('deletes the authenticated viewer’s custom poster by encoded content id', () => {
+  const remove = vi.fn().mockReturnValue(of(undefined));
+  const service = new ContentApiService({ delete: remove } as never);
+  service.deleteCustomPoster('c-1').subscribe();
+  service.deleteCustomPoster('movie/id').subscribe();
+  expect(remove.mock.calls).toEqual([
+    ['/api/v1/users/me/content-posters/c-1'],
+    ['/api/v1/users/me/content-posters/movie%2Fid'],
+  ]);
+});

@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -22,7 +22,7 @@ function diary(reviews = false) {
     getReviewsPage: vi.fn(() => of(emptyPage)),
     getDiaryTimelinePage: vi.fn(() => of(timelinePage())),
   };
-  const contentApi = { createBulkSeriesDiaryEntry: vi.fn() };
+  const contentApi = { createBulkSeriesDiaryEntry: vi.fn(), deleteDiaryEntry: vi.fn() };
   const injector = Injector.create({ providers: [
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     ConfirmationDialogService,
@@ -33,7 +33,7 @@ function diary(reviews = false) {
     { provide: Router, useValue: navigation },
   ] });
   const page = runInInjectionContext(injector, () => new DiaryComponent()) as any;
-  return { page, api, contentApi, navigation };
+  return { page, api, contentApi, navigation, confirmation: injector.get(ConfirmationDialogService) };
 }
 const input = (value: string) => ({ target: { value } }) as unknown as Event;
 const records = [
@@ -50,6 +50,35 @@ function timelinePage(...items: typeof records) {
 }
 
 describe('Diary control state', () => {
+  it('runs up to four history deletes concurrently and refreshes once after all seven finish', async () => {
+    const { page, api, contentApi, confirmation } = diary();
+    vi.spyOn(confirmation, 'requestConfirmation').mockResolvedValue(true);
+    const requests = Array.from({ length: 7 }, () => new Subject<void>());
+    const sourceEntries = requests.map((request, index) => {
+      contentApi.deleteDiaryEntry.mockReturnValueOnce(request);
+      return { id: 'entry-' + index, reviewSource: 'DIARY' };
+    });
+    api.getDiaryTimelinePage.mockClear();
+
+    await page.removeHistory({ derivedCompletion: true, sourceEntries });
+    expect(contentApi.deleteDiaryEntry).toHaveBeenCalledTimes(4);
+    expect(requests.filter(request => request.observed)).toHaveLength(4);
+    expect(page.diaryActionPending()).toBe(true);
+
+    for (const request of requests) {
+      expect(request.observed).toBe(true);
+      expect(api.getDiaryTimelinePage).not.toHaveBeenCalled();
+      request.next();
+      request.complete();
+      expect(requests.filter(other => other.observed).length).toBeLessThanOrEqual(4);
+    }
+
+    expect(contentApi.deleteDiaryEntry.mock.calls.map(([id]) => id)).toEqual(sourceEntries.map(entry => entry.id));
+    expect(api.getDiaryTimelinePage).toHaveBeenCalledOnce();
+    expect(page.diaryActionPending()).toBe(false);
+  });
+
+
   afterEach(() => vi.useRealTimers());
   it('waits for the committed history URL and ignores its unsupported theater filter', () => {
     const { page, api, navigation } = diary();
