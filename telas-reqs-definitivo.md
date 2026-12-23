@@ -9,6 +9,19 @@ Este documento descreve as requisições necessárias para montar as telas
 **Social/Feed**, **Notifications**, **Person**, **Games**, **Games Ranking**, **Settings** e **Content Detail** e substitui, para essas telas, as informações
 incompletas de `docs/context/telas-reqs.md`.
 
+## Renovação de sessão e repetição de escritas
+
+Se `GET /users/me/session` retornar `401`, a restauração tenta `POST /auth/refresh`.
+A API atual retorna `200` com `SessionIdentityDTO` e o Angular usa esse corpo para atualizar a sessão.
+Para compatibilidade com versões anteriores da API, o Angular consulta a identidade novamente
+se a renovação for bem-sucedida e vier sem corpo.
+
+O cliente envia `Idempotency-Key` em `POST /diary`, `POST /lists/{listId}/items`,
+`POST /lists/{listId}/items/bulk`, `POST /picks-templates/{templateId}/picks`, `POST /reports`
+e na publicação de comentários em conteúdo, diário, listas, Picks e templates de Picks.
+Quando a resposta é incerta, repetir a mesma operação com o mesmo payload reutiliza a chave.
+Uma nova publicação após sucesso recebe outra chave.
+
 # Settings
 
 ## Tela
@@ -39,7 +52,7 @@ Não é necessário carregar `GET /users/me` ou estatísticas de diário/gênero
 
 Seguidores/seguindo contam apenas relações aceitas. As duas prévias têm no máximo dez usuários,
 ordenados por `createdAt DESC, id DESC`; os totais cobrem o conjunto completo. Cada prévia expõe apenas
-`id`, `username`, `name` e `profilePicture`. Para perfil público, pendências são sempre zero e lista
+`id`, `username`, `name`, `profilePicture` e `createdAt`. Para perfil público, pendências são sempre zero e lista
 vazia, sem consulta de pendências. Senha/hash, role, tokens e dados de sessão não fazem parte da resposta.
 O serviço carrega o usuário uma vez e faz consultas limitadas com contagens no banco, sem TMDB,
 estatísticas de perfil ou carregar coleções inteiras para cortá-las em memória.
@@ -102,10 +115,10 @@ O painel aceita arquivos de exportação ZIP e arquivos avulsos de lista ou Watc
 | Consultar o resultado paginado | `GET /imports/{importId}/result` |
 | Cancelar ou tentar novamente | `POST /imports/{importId}/cancel` ou `POST /imports/{importId}/retry` |
 
-O painel já usa essas rotas sob `/api/v1`. A cópia `docs/openapi.yaml` deste repositório
-antecede a fila `review-items`. O `ImportController` e `docs/context/openapi.yaml` da API
-documentam a fila e o estado de revisão. A importação de listas externas pertence a esta
-seção de Configurações. A criação manual de listas usa seu próprio fluxo.
+O painel usa essas rotas sob `/api/v1`. Em `preview` e `result`, a primeira requisição envia
+`page=1` e `ImportPreviewDTO.page` na resposta começa em 1. A API aceita `0` como alias da
+primeira página. A importação de listas externas pertence a esta seção de Configurações.
+A criação manual de listas usa seu próprio fluxo.
 
 ## Contrato vigente de modelos de leitura (Task 11)
 
@@ -118,10 +131,14 @@ batch continua disponível para compatibilidade; não é requisito dos novos flu
   `recentlyWatched[].card` e `socialActivities[].card`. O calendário mensal completo continua
   disponível por `GET /users/me/calendar`.
 - **Profile:** `GET /users/{userId}/summary?type=...` e `GET /users/{userId}/top5/{type}` entregam
-  cards opcionais nos itens visuais. O poster customizado usa o dono do perfil. A linha permanece
-  quando o card é `PARTIAL` ou `UNAVAILABLE`.
+  cards opcionais nos itens visuais. O banner usa `heroBackdropPath` do resumo, e os cards de
+  episódios usam `stillPath`. O poster customizado usa o dono do perfil. A linha permanece quando
+  o card é `PARTIAL` ou `UNAVAILABLE`.
 - **Diary History/Reviews/Review:** `GET /users/{userId}/diary` e `GET /diary/{id}` entregam o card
   junto dos campos sociais, texto, score, spoilers e companions. O card não substitui os campos sociais.
+  No detalhe da review, o banner usa `card.backdropPath` e o título da série usa `seriesTitle`.
+- **Social:** usar `viewerFollowStatus` do preview do usuário para exibir a relação do viewer,
+  incluindo solicitações pendentes. Usar `seriesTitle` da atividade para identificar a série pai.
 - **Month/Year/All Time:** os rankings retornam cards aditivos; Month também retorna
   `topLongestMovieCards` e preserva `topLongestMovies` como referência legada.
 - **Watchlist:** `GET /users/{userId}/watchlist/view` é o modelo visual. Filtra `type`/`genre`, deriva
@@ -329,10 +346,8 @@ pessoa e `targetPreview` para texto, score, capa de template ou card de conteúd
 interface deve agrupar as linhas por data usando `createdAt`; `updatedAt` representa a atualização
 de agregados sociais e pode ser usado para o texto relativo da atividade.
 
-O fundo do banner usa `GET /users/me/summary/latest-watched-backdrop`. A leitura é
-independente da lista e retorna apenas `latestWatchedBackdropPath`. O valor nulo
-seleciona a imagem padrão. A lista de notificações determina o estado de
-carregamento dos cartões.
+O fundo do banner usa `backdropPath` da primeira página de `GET /notifications/view`.
+O valor nulo seleciona a imagem padrão.
 
 ## Contrato visual por tipo
 
@@ -366,9 +381,11 @@ A aba All omite `isRead`, Unread usa `isRead=false` e Read usa `isRead=true`.
 3. Carregar mais páginas somente quando `hasNext=true`; não concatenar resultados de filtros
    diferentes.
 4. Marcar uma notificação como lida com `PATCH /notifications/{notificationId}/read`.
-5. Pedidos de follow usam `latestActor.id` nas rotas existentes de aceitar ou rejeitar; a tela não
-   deve inferir o usuário pelo texto da mensagem.
-6. Atualizar o contador do cabeçalho a partir de `unreadNotifications`, sem fazer uma segunda
+5. Marcar todas como lidas com `PATCH /notifications/read-all`, que retorna `updatedCount` e
+   `unreadNotifications`.
+6. Pedidos de follow usam `latestActor.id` nas rotas de aceitar ou rejeitar. A decisão também
+   marca a notificação como lida no servidor.
+7. Atualizar o contador do cabeçalho a partir de `unreadNotifications`, sem fazer uma segunda
    chamada de contagem.
 
 ## Estados visuais e limites
@@ -870,6 +887,8 @@ Este endpoint não aceita `page`, `size`, `sortBy` ou `year`. `dateFrom` e
 GET /users/{userId}/diary?includeCompletions=true&type=<type>&dateFrom=<YYYY-MM-DD>&dateTo=<YYYY-MM-DD>&hasReview=false&seriesTmdbId=<seriesTmdbId>&scoreFrom=<1-10>&scoreTo=<1-10>&sortBy=NEWEST&page=1&size=20
 ```
 
+O parâmetro `size` aceita de 1 a 100 itens, com padrão 20 quando omitido.
+
 `content` é uma única timeline paginada com dois tipos de item. A API combina e
 ordena eventos assistidos e conclusões derivadas antes de selecionar a página:
 `includeCompletions=true` é o padrão da tela; `false` preserva o formato legado
@@ -894,13 +913,16 @@ Os filtros aceitos pela tela são:
 - `dateFrom` e `dateTo`: intervalo inclusivo;
 - `scoreFrom` e `scoreTo`: faixa inclusiva de nota entre 1 e 10;
 - `sortBy`: `NEWEST`, `OLDEST`, `RATING_DESC` ou `RATING_ASC`;
+- `theaterOnly=true`: inclui somente entradas marcadas como assistidas no cinema. A tela mantém
+  `includeCompletions=true` e usa os cards da própria resposta;
 - `hasReview=false`: mantém apenas entradas sem texto de review.
 
 O parâmetro `score` também existe para nota exata, mas não deve ser enviado
 junto com `scoreFrom` ou `scoreTo`. `year` permanece disponível por
 compatibilidade no backend, mas é desnecessário para esta tela.
 
-Aplicar exatamente os mesmos filtros em `daily-summary` e nesta listagem. O
+Aplicar os filtros em comum de `daily-summary` e desta listagem. `theaterOnly` é enviado na
+listagem e omitido de `daily-summary`. O
 resumo diário não deve ser calculado a partir apenas dos itens da página atual.
 
 ### 5. Cards visuais da página
@@ -971,6 +993,8 @@ reviews da página atual.
 ```http
 GET /users/{userId}/reviews?page=1&size=15&sortBy=NEWEST
 ```
+
+O parâmetro `size` aceita de 1 a 100 itens, com padrão 20 quando omitido.
 
 A tela envia os filtros ativos de tipo, intervalo de data, faixa de nota e
 sessão de cinema. A API seleciona somente registros com texto elegível,
@@ -1350,13 +1374,12 @@ Após sucesso, atualizar o cabeçalho e os blocos que dependem da visibilidade.
 Somente quando a tela oferecer edição do próprio usuário:
 
 ```http
-POST /users/me/top5/{type}
-PATCH /users/me/top5/{type}/{top5EntryId}
-DELETE /users/me/top5/{type}/{top5EntryId}
+PUT /users/me/top5/{type}
 ```
 
-Após qualquer alteração, recarregar o Top 5 da aba correspondente. O card é
-recalculado pelo endpoint e não depende de um batch client-side.
+Enviar `items` na ordem final para `MOVIE` ou `SERIES`. Cada item contém `tmdbId` e aceita
+`customPosterUrl` no formato `https://image.tmdb.org/t/p/w342/...` ou `null` para preservar
+o pôster existente. Usar a lista retornada para atualizar o Top 5 da aba correspondente.
 
 ### Abrir o detalhe de um conteúdo
 
@@ -1808,7 +1831,10 @@ idempotente.
 ## Requisição principal comum
 
 ```http
-GET /contents/{contentId}/page
+GET /contents/by-tmdb/movie/{tmdbId}/page
+GET /contents/by-tmdb/series/{tmdbId}/page
+GET /contents/by-tmdb/series/{seriesTmdbId}/seasons/{seasonNumber}/page
+GET /contents/by-tmdb/series/{seriesTmdbId}/seasons/{seasonNumber}/episodes/{episodeNumber}/page
 ```
 
 A chamada é autenticada e substitui, para o carregamento inicial da tela:
@@ -1906,9 +1932,8 @@ DELETE /comments/{commentId}
 
 ### Leitura
 
-1. Criar `MOVIE` em `/contents/reference` se ainda não houver `contentId`.
-2. Chamar `GET /contents/{contentId}/page`.
-3. Renderizar `details`, `metadata`, `stats`, `viewerState`, reviews e
+1. Chamar `GET /contents/by-tmdb/movie/{tmdbId}/page`.
+2. Renderizar `details`, `metadata`, `stats`, `viewerState`, reviews e
    comentários com as requisições comuns acima.
 
 ### Marcar como visto, avaliar ou revisar
@@ -1976,9 +2001,8 @@ Body opcional do dropped:
 
 ### Leitura
 
-1. Criar `SERIES` em `/contents/reference` se necessário.
-2. Chamar `GET /contents/{contentId}/page`.
-3. Usar `sections.seasons` para a grade de temporadas e
+1. Chamar `GET /contents/by-tmdb/series/{tmdbId}/page`.
+2. Usar `sections.seasons` para a grade de temporadas e
    `sections.recentEpisodes` para os episódios recentes. Não chamar detalhes
    ou stats individualmente para esses cards.
 
@@ -2010,6 +2034,10 @@ DELETE /diary/{diaryEntryId}
 DELETE /diary/series/{seriesTmdbId}
 ```
 
+Para remover o histórico completo de uma temporada, usar `DELETE /diary/series/{seriesTmdbId}/seasons/{seasonNumber}`.
+Na remoção de várias entradas selecionadas do Histórico, enviar `DELETE /diary/bulk` com `{ ids }`
+em lotes de até 100.
+
 ### Lista, watchlist e dropped
 
 Usar o mesmo fluxo de Movie, trocando o tipo e a rota:
@@ -2028,9 +2056,8 @@ DELETE /users/me/dropped/SERIES/{tmdbId}
 
 ### Leitura
 
-1. Criar a referência composta `SEASON` se necessário.
-2. Chamar `GET /contents/{contentId}/page`.
-3. Renderizar `sections.episodes`. Cada card já traz poster/still, runtime,
+1. Chamar `GET /contents/by-tmdb/series/{seriesTmdbId}/seasons/{seasonNumber}/page`.
+2. Renderizar `sections.episodes`. Cada card já traz poster/still, runtime,
    stats e estado do viewer. `sections.seasons` somente existe quando a série
    pai já está referenciada.
 
@@ -2074,9 +2101,8 @@ DELETE /lists/{listId}/items/{itemId}
 
 ### Leitura
 
-1. Criar a referência composta `EPISODE` se necessário.
-2. Chamar `GET /contents/{contentId}/page`.
-3. Renderizar o detalhe raiz, `metadata.presentationPosterPath`,
+1. Chamar `GET /contents/by-tmdb/series/{seriesTmdbId}/seasons/{seasonNumber}/episodes/{episodeNumber}/page`.
+2. Renderizar o detalhe raiz, `metadata.presentationPosterPath`,
    `metadata.presentationCrew` e `navigation.previousEpisode`/
    `navigation.nextEpisode` quando existirem.
 
@@ -2133,8 +2159,8 @@ mostrar essas ações somente para Movie e Series.
 ## Ordem recomendada de carregamento
 
 1. Validar a sessão autenticada.
-2. Se necessário, criar a referência mínima e guardar o `contentId`.
-3. Disparar `GET /contents/{contentId}/page`.
+2. Disparar a leitura `GET /contents/by-tmdb/.../page` do tipo correspondente.
+3. Usar `contentId` quando existir e criar uma referência somente para uma escrita que exige esse ID.
 4. Renderizar o cabeçalho e as informações de `details`, `metadata`, `stats` e
    `viewerState`.
 5. Renderizar as seções e a navegação já enriquecidas pelo backend.
@@ -2568,6 +2594,11 @@ backend. O fade usado no protótipo é somente apresentação do cliente e não 
 - Alterar itens, somente para o dono: `POST`/`PATCH`/`DELETE /lists/{listId}/items...`;
 - Editar ou excluir a lista, somente para o dono: `PATCH`/`DELETE /lists/{listId}`.
 
+Remover vários itens com `DELETE /lists/{listId}/items/bulk` e `{ itemIds }`, em lotes de até 100.
+Para remover um conteúdo de uma lista a partir de Trending, enviar
+`DELETE /lists/{listId}/items/by-content/{contentId}`. Para retirar filme ou série da Watchlist nessa
+tela, usar `DELETE /users/me/watchlist/{type}/by-tmdb/{tmdbId}`.
+
 - `400`: UUID, tipo, filtro, ordenação, página, tamanho ou combinação inválida;
 - `401`: usuário não autenticado;
 - `403`: lista FOLLOWERS sem seguimento aceito, lista PRIVATE de outro usuário, nested list não
@@ -2705,9 +2736,10 @@ os Picks do viewer e os templates criados por ele.
 
 ## Explore templates
 
-Usar `GET /picks-templates?origin={origin}&name={name}&sort={sort}&page={page}&size={size}` para
-explorar templates. `origin` e `name` são filtros opcionais; `sort` aceita `POPULAR_WEEK`,
-`MOST_PICKED` ou `RECENT`. Renderizar os metadados de paginação e os previews com criador/avatar,
+Carregar `GET /picks/explore/view` com `origin` e `name` opcionais. A resposta entrega
+`popularWeek`, `mostPicked`, `recent` e `myTotals`. A paginação de uma seção usa
+`GET /picks-templates` com os mesmos filtros e `sort=POPULAR_WEEK|MOST_PICKED|RECENT`.
+Renderizar os metadados de paginação e os previews com criador/avatar,
 origem, capa, contagens de Picks/categorias/likes/comentários, estado de like do viewer e quantidade
 e ID do Pick mais recente do viewer. `POPULAR_WEEK` considera somente atividade positiva nos últimos
 sete dias e pode retornar menos resultados que o tamanho solicitado.
@@ -2775,9 +2807,9 @@ opção.
 ### Tela e publicação
 
 O wizard de resposta usa o template estrutural já criado e mantém as respostas no estado local até o
-envio final. Não existe draft persistido. Ler a configuração com
-`GET /picks-templates/{templateId}` e buscar previews das opções persistidas ou resultados de
-categorias `OPEN` sob demanda com
+envio final. Não existe draft persistido. Ler a configuração e as primeiras páginas de opções fixas
+com `GET /picks-templates/{templateId}/view?include=options`. Paginar as opções persistidas e buscar
+resultados de categorias `OPEN` sob demanda com
 `GET /picks-templates/{templateId}/categories/{categoryId}/options/view`.
 
 Ao publicar, enviar as seleções escolhidas e a visibilidade em uma única chamada:
@@ -2841,9 +2873,9 @@ disponíveis como contratos referenciais; para a interface, usar as rotas `/view
 
 ### Dados da tela
 
-Carregar o template atual com `GET /picks-templates/{templateId}`. Esse contrato permanece
-estrutural: entrega o cabeçalho, categorias e opções raw, sem hidratar metadata visual de cada opção.
-Para as seções de Picks, usar em paralelo:
+Carregar `GET /picks-templates/{templateId}/view` para obter o cabeçalho, categorias com
+`optionsPage` quando aplicável, a primeira página de `myPicks`, `communityPicks` e `comments`.
+Para paginar as seções de Picks, usar:
 
 ```http
 GET /picks-templates/{templateId}/my-picks/view?page=1&size=10
@@ -2856,8 +2888,8 @@ página e já entregam usuário, visibilidade, progresso, contagens sociais e at
 visuais por Pick. Não fazer paginação local nem chamar `/contents/details?ids=...` para hidratar os
 cards.
 
-Likes e comentários continuam sendo carregados por suas rotas sociais próprias do template ou do
-Pick. Um Pick privado, ou um Pick `FOLLOWERS` sem relação `ACCEPTED`, não aparece na listagem e
+Ações sociais e a paginação de comentários usam as rotas do template ou do Pick.
+Um Pick privado, ou um Pick `FOLLOWERS` sem relação `ACCEPTED`, não aparece na listagem e
 retorna `403` quando acessado diretamente pelo detalhe visual.
 
 ## Templates próprios
@@ -2882,8 +2914,8 @@ parâmetros `page`/`size` de `/options`. A resposta mantém a página e seus met
 um preview básico de conteúdo ou pessoa. Conteúdo de contexto de pessoa também recebe card básico.
 `PARTIAL` e `UNAVAILABLE` permanecem na lista com os IDs de origem preservados. Essa leitura aplica
 `MAX_OPTION_VIEW_PAGE_SIZE=20`; a rota raw `/options` continua disponível sem esse teto visual e
-mantém sua paginação e semântica próprias. O detalhe do template não carrega metadata visual das
-opções.
+mantém sua paginação e semântica próprias. A primeira página visual das opções fixas já vem no
+detalhe consolidado do template.
 
 O campo `id` do wrapper pode ser `null` para resultados de busca `OPEN`, pois esses alvos ainda não
 possuem uma opção persistida. Para opções `FIXED` persistidas, `id` identifica a opção da categoria.
@@ -2892,17 +2924,15 @@ possuem uma opção persistida. Para opções `FIXED` persistidas, `id` identifi
 
 ### Template Detail
 
-1. Carregar `GET /picks-templates/{templateId}` para o cabeçalho e as categorias estruturais.
-2. Em paralelo, carregar a primeira página de `my-picks/view` e `picks/view`.
-3. Renderizar o cabeçalho e as categorias sem esperar pelos Picks.
-4. Renderizar cada Pick usando os previews já entregues pelo backend.
-5. Carregar comentários do template e dos Picks somente quando suas seções forem abertas.
+1. Carregar `GET /picks-templates/{templateId}/view`.
+2. Renderizar o cabeçalho, categorias, Picks e comentários do template com o retorno.
+3. Usar as rotas de cada seção ao pedir páginas adicionais ou mudar a ordenação.
 
 ### Answer Template
 
-1. Carregar `GET /picks-templates/{templateId}`.
-2. Renderizar imediatamente as categorias `OPEN` e `FIXED` com seus metadados.
-3. Buscar opções visuais `FIXED` com `options/view` e resultados `OPEN` somente quando necessário.
+1. Carregar `GET /picks-templates/{templateId}/view?include=options`.
+2. Renderizar as categorias `OPEN` e `FIXED`, com a primeira página visual das opções fixas.
+3. Buscar páginas adicionais de opções `FIXED` e resultados `OPEN` com `options/view`.
 4. Manter seleções e visibilidade no estado local até o publish.
 5. Publicar uma única vez com `POST /picks-templates/{templateId}/picks`.
 
