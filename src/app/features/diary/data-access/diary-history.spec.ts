@@ -3,6 +3,14 @@ import { Observable, of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DiaryApiService } from './diary-api.service';
 
+describe('DiaryApiService pagination', () => {
+  it.each(['getEpisodeDiaryEntriesForSeries', 'getAllReviews'])(
+    'does not expose the unused full-history reader %s', (method) => {
+      expect(DiaryApiService.prototype).not.toHaveProperty(method);
+    },
+  );
+});
+
 describe('Complete Diary reads', () => {
   it('retrieves history after the 1000th record and preserves the review filter on every page', () => {
     const first = Array.from({ length: 1000 }, (_, id) => ({ id: String(id) }));

@@ -240,20 +240,6 @@ export class DiaryApiService {
     return readAllPages(page => this.getDiaryPage(userId, { page, size: 1000, hasReview, sortBy: 'NEWEST' }));
   }
 
-  getEpisodeDiaryEntriesForSeries(userId: string, seriesTmdbId: string): Observable<DiaryRecord[]> {
-    return readAllPages(page => this.getDiaryPage(userId, {
-      page,
-      size: 1000,
-      type: 'EPISODE',
-      seriesTmdbId,
-      sortBy: 'NEWEST',
-    }));
-  }
-
-  getAllReviews(userId: string): Observable<DiaryRecord[]> {
-    return readAllPages(page => this.getReviewsPage(userId, page, 1000));
-  }
-
   getReviewsSummary(userId: string): Observable<DiaryReviewsSummary> {
     return this.http.get<DiaryReviewsSummary>(
       `/api/v1/users/${encodeURIComponent(userId)}/summary/diary-reviews`,
