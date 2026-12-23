@@ -500,12 +500,15 @@ export class ListDetailComponent implements OnDestroy {
     if (!item || !reference || !this.canToggleUserList(list, item) || this.busyListId() !== null) return;
 
     const removing = list.containsContent === true;
+    const contentId = list.contentItemId?.trim() ? null : item.card?.contentId;
     const request = removing
-      ? resolvePickerItemId(list, () => this.findListItem(list.id, item)).pipe(
-          switchMap((itemId) => itemId
-            ? this.api.removeItem(list.id, itemId)
-            : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
-        )
+      ? contentId
+        ? this.contentApi.removeListItemByContent(list.id, contentId)
+        : resolvePickerItemId(list, () => this.findListItem(list.id, item)).pipe(
+            switchMap((itemId) => itemId
+              ? this.api.removeItem(list.id, itemId)
+              : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
+          )
       : this.api.addItem(list.id, reference);
 
     this.busyListId.set(list.id);
@@ -773,16 +776,7 @@ export class ListDetailComponent implements OnDestroy {
         : this.contentApi.addSeriesToWatchlist(card.tmdbId);
     }
 
-    const referenceRequest = card.type === 'MOVIE'
-      ? this.contentApi.createMovieReference(card.tmdbId)
-      : this.contentApi.createSeriesReference(card.tmdbId);
-    return referenceRequest.pipe(switchMap((reference) => card.type === 'MOVIE'
-      ? this.contentApi.getPage(reference.id).pipe(switchMap((page) => page.viewerState.watchlistEntryId
-          ? this.contentApi.removeFromWatchlist(page.viewerState.watchlistEntryId)
-          : throwError(() => new Error('A API não retornou o registro da watchlist.'))))
-      : this.contentApi.getSeriesPage(reference.id).pipe(switchMap((page) => page.viewerState.watchlistEntryId
-          ? this.contentApi.removeSeriesFromWatchlist(page.viewerState.watchlistEntryId)
-          : throwError(() => new Error('A API não retornou o registro da watchlist.'))))));
+    return this.contentApi.removeFromWatchlistByTmdb(card.type, card.tmdbId);
   }
 
   private loadUserLists(pageNumber: number): void {

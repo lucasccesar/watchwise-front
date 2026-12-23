@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, Subscription, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -52,11 +52,11 @@ function read(component: TrendingComponent) {
   };
 }
 
-function createTrending(api: TrendingApiService, session: AuthSessionService, router: Router) {
+function createTrending(api: TrendingApiService, session: AuthSessionService, router: Router, contentApi = {} as ContentApiService) {
   const injector = Injector.create({ providers: [
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
   ] });
-  return runInInjectionContext(injector, () => new TrendingComponent(api, {} as ContentApiService, session, router, { queryParamMap: of(convertToParamMap({})) } as ActivatedRoute));
+  return runInInjectionContext(injector, () => new TrendingComponent(api, contentApi, session, router, { queryParamMap: of(convertToParamMap({})) } as ActivatedRoute));
 }
 
 describe('TrendingComponent', () => {
@@ -87,7 +87,7 @@ describe('TrendingComponent', () => {
     const card = movie(123);
     const list = {
       id: 'list', name: 'Watch later', visibility: 'PRIVATE',
-      containsContent: true, contentItemId: itemId, itemsCount: 5,
+      containsContent: true, contentItemId: itemId, itemsCount: 5, itemScope: null,
     } satisfies UserListPickerOption;
     const contentApi = {
       getListItems: vi.fn().mockReturnValue(of({
@@ -102,6 +102,7 @@ describe('TrendingComponent', () => {
     const toasts = { success: vi.fn(), error: vi.fn() };
     const component = Object.assign(Object.create(TrendingComponent.prototype), {
       listDialogCard: signal(card),
+      listContentId: signal(''),
       busyListId: signal(null),
       listRequests: new Subscription(),
       userLists,
@@ -120,6 +121,49 @@ describe('TrendingComponent', () => {
     expect(userLists()[0].containsContent).toBe(failRemoval);
     expect(userLists()[0].contentItemId).toBe(failRemoval ? itemId : null);
     expect(toasts.error).toHaveBeenCalledTimes(failRemoval ? 1 : 0);
+  });
+
+  it.each(['MOVIE', 'SERIES'] as const)('removes a %s from the watchlist by TMDB ID', type => {
+    const card: TrendingCard = { ...movie(550), type, viewerState: {
+      watchStatus: 'UNWATCHED', lastWatchedDate: null, myRating: null,
+      playsCount: 0, inWatchlist: true, dropped: false,
+    } };
+    const get = vi.fn(() => of({ viewerState: { watchlistEntryId: 'old-id' } }));
+    const post = vi.fn(() => of({ id: 'content-id' }));
+    const remove = vi.fn(() => of(undefined));
+    const contentApi = new ContentApiService({ get, post, delete: remove } as unknown as HttpClient);
+    const api = { getTrending: () => of({
+      ...initial, movies: type === 'MOVIE' ? [card] : [], series: type === 'SERIES' ? [card] : [],
+    }) };
+    const component = createTrending(api as unknown as TrendingApiService, {} as AuthSessionService, {} as Router, contentApi);
+    component.ngOnInit();
+
+    component['toggleCardWatchlist'](card);
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith(`/api/v1/users/me/watchlist/${type}/by-tmdb/550`);
+    expect(post).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+    expect(read(component).section(type).cards[0].viewerState?.inWatchlist).toBe(false);
+  });
+
+  it('removes a list membership by content ID when the picker has no item ID', () => {
+    const card = { ...movie(550), contentId: 'local-content' };
+    const list: UserListPickerOption = {
+      id: 'list', name: 'Watch later', visibility: 'PRIVATE', containsContent: true, itemsCount: 1, itemScope: null,
+    };
+    const get = vi.fn(() => of({ items: [], itemsHasNext: false }));
+    const remove = vi.fn(() => of(undefined));
+    const contentApi = new ContentApiService({ get, delete: remove } as unknown as HttpClient);
+    const component = createTrending({} as TrendingApiService, {} as AuthSessionService, {} as Router, contentApi);
+    component['listDialogCard'].set(card);
+    component['listContentId'].set('local-content');
+    component['userLists'].set([list]);
+
+    component['addCardToList'](list);
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('/api/v1/lists/list/items/by-content/local-content');
+    expect(get).not.toHaveBeenCalled();
+    expect(component['userLists']()[0].containsContent).toBe(false);
   });
 
   it('replaces the initial 12 cards with the expanded first page', () => {

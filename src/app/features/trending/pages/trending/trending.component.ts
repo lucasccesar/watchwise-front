@@ -330,12 +330,15 @@ export class TrendingComponent implements OnInit, OnDestroy {
     const removing = list.containsContent === true;
     if (!card || (!removing && !this.canAddToList(list)) || this.busyListId()) return;
     this.busyListId.set(list.id);
+    const contentId = list.contentItemId?.trim() ? null : this.listContentId();
     const request: Observable<unknown> = removing
-      ? resolvePickerItemId(list, () => this.findCardInList(list.id, card)).pipe(
-          switchMap((itemId) => itemId
-            ? this.contentApi.removeListItem(list.id, itemId)
-            : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
-        )
+      ? contentId
+        ? this.contentApi.removeListItemByContent(list.id, contentId)
+        : resolvePickerItemId(list, () => this.findCardInList(list.id, card)).pipe(
+            switchMap((itemId) => itemId
+              ? this.contentApi.removeListItem(list.id, itemId)
+              : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
+          )
       : card.type === 'MOVIE'
         ? this.contentApi.addMovieToList(list.id, card.tmdbId)
         : this.contentApi.addSeriesToList(list.id, card.tmdbId);
@@ -539,22 +542,7 @@ export class TrendingComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const entryIdRequest = card.type === 'MOVIE'
-      ? this.contentApi.createMovieReference(card.tmdbId).pipe(
-          switchMap((reference) => this.contentApi.getPage(reference.id)),
-          switchMap((page) => of(page.viewerState.watchlistEntryId)),
-        )
-      : this.contentApi.createSeriesReference(card.tmdbId).pipe(
-          switchMap((reference) => this.contentApi.getSeriesPage(reference.id)),
-          switchMap((page) => of(page.viewerState.watchlistEntryId)),
-        );
-    const request = entryIdRequest.pipe(
-      switchMap((entryId) => entryId
-        ? card.type === 'MOVIE'
-          ? this.contentApi.removeFromWatchlist(entryId)
-          : this.contentApi.removeSeriesFromWatchlist(entryId)
-        : throwError(() => new Error('A API não retornou o registro da watchlist.'))),
-    );
+    const request = this.contentApi.removeFromWatchlistByTmdb(card.type, card.tmdbId);
     this.runCardAction(card, request, this.copy.watchlistRemoved, () => {
       this.updateCardViewerState(card, { inWatchlist: false });
     });

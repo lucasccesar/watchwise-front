@@ -461,6 +461,13 @@ export class ListsApiService {
     return this.http.delete<void>(`/api/v1/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(itemId)}`);
   }
 
+  removeItemsBulk(listId: string, itemIds: string[]): Observable<void> {
+    return this.http.delete<void>(
+      `/api/v1/lists/${encodeURIComponent(listId)}/items/bulk`,
+      { body: { itemIds } },
+    );
+  }
+
   deleteList(listId: string): Observable<void> {
     return this.http.delete<void>(`/api/v1/lists/${encodeURIComponent(listId)}`);
   }

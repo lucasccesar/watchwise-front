@@ -813,6 +813,12 @@ export class ContentApiService {
     );
   }
 
+  removeListItemByContent(listId: string, contentId: string): Observable<void> {
+    return this.http.delete<void>(
+      `/api/v1/lists/${encodeURIComponent(listId)}/items/by-content/${encodeURIComponent(contentId)}`,
+    );
+  }
+
   createDiaryEntry(request: MovieDiaryRequest): Observable<unknown> {
     return this.http.post('/api/v1/diary', request);
   }
@@ -842,6 +848,12 @@ export class ContentApiService {
 
   addSeriesToWatchlist(tmdbId: string): Observable<{ id?: string }> {
     return this.http.post<{ id?: string }>('/api/v1/users/me/watchlist/SERIES', { tmdbId });
+  }
+
+  removeFromWatchlistByTmdb(type: 'MOVIE' | 'SERIES', tmdbId: string): Observable<void> {
+    return this.http.delete<void>(
+      `/api/v1/users/me/watchlist/${type}/by-tmdb/${encodeURIComponent(tmdbId)}`,
+    );
   }
 
   removeFromWatchlist(entryId: string): Observable<void> {

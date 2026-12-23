@@ -24,7 +24,7 @@ function setup(response: ReturnType<typeof of> | Subject<unknown> = of(ready(0))
   const getDetail = vi.fn();
   for(const page of pages) getDetail.mockReturnValueOnce(of(page));
   const api = { getEditor: vi.fn().mockReturnValue(response), getDetail,
-    updateList: vi.fn().mockReturnValue(of({})), removeItem: vi.fn().mockReturnValue(of(undefined)),
+    updateList: vi.fn().mockReturnValue(of({})), removeItem: vi.fn().mockReturnValue(of(undefined)), removeItemsBulk: vi.fn().mockReturnValue(of(undefined)),
     addItem: vi.fn(), addItemsBulk: vi.fn().mockReturnValue(of([])) };
   const router = { navigate: vi.fn() };
   const toast = {success:vi.fn(),error:vi.fn()};
@@ -98,7 +98,7 @@ describe('List editor read model', () => {
     expect(page.selectedItems()[0].imageUrl).toBe('https://cdn.example/custom.jpg');
     page.submit({preventDefault(){}});
     expect(api.updateList).toHaveBeenCalledWith('list-1',{name:'Queue',description:'Example',visibility:'PRIVATE'});
-    expect(api.removeItem).toHaveBeenCalledExactlyOnceWith('list-1','item-2');
+    expect(api.removeItemsBulk).toHaveBeenCalledExactlyOnceWith('list-1', ['item-2']);
     expect(api.addItemsBulk).toHaveBeenCalledExactlyOnceWith('list-1', [{type:'MOVIE',tmdbId:'200'}]);
   });
   it('keeps the optimized route separate from paginated detail', () => {
@@ -107,6 +107,24 @@ describe('List editor read model', () => {
     api.getEditor('list/a');
     api.getDetail('list/a',{page:2,size:30});
     expect(http.get.mock.calls.map(([url])=>url)).toEqual(['/api/v1/lists/list%2Fa/editor','/api/v1/lists/list%2Fa/view']);
+  });
+
+  it('sends four removed items in one bulk DELETE', () => {
+    const { page, api, router } = setup(of(ready(5)));
+    const remove = vi.fn(() => of(undefined));
+    const lists = new ListsApiService({ delete: remove } as unknown as HttpClient);
+    api.removeItemsBulk.mockImplementation((id, ids) => lists.removeItemsBulk(id, ids));
+    for (const id of ['item-1', 'item-2', 'item-3', 'item-4']) {
+      page.removeItem('existing-' + id);
+    }
+
+    page.submit(new Event('submit'));
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('/api/v1/lists/list-1/items/bulk', {
+      body: { itemIds: ['item-1', 'item-2', 'item-3', 'item-4'] },
+    });
+    expect(api.removeItem).not.toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/lists', 'list-1']);
   });
 
   it('sends added content in one bulk request after deleting removed items', () => {
@@ -121,7 +139,7 @@ describe('List editor read model', () => {
 
     page.submit(new Event('submit'));
 
-    expect(api.removeItem).toHaveBeenCalledExactlyOnceWith('list-1', 'item-1');
+    expect(api.removeItemsBulk).toHaveBeenCalledExactlyOnceWith('list-1', ['item-1']);
     expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/lists/list-1/items/bulk', {
       items: [
         { type: 'MOVIE', tmdbId: '101' },
@@ -129,7 +147,7 @@ describe('List editor read model', () => {
         { type: 'MOVIE', tmdbId: '103' },
       ],
     });
-    expect(api.removeItem).toHaveBeenCalledBefore(post);
+    expect(api.removeItemsBulk).toHaveBeenCalledBefore(post);
     expect(api.addItem).not.toHaveBeenCalled();
   });
 
@@ -151,7 +169,7 @@ describe('List editor read model', () => {
     expect(router.navigate).not.toHaveBeenCalled();
     page.submit(new Event('submit'));
 
-    expect(api.removeItem).toHaveBeenCalledExactlyOnceWith('list-1', 'item-1');
+    expect(api.removeItemsBulk).toHaveBeenCalledExactlyOnceWith('list-1', ['item-1']);
     expect(api.addItemsBulk.mock.calls).toEqual([
       ['list-1', refs.slice(0, 100)],
       ['list-1', [{ type: 'MOVIE', tmdbId: '1100' }]],

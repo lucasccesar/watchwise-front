@@ -537,13 +537,17 @@ export class ListCreateComponent implements OnDestroy {
       concatMap(() => {
         const selectedExistingIds = new Set(this.selectedItems().flatMap((item) => item.existingListItemId ? [item.existingListItemId] : []));
         const removedIds = [...this.originalItemIds()].filter((id) => !selectedExistingIds.has(id));
-        const changes: Observable<unknown>[] = removedIds.map(id => defer(() => this.listsApi.removeItem(listId, id)).pipe(
-          tap(() => this.originalItemIds.update(current => {
-            const next = new Set(current);
-            next.delete(id);
-            return next;
-          })),
-        ));
+        const changes: Observable<unknown>[] = [];
+        for (let offset = 0; offset < removedIds.length; offset += 100) {
+          const batch = removedIds.slice(offset, offset + 100);
+          changes.push(defer(() => this.listsApi.removeItemsBulk(listId, batch)).pipe(
+            tap(() => this.originalItemIds.update(current => {
+              const next = new Set(current);
+              for (const id of batch) next.delete(id);
+              return next;
+            })),
+          ));
+        }
         const additions = this.selectedItems().filter(
           (item): item is ListComposerItem & { reference: ListContentReference } =>
             !item.existingListItemId && item.reference !== undefined,
