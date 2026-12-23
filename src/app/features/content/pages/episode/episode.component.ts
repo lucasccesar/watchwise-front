@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { catchError, finalize, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, finalize, map, Observable, of, Subscription, switchMap, tap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import { ConfirmationDialogService } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.service';
@@ -341,7 +341,7 @@ export class EpisodeComponent implements OnDestroy {
       },
       ...submission,
     });
-    this.runMutation(page.details.contentId, request, () => {
+    this.runMutation(request, () => {
       this.watchLogOpen.set(false);
       this.busy.set(false);
       this.showToast(submission.isRewatch ? this.watchCopy.episodeRewatched : this.watchCopy.episodeMarkedWatched);
@@ -399,7 +399,7 @@ export class EpisodeComponent implements OnDestroy {
           ...changes,
           content: { type: 'EPISODE', seriesTmdbId: this.tmdbId(), seasonNumber: this.seasonNumber(), episodeNumber: this.episodeNumber() },
         });
-    this.runMutation(page.details.contentId, request, () => {
+    this.runMutation(request, () => {
       this.busy.set(false);
       this.closeDialog();
       this.showToast(this.selectedRating() ? this.watchCopy.diaryLogSaved : this.watchCopy.episodeLogged);
@@ -453,7 +453,7 @@ export class EpisodeComponent implements OnDestroy {
       this.busy.set(false);
       return;
     }
-    this.runMutation(page.details.contentId, this.api.deleteDiaryEntry(entryId), () => {
+    this.runMutation(this.api.deleteDiaryEntry(entryId), () => {
       this.busy.set(false);
       this.closeDialog();
       this.showToast(this.watchCopy.episodeLogRemoved);
@@ -468,14 +468,24 @@ export class EpisodeComponent implements OnDestroy {
     this.dialog.set('videos');
   }
 
+  private ensureContentId(): Observable<string> {
+    const contentId = this.page()?.details.contentId;
+    if (contentId) return of(contentId);
+    return this.api.createEpisodeReference(this.tmdbId(), this.seasonNumber(), this.episodeNumber()).pipe(
+      map(reference => reference.id),
+      tap(id => this.page.update(page => page ? { ...page, details: { ...page.details, contentId: id } } : page)),
+    );
+  }
+
   protected loadUserLists(pageNumber = 1): void {
     this.listsRequest?.unsubscribe();
     const userId = this.session.user()?.id;
-    const contentId = this.page()?.details.contentId;
-    if (!userId || !contentId) return;
+    if (!userId || !this.page()) return;
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.listsRequest = this.api.getListPickerOptions(contentId, pageNumber).subscribe({
+    this.listsRequest = this.ensureContentId().pipe(
+      switchMap(id => this.api.getListPickerOptions(id, pageNumber)),
+    ).subscribe({
       next: response => {
         this.userListsPage.set(response);
         this.userLists.update(current => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -504,13 +514,13 @@ export class EpisodeComponent implements OnDestroy {
     if (!page || this.busy() || (list.containsContent !== true && !this.canAddEpisodeToList(list))) return;
     this.busy.set(true);
     const request = list.containsContent === true
-      ? resolvePickerItemId(list, () => this.findEpisodeItemInList(list.id, page.details.contentId, 1)).pipe(
+      ? resolvePickerItemId(list, () => this.findEpisodeItemInList(list.id, page.details.contentId ?? '', 1)).pipe(
           switchMap(itemId => itemId
             ? this.api.removeListItem(list.id, itemId)
             : throwError(() => new Error('Episode not found in the list'))),
         )
       : this.api.addEpisodeToList(list.id, this.tmdbId(), this.seasonNumber(), this.episodeNumber());
-    this.runMutation<unknown>(page.details.contentId, request, (created) => {
+    this.runMutation<unknown>(request, (created) => {
         const containsContent = list.containsContent !== true;
         const update = (item: UserListPickerOption): UserListPickerOption => item.id === list.id
           ? applyPickerMembershipChange(item, containsContent, extractCreatedListItemId(created))
@@ -565,9 +575,9 @@ export class EpisodeComponent implements OnDestroy {
     const text = this.commentText().trim();
     if (!page || !this.canSubmitComment()) return;
     this.busy.set(true);
-    const contentId = page.details.contentId;
-    const request = this.api.createComment(contentId, { text, parentCommentId: this.replyTo()?.id ?? null });
-    this.runMutation(contentId, request, (comment) => {
+    const body = { text, parentCommentId: this.replyTo()?.id ?? null };
+    const request = this.ensureContentId().pipe(switchMap(id => this.api.createComment(id, body)));
+    this.runMutation(request, (comment) => {
       this.mergeComments([comment]);
       this.commentText.set('');
       this.replyTo.set(null);
@@ -580,7 +590,7 @@ export class EpisodeComponent implements OnDestroy {
     if (!contentId) return;
     const liked = !comment.likedByMe;
     this.comments.update((items) => items.map((item) => item.id === comment.id ? { ...item, likedByMe: liked, likesCount: Math.max(0, item.likesCount + (liked ? 1 : -1)) } : item));
-    this.runMutation(contentId, this.api.setCommentLike(comment.id, liked), () => undefined, () => {
+    this.runMutation(this.api.setCommentLike(comment.id, liked), () => undefined, () => {
       this.comments.update((items) => items.map((item) => item.id === comment.id ? {
         ...item,
         likedByMe: !liked,
@@ -600,7 +610,7 @@ export class EpisodeComponent implements OnDestroy {
     const request = this.api.setReviewLike(review.id, review.source, liked).pipe(
       finalize(() => this.pendingReviewReactions.delete(key)),
     );
-    this.runMutation(contentId, request, () => {
+    this.runMutation(request, () => {
       this.applyReviewReaction(review, liked);
       if (this.reviewSort() === 'POPULAR') this.loadReviewPage(1);
     }, () => this.applyReviewReaction(review, !liked));
@@ -638,7 +648,10 @@ export class EpisodeComponent implements OnDestroy {
 
   private loadReviewPage(pageNumber: number): void {
     const contentId = this.page()?.details.contentId;
-    if (!contentId) return;
+    if (!contentId) {
+      this.reviewsLoading.set(false);
+      return;
+    }
     this.reviewPageRequest?.unsubscribe();
     this.reviewsLoading.set(true);
     this.reviewsError.set('');
@@ -663,7 +676,10 @@ export class EpisodeComponent implements OnDestroy {
 
   private loadCommentPage(pageNumber: number): void {
     const contentId = this.page()?.details.contentId;
-    if (!contentId) return;
+    if (!contentId) {
+      this.commentsLoading.set(false);
+      return;
+    }
     this.commentsLoading.set(true);
     this.commentsError.set('');
     this.communityRequests.add(this.api.getComments(contentId, pageNumber).subscribe({
@@ -769,18 +785,16 @@ export class EpisodeComponent implements OnDestroy {
       return details.type === 'EPISODE' && details.seriesTmdbId === tmdbId
         && details.seasonNumber === seasonNumber && details.episodeNumber === episodeNumber;
     };
-    const fromReference = () => this.api.createEpisodeReference(tmdbId, seasonNumber, episodeNumber).pipe(
-      switchMap(reference => this.api.getEpisodePage(reference.id)),
-    );
+    const fromTmdb = () => this.api.getEpisodePageByTmdb(tmdbId, seasonNumber, episodeNumber);
     const episodeRequest = contentId
       ? this.api.getEpisodePage(contentId).pipe(
           catchError((error: unknown) => {
             if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 404)) return of(null);
             return throwError(() => error);
           }),
-          switchMap(episode => episode && matchesRoute(episode) ? of(episode) : fromReference()),
+          switchMap(episode => episode && matchesRoute(episode) ? of(episode) : fromTmdb()),
         )
-      : fromReference();
+      : fromTmdb();
     this.request = episodeRequest.subscribe({
       next: (episode) => {
         if (!matchesRoute(episode)) {
@@ -812,7 +826,6 @@ export class EpisodeComponent implements OnDestroy {
   }
 
   private runMutation<T>(
-    contentId: string,
     request: Observable<T>,
     next: (value: T) => void,
     onError: (error: unknown) => void = (error) => {
@@ -821,7 +834,7 @@ export class EpisodeComponent implements OnDestroy {
     },
   ): void {
     const mutations = this.mutationRequests;
-    const isCurrent = () => !mutations.closed && this.page()?.details.contentId === contentId;
+    const isCurrent = () => !mutations.closed;
     mutations.add(request.subscribe({
       next: value => { if (isCurrent()) next(value); },
       error: (error: unknown) => {

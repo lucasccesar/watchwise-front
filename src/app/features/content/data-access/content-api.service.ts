@@ -1,3 +1,4 @@
+import type { IndividualSeriesProgress } from '../../diary/data-access/diary-api.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
@@ -34,7 +35,7 @@ export interface SeasonEpisodeCard extends Omit<SeriesChildCard, 'contentId' | '
 
 export interface SeasonContentPage {
   details: {
-    contentId: string;
+    contentId: string | null;
     type: 'SEASON';
     tmdbId: string | null;
     seriesTmdbId: string;
@@ -73,7 +74,7 @@ export interface SeasonContentPage {
 
 export interface EpisodeContentPage {
   details: {
-    contentId: string;
+    contentId: string | null;
     type: 'EPISODE';
     tmdbId: string | null;
     seriesTmdbId: string;
@@ -151,7 +152,7 @@ export interface SeriesSeasonSummary {
 }
 
 export interface SeriesChildCard {
-  contentId: string;
+  contentId: string | null;
   type: 'SEASON' | 'EPISODE';
   tmdbId: string | null;
   seriesTmdbId: string | null;
@@ -172,7 +173,7 @@ export interface SeriesChildCard {
 
 export interface SeriesPage extends Omit<ContentPage, 'details' | 'viewerState' | 'sections'> {
   details: {
-    contentId: string;
+    contentId: string | null;
     type: 'SERIES';
     tmdbId: string;
     title: string | null;
@@ -334,7 +335,7 @@ export interface MovieProvider {
 type BackdropDetails = Pick<MovieDetails, 'contentId' | 'title' | 'backdropPath'> & { type: 'MOVIE' | 'SERIES' };
 
 export interface MovieDetails {
-  contentId: string;
+  contentId: string | null;
   type: 'MOVIE';
   tmdbId: string;
   title: string | null;
@@ -366,7 +367,7 @@ export interface MovieDetails {
 }
 
 export interface ContentPageStats {
-  contentId: string;
+  contentId: string | null;
   averageScore: number | null;
   tmdbVoteAverage?: number | null;
   ratingsCount: number;
@@ -380,6 +381,9 @@ export interface ContentViewerState {
   myRating: number | null;
   currentRatingVersion?: number | null;
   myReview: string | null;
+  myReviewId?: string | null;
+  myReviewComment?: string | null;
+  seriesProgress?: IndividualSeriesProgress | null;
   lastWatchedDate: string | null;
   lastWatchNumber: number | null;
   watchedInTheater: boolean | null;
@@ -571,6 +575,20 @@ export interface SeriesDiaryRequest {
   watchedInTheater?: boolean;
 }
 
+export interface ContentReviewView {
+  id: string;
+  contentId: string;
+  comment: string;
+  scoreAtPublication?: number | null;
+  watchNumber: number;
+  contextKind: 'UNKNOWN' | 'MANUAL' | 'COMPLETION';
+  sourcePublishedAt?: string | null;
+  sourcePublishedOn?: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ContentReviewCreationRequest {
   comment: string;
   score?: number | null;
@@ -679,6 +697,35 @@ export class ContentApiService {
 
   getEpisodePage(contentId: string): Observable<EpisodeContentPage> {
     return this.http.get<EpisodeContentPage>(`/api/v1/contents/${encodeURIComponent(contentId)}/page`);
+  }
+
+  getMoviePageByTmdb(tmdbId: string): Observable<ContentPage> {
+    return this.http.get<ContentPage>(`/api/v1/contents/by-tmdb/movie/${encodeURIComponent(tmdbId)}/page`);
+  }
+
+  getSeriesPageByTmdb(tmdbId: string): Observable<SeriesPage> {
+    return this.http.get<SeriesPageResponse>(`/api/v1/contents/by-tmdb/series/${encodeURIComponent(tmdbId)}/page`)
+      .pipe(map(normalizeSeriesPageResponse));
+  }
+
+  getSeasonPageByTmdb(seriesTmdbId: string, seasonNumber: number): Observable<SeasonContentPage> {
+    return this.http.get<SeasonContentPage>(
+      `/api/v1/contents/by-tmdb/series/${encodeURIComponent(seriesTmdbId)}/seasons/${seasonNumber}/page`,
+    );
+  }
+
+  getEpisodePageByTmdb(seriesTmdbId: string, seasonNumber: number, episodeNumber: number): Observable<EpisodeContentPage> {
+    return this.http.get<EpisodeContentPage>(
+      `/api/v1/contents/by-tmdb/series/${encodeURIComponent(seriesTmdbId)}/seasons/${seasonNumber}/episodes/${episodeNumber}/page`,
+    );
+  }
+
+  getMyContentReview(contentId: string, watchNumber?: number): Observable<ContentReviewView | null> {
+    const params = watchNumber === undefined ? undefined : new HttpParams().set('watchNumber', watchNumber);
+    return this.http.get<ContentReviewView | null>(
+      `/api/v1/contents/${encodeURIComponent(contentId)}/my-review`,
+      { params },
+    );
   }
 
   getReviews(

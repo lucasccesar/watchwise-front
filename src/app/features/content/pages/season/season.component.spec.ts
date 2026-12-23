@@ -196,13 +196,17 @@ function openSeason() {
   const router = { getCurrentNavigation: vi.fn(), navigateByUrl: vi.fn() };
   const session = { user: () => ({ id: 'viewer' }), clear: vi.fn() };
   const lifecycle = { clearAll: vi.fn() };
+  const seasonPage = {
+    details: { type: 'SEASON', title: 'Temporada 1', contentId: 'season-1', seriesTmdbId: 'series-1', seasonNumber: 1 },
+    viewerState: { myRating: null },
+    stats: { commentsCount: 1 },
+  } as SeasonContentPage;
   const api = {
     createSeasonReference: vi.fn().mockReturnValue(of({ id: 'season-1' })),
-    getSeasonPage: vi.fn().mockReturnValue(of({
-      details: { type: 'SEASON', title: 'Temporada 1', contentId: 'season-1' },
-      viewerState: { myRating: null },
-      stats: { commentsCount: 1 },
-    } as SeasonContentPage)),
+    getSeasonPage: vi.fn().mockReturnValue(of(seasonPage)),
+    getSeasonPageByTmdb: vi.fn((_tmdbId: string, seasonNumber: number) =>
+      of({ ...seasonPage, details: { ...seasonPage.details, seasonNumber } })),
+    getMyContentReview: vi.fn(() => of(null)),
     getReviews: vi.fn<ContentApiService['getReviews']>().mockReturnValue(of(sectionPage())),
     getComments: vi.fn<ContentApiService['getComments']>().mockReturnValue(of(sectionPage())),
     getListPickerOptions: vi.fn<ContentApiService['getListPickerOptions']>().mockReturnValue(of(sectionPage())),
@@ -396,4 +400,25 @@ describe('local content mutations', () => {
     expect(api.getComments).not.toHaveBeenCalled();
     expect(api.getSeasonPage).not.toHaveBeenCalled();
   });
+});
+
+describe('Season page and review reads', () => {
+  it('opens a season by TMDB coordinates without creating a reference', () => {
+    const { api } = openSeason();
+    expect(api.getSeasonPageByTmdb).toHaveBeenCalledExactlyOnceWith('series-1', 1);
+    expect(api.createSeasonReference).not.toHaveBeenCalled();
+  });
+  it('opens the current review from viewer state without scanning reviews', () => {
+    const { component, api } = openSeason();
+    component['page'].update(page => page && ({ ...page, viewerState: {
+      ...page.viewerState, lastWatchNumber: 2, myReviewId: 'review-2', myReviewComment: 'My season review',
+    } }));
+    api.getReviews.mockClear();
+    component['openRating']();
+
+    expect(component['ratingReview']()).toBe('My season review');
+    expect(api.getMyContentReview).not.toHaveBeenCalled();
+    expect(api.getReviews).not.toHaveBeenCalled();
+  });
+
 });

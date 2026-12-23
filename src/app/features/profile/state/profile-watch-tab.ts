@@ -1,5 +1,5 @@
 import { Directive, computed, inject, signal } from '@angular/core';
-import { forkJoin, Observable, of, switchMap } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DiaryApiService } from '../../diary/data-access/diary-api.service';
@@ -152,43 +152,23 @@ export abstract class ProfileWatchTab extends ProfileTab {
     contentId: string,
     contentType: 'SERIES' | 'SEASON',
     watchNumber: number,
-    page = 1,
-    userId = this.session.user()?.id,
-  ): Observable<ProfileShareReviewRecord | null> {
-    const cached = userId === this.profile()?.id
+  ): Observable<Pick<ProfileShareReviewRecord, 'id' | 'comment' | 'score'> | null> {
+    const viewerId = this.session.user()?.id;
+    if (!viewerId) return of(null);
+    const cached = viewerId === this.profile()?.id
       ? this.profileShareReviews().find((review) => review.source === 'CONTENT_REVIEW'
         && review.content.id === contentId
         && review.content.type.toUpperCase() === contentType
         && review.watchNumber === watchNumber) ?? null
       : null;
     if (cached) return of(cached);
-    if (!userId) return of(null);
-    return this.diaryApi.getUserReviewsPage(userId, page, 1000).pipe(switchMap((response) => {
-      const review = response.content.find((item) => item.source === 'CONTENT_REVIEW'
-        && item.content?.id === contentId
-        && item.content?.type.toUpperCase() === contentType
-        && item.watchNumber === watchNumber);
-      if (review) {
-        const loadedReview: ProfileShareReviewRecord = {
-          id: review.id,
-          source: review.source,
-          content: review.content,
-          card: review.card,
-          comment: review.comment,
-          score: review.score,
-          watchNumber: review.watchNumber ?? null,
-          customPosterUrl: review.customPosterUrl,
-          seriesTitle: review.seriesTitle,
-        };
-        this.profileShareReviews.update((current) => current.some((item) => item.id === loadedReview.id)
-          ? current
-          : [...current, loadedReview]);
-        return of(loadedReview);
-      }
-      return response.hasNext
-        ? this.findProfileContentReviewForPass(contentId, contentType, watchNumber, page + 1, userId)
-        : of(null);
-    }));
+    return this.contentApi.getMyContentReview(contentId, watchNumber).pipe(
+      map(review => review && {
+        id: review.id,
+        comment: review.comment,
+        score: review.scoreAtPublication ?? null,
+      }),
+    );
   }
   protected closeProfileWatchDialog(): void {
     if (this.profileWatchSaving()) return;

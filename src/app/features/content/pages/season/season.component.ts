@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { forkJoin, map, Observable, Subscription, of, switchMap, throwError } from 'rxjs';
+import { forkJoin, map, Observable, Subscription, of, switchMap, tap, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { retryKeyFor, type RequestRetryKey } from '../../../../core/publication/request-retry-key';
 import { AuthSessionService } from '../../../../core/session/session.service';
@@ -41,7 +41,7 @@ import { homeMessages } from '../../../../shared/i18n/catalogs/home.messages';
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { movieMessages } from '../../i18n/movie.messages';
 import { sortCrewByRole } from '../../utils/crew-order';
-import { ContentApiService, ContentComment, ContentPageStats, ContentPageResult, ContentReview, ContentSeasonSelection, ReviewSort, SeasonContentPage, SeasonEpisodeCard, SeriesChildCard, UserListPickerOption } from '../../data-access/content-api.service';
+import { ContentApiService, ContentComment, ContentPageStats, ContentPageResult, ContentReview, ContentReviewView, ContentSeasonSelection, ReviewSort, SeasonContentPage, SeasonEpisodeCard, SeriesChildCard, UserListPickerOption } from '../../data-access/content-api.service';
 import { tmdbImageUrl, type TmdbImageSize } from '../../../../shared/utils/tmdb-image-url';
 import { resolveRating } from '../../../../shared/utils/community-rating';
 import { WatchLogDialogComponent, WatchLogSubmission } from '../../../../shared/components/watch-log-dialog/watch-log-dialog.component';
@@ -51,7 +51,7 @@ import { getSeasonEpisodeProgress, hasSeasonCompletion, isSeasonWatched } from '
 type PageStatus = 'loading' | 'ready' | 'error';
 type WatchDateMode = 'today' | 'specific' | 'release';
 type SeasonListItem = ContentSeasonSelection & {
-  contentId: string;
+  contentId: string | null;
   airedEpisodeCount?: number | null;
   stats: ContentPageStats;
   viewerState: SeriesChildCard['viewerState'];
@@ -83,7 +83,9 @@ export class SeasonComponent implements OnDestroy {
   protected readonly peoplePane = signal<'watched' | 'watching'>('watched');
   protected readonly comments = signal<ContentComment[]>([]);
   protected readonly reviews = signal<ContentReview[]>([]);
-  protected readonly latestOwnSeasonReview = signal<ContentReview | null>(null);
+  protected readonly latestOwnSeasonReview = signal<ContentReviewView | null>(null);
+  private readonly ratingReviewId = signal<string | null>(null);
+  private originalRatingReview = '';
   protected readonly reviewPage = signal<ContentPageResult<ContentReview> | null>(null);
   protected readonly commentPage = signal<ContentPageResult<ContentComment> | null>(null);
   protected readonly reviewStatus = signal<PageStatus>('loading');
@@ -137,7 +139,7 @@ export class SeasonComponent implements OnDestroy {
       title: this.seriesName(),
       subtitle: this.seasonName(),
       subtitleBelowTitle: true,
-      rating: this.latestOwnSeasonReview()?.score ?? page.viewerState.myRating,
+      rating: this.latestOwnSeasonReview()?.scoreAtPublication ?? page.viewerState.myRating,
       review: this.latestOwnSeasonReview()?.comment ?? page.viewerState.myReview,
       backgroundUrl: this.backdropUrl(),
       posterUrl: this.posterUrl(),
@@ -736,37 +738,31 @@ export class SeasonComponent implements OnDestroy {
     this.ratingScore.set(target.type === 'SEASON'
       ? (target.season ? this.seasonItemMyRating(target.season) : this.page()?.viewerState.myRating) ?? 0
       : target.episode.viewerState.myRating ?? 0);
+    this.ratingReviewId.set(null);
+    this.originalRatingReview = '';
     if (target.type === 'EPISODE') {
       this.ratingReview.set(target.episode.viewerState.myReview ?? '');
     } else {
       const passNumber = this.seasonReviewPassNumber(target.season);
-      const contentId = target.season?.contentId ?? this.contentId();
-      const currentReview = passNumber === null || contentId !== this.contentId() ? null : this.reviews().find((review) =>
-        review.source === 'CONTENT_REVIEW'
-        && review.reviewer.id === this.session.user()?.id
-        && review.watchNumber === passNumber,
-      ) ?? null;
-      this.ratingReview.set(currentReview?.comment ?? '');
-      const userId = this.session.user()?.id;
-      if (!currentReview && contentId && userId && passNumber !== null) {
+      const viewer = this.page()?.viewerState;
+      const contentId = target.season ? target.season.contentId : this.contentId();
+      const currentPass = viewer?.lastWatchNumber ?? viewer?.playsCount;
+      const isCurrentPass = contentId === this.contentId() && passNumber === currentPass;
+      this.originalRatingReview = isCurrentPass ? viewer?.myReviewComment ?? '' : '';
+      this.ratingReview.set(this.originalRatingReview);
+      if (isCurrentPass) this.ratingReviewId.set(viewer?.myReviewId ?? null);
+      if (!isCurrentPass && contentId && passNumber !== null) {
         this.ratingReviewLoading.set(true);
-        this.requests.add(this.findSeasonReview(contentId, (review) =>
-          review.source === 'CONTENT_REVIEW'
-          && review.reviewer.id === userId
-          && review.watchNumber === passNumber,
-        ).subscribe({
-          next: (review) => {
+        this.requests.add(this.api.getMyContentReview(contentId, passNumber).subscribe({
+          next: review => {
+            if (this.ratingTarget() !== target) return;
             this.ratingReviewLoading.set(false);
-            const activeTarget = this.ratingTarget();
-            const activeContentId = activeTarget?.type === 'SEASON'
-              ? activeTarget.season?.contentId ?? this.contentId()
-              : null;
-            if (review && activeContentId === contentId && this.ratingReview() === '') {
-              this.ratingReview.set(review.comment ?? '');
-              this.latestOwnSeasonReview.set(review);
-            }
+            this.originalRatingReview = review?.comment ?? '';
+            this.ratingReview.set(this.originalRatingReview);
+            this.ratingReviewId.set(review?.id ?? null);
           },
           error: (error: unknown) => {
+            if (this.ratingTarget() !== target) return;
             this.ratingReviewLoading.set(false);
             if (!this.handleSessionError(error)) this.showToast(this.errorMessage(error), 'error');
           },
@@ -848,9 +844,7 @@ export class SeasonComponent implements OnDestroy {
     const contentId = this.contentId();
     const userId = this.session.user()?.id;
     if (!contentId || !userId) return;
-    this.requests.add(this.findSeasonReview(contentId, (review) =>
-      review.source === 'CONTENT_REVIEW' && review.reviewer.id === userId,
-    ).subscribe({
+    this.requests.add(this.api.getMyContentReview(contentId).subscribe({
       next: (review) => {
         this.latestOwnSeasonReview.set(review);
       },
@@ -861,7 +855,7 @@ export class SeasonComponent implements OnDestroy {
   }
 
   private saveSeasonRating(target: Extract<RatingTarget, { type: 'SEASON' }>, score: number): void {
-    const contentId = target.season?.contentId ?? this.contentId();
+    const existingId = target.season ? target.season.contentId : this.contentId();
     const userId = this.session.user()?.id;
     const passNumber = this.seasonReviewPassNumber(target.season);
     const comment = this.ratingReview().trim();
@@ -871,17 +865,17 @@ export class SeasonComponent implements OnDestroy {
       ? target.season.viewerState.currentRatingVersion ?? null
       : this.page()?.viewerState.currentRatingVersion ?? null;
     const nextScore = score > 0 ? score : null;
-    if (!contentId || (!nextScore && !comment && currentRating === null) || (comment && (!userId || passNumber === null))) return;
+    if ((!nextScore && !comment && currentRating === null) || (comment && (!userId || passNumber === null))) return;
     if (nextScore !== null && currentRating !== null && nextScore !== currentRating && ratingVersion === null) {
       this.showToast(this.copy.ratingVersionLoadError, 'warning');
       return;
     }
 
-    const saveReviewAndRating = (existingReview: ContentReview | null): Observable<unknown> => {
+    const saveReviewAndRating = (contentId: string, reviewId: string | null): Observable<unknown> => {
       const requests: Observable<unknown>[] = [];
       if (comment) {
-        if (existingReview) {
-          if (existingReview.comment !== comment) requests.push(this.api.updateContentReview(existingReview.id, comment));
+        if (reviewId) {
+          if (this.originalRatingReview.trim() !== comment) requests.push(this.api.updateContentReview(reviewId, comment));
           if (nextScore !== currentRating) requests.push(nextScore === null
             ? this.api.deleteMyContentRating(contentId)
             : this.api.setContentRating(contentId, nextScore, ratingVersion));
@@ -894,7 +888,7 @@ export class SeasonComponent implements OnDestroy {
           if (nextScore === null && currentRating !== null) requests.push(this.api.deleteMyContentRating(contentId));
         }
       } else {
-        if (existingReview) requests.push(this.api.deleteContentReview(existingReview.id));
+        if (reviewId) requests.push(this.api.deleteContentReview(reviewId));
         if (nextScore !== currentRating) requests.push(nextScore === null
           ? this.api.deleteMyContentRating(contentId)
           : this.api.setContentRating(contentId, nextScore, ratingVersion));
@@ -902,13 +896,11 @@ export class SeasonComponent implements OnDestroy {
       return requests.length ? forkJoin(requests) : of(null);
     };
 
-    const reviewRequest = passNumber !== null && userId
-      ? this.findSeasonReview(contentId, (review) =>
-          review.source === 'CONTENT_REVIEW'
-          && review.reviewer.id === userId
-          && review.watchNumber === passNumber,
-        ).pipe(switchMap(saveReviewAndRating))
-      : saveReviewAndRating(null);
+    const contentId$ = existingId ? of(existingId)
+      : target.season
+        ? this.api.createSeasonReference(this.tmdbId(), target.season.seasonNumber).pipe(map(reference => reference.id))
+        : this.ensureContentId();
+    const reviewRequest = contentId$.pipe(switchMap(id => saveReviewAndRating(id, this.ratingReviewId())));
 
     this.runAction(reviewRequest, () => {
       this.ratingDialogOpen.set(false);
@@ -926,19 +918,6 @@ export class SeasonComponent implements OnDestroy {
     const passNumber = state?.lastWatchNumber ?? state?.playsCount;
     if (passNumber != null && passNumber > 0) return passNumber;
     return null;
-  }
-
-  private findSeasonReview(
-    contentId: string,
-    predicate: (review: ContentReview) => boolean,
-    pageNumber = 1,
-  ): Observable<ContentReview | null> {
-    return this.api.getReviews(contentId, pageNumber, 'RECENT').pipe(switchMap((response) => {
-      const review = response.content.find(predicate);
-      return review || !response.hasNext
-        ? of(review ?? null)
-        : this.findSeasonReview(contentId, predicate, pageNumber + 1);
-    }));
   }
 
   protected toggleLists(): void {
@@ -966,18 +945,31 @@ export class SeasonComponent implements OnDestroy {
     void this.router.navigateByUrl('/lists/create');
   }
 
+  private ensureContentId(): Observable<string> {
+    const contentId = this.contentId();
+    if (contentId) return of(contentId);
+    return this.api.createSeasonReference(this.tmdbId(), this.seasonNumber()).pipe(
+      map(reference => reference.id),
+      tap(id => {
+        this.contentId.set(id);
+        this.page.update(page => page ? { ...page, details: { ...page.details, contentId: id } } : page);
+      }),
+    );
+  }
+
   protected loadUserLists(pageNumber: number): void {
     this.listsRequest?.unsubscribe();
     const userId = this.session.user()?.id;
-    const contentId = this.contentId();
-    if (!userId || !contentId) {
+    if (!userId || !this.tmdbId()) {
       this.userListsStatus.set('error');
       this.userListsError.set(this.copy.seasonListSignIn);
       return;
     }
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.listsRequest = this.api.getListPickerOptions(contentId, pageNumber).subscribe({
+    this.listsRequest = this.ensureContentId().pipe(
+      switchMap(id => this.api.getListPickerOptions(id, pageNumber)),
+    ).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -1101,9 +1093,10 @@ export class SeasonComponent implements OnDestroy {
 
   protected submitComment(): void {
     const text = this.commentDraft().trim();
-    if (!text || text.length > this.commentMaxLength || !this.contentId() || this.commentPending()) return;
+    if (!text || text.length > this.commentMaxLength || !this.page() || this.commentPending()) return;
     this.commentPending.set(true);
-    this.requests.add(this.api.createComment(this.contentId(), { text, parentCommentId: this.replyTo()?.id ?? null }).subscribe({
+    const body = { text, parentCommentId: this.replyTo()?.id ?? null };
+    this.requests.add(this.ensureContentId().pipe(switchMap(id => this.api.createComment(id, body))).subscribe({
       next: (created) => {
         this.commentPending.set(false);
         this.commentDraft.set('');
@@ -1228,17 +1221,13 @@ export class SeasonComponent implements OnDestroy {
       this.status.set('error');
       return;
     }
-    const reference$ = keepCurrentPage && this.contentId()
-      ? of({ id: this.contentId() })
-      : this.api.createSeasonReference(tmdbId, seasonNumber);
-    this.request = reference$.pipe(
-      switchMap((reference) => {
-        this.contentId.set(reference.id);
-        return this.api.getSeasonPage(reference.id);
-      }),
-    ).subscribe({
+    const contentId = this.contentId();
+    const request = keepCurrentPage && contentId
+      ? this.api.getSeasonPage(contentId)
+      : this.api.getSeasonPageByTmdb(tmdbId, seasonNumber);
+    this.request = request.subscribe({
       next: (page) => {
-        if (page.details.type !== 'SEASON') {
+        if (page.details.type !== 'SEASON' || page.details.seriesTmdbId !== tmdbId || page.details.seasonNumber !== seasonNumber) {
           if (keepCurrentPage) {
             this.showToast(this.copy.seasonNotFound, 'warning');
             return;
@@ -1247,6 +1236,7 @@ export class SeasonComponent implements OnDestroy {
           this.status.set('error');
           return;
         }
+        this.contentId.set(page.details.contentId ?? '');
         this.page.set(page);
         this.seasons.set((page.sections?.seasons ?? [])
           .filter((season): season is SeriesChildCard & { type: 'SEASON'; seasonNumber: number } =>

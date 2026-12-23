@@ -3,7 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, NavigationEnd, Router } from '@angular/router';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
@@ -40,7 +40,7 @@ function createPage(
   section: keyof typeof sectionComponents,
   seriesTmdbId?: string,
   banner: string | null = null,
-  options: { ownedByViewer?: boolean; http?: HttpClient } = {},
+  options: { ownedByViewer?: boolean; http?: HttpClient; contentApi?: ContentApiService } = {},
 ) {
   const params = new BehaviorSubject(convertToParamMap({ username: 'alice', seriesTmdbId }));
   const queryParamMap = new BehaviorSubject(convertToParamMap({}));
@@ -82,7 +82,7 @@ function createPage(
     { provide: ListsApiService, useValue: listsApi },
     { provide: WatchlistApiService, useValue: watchlistApi },
     { provide: PicksApiService, useValue: picksApi },
-    { provide: ContentApiService, useValue: {} },
+    { provide: ContentApiService, useValue: options.contentApi ?? {} },
     { provide: SearchApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: ConfirmationDialogService, useValue: {} },
@@ -386,4 +386,21 @@ describe('Top 5 editor requests', () => {
         .toEqual(['entry-2', 'entry-1', 'entry-3', 'entry-4', 'entry-6']);
     } finally { injector.destroy(); }
   });
+});
+
+it("looks up the viewer's review for one specific pass without paging profile reviews", async () => {
+  const review = { id: 'opinion', comment: 'My review', watchNumber: 2, scoreAtPublication: 8 };
+  const get = vi.fn((_url: string, _options: { params: { toString(): string } }) => of(review));
+  const contentApi = new ContentApiService({ get } as unknown as HttpClient);
+  const { page, diaryApi, injector } = createPage('profile', undefined, null, { contentApi });
+  diaryApi.getUserReviewsPage.mockClear();
+
+  try {
+    const found = await firstValueFrom(page.findProfileContentReviewForPass('series-content', 'SERIES', 2));
+    expect(found).toMatchObject({ id: 'opinion', comment: 'My review', score: 8 });
+    expect(diaryApi.getUserReviewsPage).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledOnce();
+    expect(get.mock.calls[0][0]).toBe('/api/v1/contents/series-content/my-review');
+    expect(get.mock.calls[0][1].params.toString()).toBe('watchNumber=2');
+  } finally { injector.destroy(); }
 });

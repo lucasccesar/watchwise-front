@@ -864,13 +864,13 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
       }, selection.event);
       return;
     }
-    const openShareWithoutReview = () => {
+    const openShareWithReview = (review?: Pick<ProfileShareReviewRecord, 'comment' | 'score'> | null) => {
       const user = this.session.user();
       this.openShareReviewDialog({
         title: target.title,
         subtitle: target.subtitle,
-        rating: viewerState.myRating,
-        review: viewerState.myReview,
+        rating: review ? review.score : viewerState.myRating,
+        review: review ? review.comment : viewerState.myReview,
         backgroundUrl: this.imageUrl(entry.backdropPath || entry.posterPath, 'w1280'),
         posterUrl: this.imageUrl(entry.posterPath, 'w780'),
         username: user?.username ?? null,
@@ -881,12 +881,11 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
     };
     if (selection.action.id === 'share-review' && entry.contentType === 'SERIES' && !review && seriesPassNumber !== null) {
       const isCurrent = this.captureProfileContext();
-      this.findProfileContentReviewForPass(entry.content.id, 'SERIES', seriesPassNumber, 1, this.profile()?.id)
+      this.findProfileContentReviewForPass(entry.content.id, 'SERIES', seriesPassNumber)
         .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
         .subscribe((loadedReview) => {
           if (!isCurrent()) return;
-          if (loadedReview) this.openShareReviewDialog(this.shareReviewModelForDiaryEntry(loadedReview, true), selection.event);
-          else openShareWithoutReview();
+          openShareWithReview(loadedReview);
         });
       return;
     }
@@ -903,7 +902,7 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
           if (!isCurrent()) return;
           const loaded = reviews?.content.find(item => item.content.tmdbId === entry.content.tmdbId);
           if (!loaded) {
-            openShareWithoutReview();
+            openShareWithReview();
             return;
           }
           this.profileShareReviews.update(current => current.some(item => item.id === loaded.id)
@@ -912,7 +911,7 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
         }));
       return;
     }
-    openShareWithoutReview();
+    openShareWithReview();
   }
 
   protected handleRecentDiaryAction(entry: DiaryRecord, selection: ContentImageActionSelection): void {
@@ -981,8 +980,15 @@ export class ProfileOverviewComponent extends ProfileWatchTab implements AfterVi
         .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
         .subscribe((loadedReview) => {
           if (!isCurrent()) return;
-          if (loadedReview) this.openShareReviewDialog(this.shareReviewModelForDiaryEntry(loadedReview, true), selection.event);
-          else fallback();
+          if (!loadedReview) {
+            fallback();
+            return;
+          }
+          this.openShareReviewDialog({
+            ...this.shareReviewModelForSeriesCard(entry, isOwnProfile),
+            review: loadedReview.comment,
+            rating: loadedReview.score,
+          }, selection.event);
         });
       return;
     }

@@ -25,6 +25,7 @@ function episodePage() {
   const params = new Subject<ReturnType<typeof convertToParamMap>>();
   const api = {
     createEpisodeReference: vi.fn().mockReturnValue(of({ id: 'episode-id' })), createSeriesReference: vi.fn().mockReturnValue(of({ id: 'series-id' })),
+    getEpisodePageByTmdb: vi.fn().mockImplementation(() => of(episode())),
     getEpisodePage: vi.fn().mockImplementation(() => of(episode())), getSeriesPage: vi.fn().mockReturnValue(of({ details: { episodes: [] } })),
     setReviewLike: vi.fn().mockReturnValue(of(undefined)),
     getReviews: vi.fn().mockReturnValue(of(result([{ id: 'review-1' }]))), getComments: vi.fn().mockReturnValue(of(result([{ id: 'comment-1' }]))),
@@ -54,6 +55,13 @@ function episodePage() {
 }
 
 describe('Episode review fixes', () => {
+  it('uses the TMDB coordinates without creating a reference on a cold load', () => {
+    const { api } = episodePage();
+    expect(api.getEpisodePageByTmdb).toHaveBeenCalledExactlyOnceWith('show', 2, 1);
+    expect(api.createEpisodeReference).not.toHaveBeenCalled();
+    expect(api.getEpisodePage).not.toHaveBeenCalled();
+  });
+
   it('reports a failed background refresh as an error', () => {
     const { page, api, toasts } = episodePage();
     api.getEpisodePage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
@@ -84,8 +92,7 @@ describe('Episode review fixes', () => {
     expect(first.observed).toBe(false);
     expect(replacement.observed).toBe(true);
 
-    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'next' }));
-    api.getEpisodePage.mockReturnValueOnce(of(episode(2, 'next')));
+    api.getEpisodePageByTmdb.mockReturnValueOnce(of(episode(2, 'next')));
     params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '2' }));
     expect(replacement.observed).toBe(false);
 
@@ -123,10 +130,11 @@ describe('Episode review fixes', () => {
 
   it('verifies router state content coordinates before fetching associated reviews and comments', () => {
     const { page, api } = episodePage();
-    api.getEpisodePage.mockReturnValueOnce(of(episode(3, 'wrong'))).mockReturnValueOnce(of(episode(2, 'correct')));
-    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'correct' }));
+    api.getEpisodePage.mockReturnValueOnce(of(episode(3, 'wrong')));
+    api.getEpisodePageByTmdb.mockReturnValueOnce(of(episode(2, 'correct')));
     page.load('show', 2, 2, 'wrong');
-    expect(api.createEpisodeReference).toHaveBeenLastCalledWith('show', 2, 2);
+    expect(api.getEpisodePageByTmdb).toHaveBeenLastCalledWith('show', 2, 2);
+    expect(api.createEpisodeReference).not.toHaveBeenCalled();
     expect(page.page()?.details.contentId).toBe('correct');
     expect(api.getReviews).not.toHaveBeenCalledWith('wrong', 1, expect.any(String));
     expect(api.getComments).not.toHaveBeenCalledWith('wrong', 1);
@@ -136,7 +144,8 @@ describe('Episode review fixes', () => {
     const { page, api } = episodePage();
     api.getEpisodePage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
     page.load('show', 2, 1, 'old-id');
-    expect(api.getEpisodePage).toHaveBeenLastCalledWith('episode-id');
+    expect(api.getEpisodePageByTmdb).toHaveBeenLastCalledWith('show', 2, 1);
+    expect(api.createEpisodeReference).not.toHaveBeenCalled();
     expect(page.status()).toBe('ready');
   });
 
@@ -146,8 +155,7 @@ describe('Episode review fixes', () => {
     api.createComment.mockReturnValueOnce(pending);
     page.commentText.set('Comentário anterior');
     page.submitComment({ preventDefault: vi.fn() });
-    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'next' }));
-    api.getEpisodePage.mockReturnValueOnce(of(episode(2, 'next')));
+    api.getEpisodePageByTmdb.mockReturnValueOnce(of(episode(2, 'next')));
     params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '2' }));
     pending.next({ id: 'old' });
     expect(pending.observed).toBe(false);
@@ -342,8 +350,7 @@ describe('Episode review fixes', () => {
     const { page, api, params } = episodePage();
     const delayed = new Subject<ReturnType<typeof result>>();
     api.getReviews.mockReturnValueOnce(delayed).mockReturnValueOnce(of(result([{ id: 'next-review' }])));
-    api.createEpisodeReference.mockReturnValueOnce(of({ id: 'next-episode' }));
-    api.getEpisodePage.mockReturnValueOnce(of(episode(2, 'next-episode')));
+    api.getEpisodePageByTmdb.mockReturnValueOnce(of(episode(2, 'next-episode')));
 
     page.toggleReviewLike({ id: 'target', source: 'DIARY_ENTRY', likedByMe: false, likesCount: 0 });
     params.next(convertToParamMap({ tmdbId: 'show', seasonNumber: '2', episodeNumber: '2' }));

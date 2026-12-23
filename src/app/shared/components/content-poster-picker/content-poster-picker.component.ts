@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, Output, ViewChild, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Observable, of, Subscription, switchMap } from 'rxjs';
 import { ContentApiService, ContentImageSelection, ContentImageSelectionType } from '../../../features/content/data-access/content-api.service';
 import { ContentImageLanguageFilterComponent, ContentImageLanguageOption } from '../content-image-language-filter/content-image-language-filter.component';
 import { ToastNotificationsService } from '../toast-notifications/toast-notifications.service';
@@ -18,7 +18,8 @@ type PickerStatus = 'idle' | 'loading' | 'ready' | 'error';
   styleUrl: './content-poster-picker.component.css',
 })
 export class ContentPosterPickerComponent implements OnDestroy {
-  @Input({ required: true }) contentId = '';
+  @Input({ required: true }) contentId: string | null = null;
+  @Input() resolveContentId?: () => Observable<string>;
   @Input({ required: true }) tmdbId: string | number | null = null;
   @Input({ required: true }) contentType: ContentImageSelectionType = 'MOVIE';
   @Input() selectedPosterPath: string | null = null;
@@ -99,12 +100,15 @@ export class ContentPosterPickerComponent implements OnDestroy {
   protected select(image: ContentImageSelection): void {
     const path = this.posterPath(image.url);
     if (!path || this.savingUrl()) return;
-    if (!this.contentId) {
+    const contentId$ = this.contentId ? of(this.contentId) : this.resolveContentId?.();
+    if (!contentId$) {
       this.toasts.error(this.saveErrorLabel);
       return;
     }
     this.savingUrl.set(image.url);
-    this.requests.add(this.api.setCustomContentPoster(this.contentId, path).subscribe({
+    this.requests.add(contentId$.pipe(
+      switchMap(id => this.api.setCustomContentPoster(id, path)),
+    ).subscribe({
       next: () => {
         this.selectedPosterPath = path;
         this.savingUrl.set(null);
@@ -132,7 +136,7 @@ export class ContentPosterPickerComponent implements OnDestroy {
   }
 
   protected panelId(): string {
-    return `content-poster-options-${this.contentId}`;
+    return `content-poster-options-${this.contentId ?? this.contentType + '-' + this.tmdbId}`;
   }
 
   protected closePicker(): void {

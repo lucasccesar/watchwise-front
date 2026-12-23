@@ -28,6 +28,7 @@ const emptyPanel = { content: [] };
 function openMovie(hint?: string, result = of(movie), initial?: {
   routerState?: Record<string, unknown>;
   historyState?: Record<string, unknown>;
+  coldPage?: typeof movie;
 }) {
   const lifecycle = { clearAll: vi.fn() };
   const params = new BehaviorSubject(convertToParamMap({ tmdbId: '680' }));
@@ -39,6 +40,7 @@ function openMovie(hint?: string, result = of(movie), initial?: {
   const api = {
     getPage: vi.fn().mockImplementation((uuid: string) => uuid === hint ? result : of(movie)),
     createMovieReference: vi.fn().mockReturnValue(of({ id })),
+    getMoviePageByTmdb: vi.fn().mockReturnValue(of(initial?.coldPage ?? movie)),
     getReviews: vi.fn().mockReturnValue(of(emptyPanel)),
     getComments: vi.fn().mockReturnValue(of(emptyPanel)),
     getListPickerOptions: vi.fn().mockReturnValue(of(emptyPanel)),
@@ -81,8 +83,7 @@ function openMovie(hint?: string, result = of(movie), initial?: {
     api, component, router, lifecycle,
     navigate: (tmdbId: string, extras?: Record<string, unknown>) => {
       navigationState = extras;
-      api.createMovieReference.mockReturnValueOnce(of({ id: other }));
-      api.getPage.mockReturnValueOnce(of({
+      api.getMoviePageByTmdb.mockReturnValueOnce(of({
         ...movie,
         details: { ...movie.details, contentId: other, tmdbId },
         metadata: { tmdbUrl: `https://www.themoviedb.org/movie/${tmdbId}` },
@@ -111,8 +112,9 @@ describe('Movie reference on navigation and reload', () => {
 
   it.each([undefined, 'invalid-uuid'])('resolves the route without a usable hint (%s)', hint => {
     const { api } = openMovie(hint);
-    expect(api.createMovieReference).toHaveBeenCalledExactlyOnceWith('680');
-    expect(api.getPage).toHaveBeenCalledExactlyOnceWith(id);
+    expect(api.createMovieReference).not.toHaveBeenCalled();
+    expect(api.getMoviePageByTmdb).toHaveBeenCalledExactlyOnceWith('680');
+    expect(api.getPage).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -121,16 +123,36 @@ describe('Movie reference on navigation and reload', () => {
     { ...movie, details: { ...movie.details, contentId: other }, metadata: { tmdbUrl: null } },
   ])('does not load panels from an incompatible hint', hintedPage => {
     const { api } = openMovie(other, of(hintedPage as typeof movie));
-    expect(api.createMovieReference).toHaveBeenCalledExactlyOnceWith('680');
-    expect(api.getPage.mock.calls).toEqual([[other], [id]]);
+    expect(api.createMovieReference).not.toHaveBeenCalled();
+    expect(api.getMoviePageByTmdb).toHaveBeenCalledExactlyOnceWith('680');
+    expect(api.getPage.mock.calls).toEqual([[other]]);
     expect(api.getReviews.mock.calls.map(([uuid]) => uuid)).toEqual([id]);
     expect(api.getComments.mock.calls.map(([uuid]) => uuid)).toEqual([id]);
   });
 
   it('resolves a hint whose UUID no longer exists', () => {
     const { api } = openMovie(other, throwError(() => new HttpErrorResponse({ status: 404 })));
+    expect(api.createMovieReference).not.toHaveBeenCalled();
+    expect(api.getMoviePageByTmdb).toHaveBeenCalledExactlyOnceWith('680');
+    expect(api.getPage.mock.calls).toEqual([[other]]);
+  });
+
+  it('opens without a local ID and creates the reference only on submitting a comment', () => {
+    const coldPage = { ...movie, details: { ...movie.details, contentId: null },
+      viewerState: { ...movie.viewerState, latestDiaryEntryId: null } } as unknown as typeof movie;
+    const { component, api } = openMovie(undefined, undefined, { coldPage });
+    expect(component['pageStatus']()).toBe('ready');
+    expect(component['commentStatus']()).toBe('ready');
+    expect(api.getComments).not.toHaveBeenCalled();
+    expect(api.createMovieReference).not.toHaveBeenCalled();
+
+    api.createComment.mockReturnValueOnce(of({ id: 'first-comment' }));
+    component['commentDraft'].set('First comment');
+    component['submitComment']();
+
     expect(api.createMovieReference).toHaveBeenCalledExactlyOnceWith('680');
-    expect(api.getPage.mock.calls).toEqual([[other], [id]]);
+    expect(api.createComment).toHaveBeenCalledWith(id, expect.objectContaining({ text: 'First comment' }));
+    expect(component['comments']()).toEqual([{ id: 'first-comment' }]);
   });
 
   it('does not repeat the request on transient errors', () => {

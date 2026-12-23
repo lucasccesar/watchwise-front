@@ -24,7 +24,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { catchError, combineLatest, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, combineLatest, map, Observable, of, Subscription, switchMap, tap, throwError } from 'rxjs';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { SessionLifecycleService } from '../../../../core/session/session-lifecycle.service';
 import {
@@ -272,9 +272,7 @@ export class MovieComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const resolveByTmdbId = () => this.api.createMovieReference(tmdbId).pipe(
-      switchMap((reference) => this.api.getPage(reference.id)),
-    );
+    const resolveByTmdbId = () => this.api.getMoviePageByTmdb(tmdbId);
     const page$ = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(knownContentId)
       ? this.api.getPage(knownContentId).pipe(
           catchError((error: unknown) => {
@@ -286,7 +284,7 @@ export class MovieComponent implements OnInit, OnDestroy {
           switchMap((page) => {
             // The API builds this URL from the persisted movie reference.
             const matchesRoute = page?.details.type === 'MOVIE'
-              && page.details.contentId.toLowerCase() === knownContentId.toLowerCase()
+              && page.details.contentId?.toLowerCase() === knownContentId.toLowerCase()
               && page.metadata.tmdbUrl === `https://www.themoviedb.org/movie/${tmdbId}`;
             return matchesRoute ? of(page) : resolveByTmdbId();
           }),
@@ -297,7 +295,7 @@ export class MovieComponent implements OnInit, OnDestroy {
       page$
         .subscribe({
           next: (page) => {
-            if (page.details.type !== 'MOVIE') {
+            if (page.details.type !== 'MOVIE' || page.details.tmdbId !== tmdbId) {
               if (keepCurrentPage) {
                 this.showToast(this.copy.notFound, 'warning');
                 return;
@@ -306,7 +304,7 @@ export class MovieComponent implements OnInit, OnDestroy {
               this.pageError.set(this.copy.notFound);
               return;
             }
-            this.contentId.set(page.details.contentId);
+            this.contentId.set(page.details.contentId ?? '');
             this.page.set(page);
             this.title.setTitle(`${page.details.title?.trim() || this.copy.untitled} | Watchwise`);
             this.tmdbId.set(page.details.tmdbId || tmdbId);
@@ -352,7 +350,10 @@ export class MovieComponent implements OnInit, OnDestroy {
   protected loadReviews(pageNumber: number): void {
     this.reviewsRequest?.unsubscribe();
     const contentId = this.contentId();
-    if (!contentId) return;
+    if (!contentId) {
+      this.reviewStatus.set('ready');
+      return;
+    }
     this.reviewStatus.set('loading');
     this.reviewError.set('');
     this.reviewsRequest = this.api.getReviews(contentId, pageNumber, this.reviewSort()).subscribe({
@@ -372,7 +373,10 @@ export class MovieComponent implements OnInit, OnDestroy {
   protected loadComments(pageNumber: number): void {
     this.commentsRequest?.unsubscribe();
     const contentId = this.contentId();
-    if (!contentId) return;
+    if (!contentId) {
+      this.commentStatus.set('ready');
+      return;
+    }
     this.commentStatus.set('loading');
     this.commentError.set('');
     this.commentsRequest = this.api.getComments(contentId, pageNumber).subscribe({
@@ -567,11 +571,22 @@ export class MovieComponent implements OnInit, OnDestroy {
     if (expanded && !this.userListsPage()) this.loadUserLists(1);
   }
 
+  protected readonly ensureContentId = (): Observable<string> => {
+    const contentId = this.contentId();
+    if (contentId) return of(contentId);
+    return this.api.createMovieReference(this.tmdbId()).pipe(
+      map(reference => reference.id),
+      tap(id => {
+        this.contentId.set(id);
+        this.page.update(page => page ? { ...page, details: { ...page.details, contentId: id } } : page);
+      }),
+    );
+  };
+
   protected loadUserLists(pageNumber: number): void {
     this.listsRequest?.unsubscribe();
     const userId = this.session.user()?.id;
-    const contentId = this.contentId();
-    if (!userId || !contentId) {
+    if (!userId || !this.tmdbId()) {
       this.userListsStatus.set('error');
       this.userListsError.set(this.copy.listLoadError);
       return;
@@ -579,7 +594,9 @@ export class MovieComponent implements OnInit, OnDestroy {
 
     this.userListsStatus.set('loading');
     this.userListsError.set('');
-    this.listsRequest = this.api.getListPickerOptions(contentId, pageNumber).subscribe({
+    this.listsRequest = this.ensureContentId().pipe(
+      switchMap(id => this.api.getListPickerOptions(id, pageNumber)),
+    ).subscribe({
       next: (response) => {
         this.userListsPage.set(response);
         this.userLists.update((current) => pageNumber === 1 ? response.content : [...current, ...response.content]);
@@ -782,17 +799,12 @@ export class MovieComponent implements OnInit, OnDestroy {
 
   protected submitComment(): void {
     const text = this.commentDraft().trim();
-    const contentId = this.contentId();
-    if (!text || text.length > 280 || !contentId || this.commentPending()) return;
+    if (!text || text.length > 280 || !this.tmdbId() || this.commentPending()) return;
     this.commentError.set('');
     this.commentPending.set(true);
+    const body = { text, parentCommentId: this.replyTo()?.id ?? null, containsSpoiler: this.commentHasSpoiler() };
     this.requestSubscriptions.add(
-      this.api
-        .createComment(contentId, {
-          text,
-          parentCommentId: this.replyTo()?.id ?? null,
-          containsSpoiler: this.commentHasSpoiler(),
-        })
+      this.ensureContentId().pipe(switchMap(id => this.api.createComment(id, body)))
         .subscribe({
           next: (created) => {
             this.commentPending.set(false);

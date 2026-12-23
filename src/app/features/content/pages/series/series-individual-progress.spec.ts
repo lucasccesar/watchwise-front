@@ -1,6 +1,5 @@
 import '@angular/compiler';
-import { firstValueFrom, type Observable, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type IndividualSeriesProgress } from '../../../diary/data-access/diary-api.service';
 import { SeriesComponent } from './series.component';
 
@@ -9,30 +8,10 @@ describe('individual series progress', () => {
     watchedPercentage: 40, remainingEpisodeCount: 3, lastWatchedDate: '2024-03-02',
     lastWatchedSeasonNumber: 2, seasonProgress: [] };
 
-  function component(response: Observable<IndividualSeriesProgress | null> = of(record), authenticated = true) {
-    const diaryApi = { getMySeriesProgress: vi.fn(() => response), getSeriesInProgress: vi.fn(() => of({ content: [] })) };
-    const series = Object.assign(Object.create(SeriesComponent.prototype), {
-      diaryApi, session: { user: () => authenticated ? { id: 'viewer' } : null },
-    });
-    return { series, diaryApi };
+  function component() {
+    const series = Object.create(SeriesComponent.prototype);
+    return { series };
   }
-
-  it.each([[3, 1], [25, 1], [105, 100], [105, 101]])(
-    'uses the same lookup for volume %s and position %s', async () => {
-      const { series, diaryApi } = component();
-      expect(await firstValueFrom(series.getSeriesProgressRecord('198200001'))).toEqual(record);
-      expect(diaryApi.getMySeriesProgress).toHaveBeenCalledExactlyOnceWith('198200001');
-      expect(diaryApi.getSeriesInProgress).not.toHaveBeenCalled();
-    });
-
-  it('preserves fallback both for missing session and failed or empty progress', async () => {
-    const guest = component(of(record), false);
-    expect(await firstValueFrom(guest.series.getSeriesProgressRecord('198200001'))).toBeNull();
-    expect(guest.diaryApi.getMySeriesProgress).not.toHaveBeenCalled();
-    for (const response of [of(null), throwError(() => new Error('request failed'))]) {
-      expect(await firstValueFrom(component(response).series.getSeriesProgressRecord('198200001'))).toBeNull();
-    }
-  });
 
   it('uses authoritative detail counts and completes an incomplete detail with the historic record', () => {
     const { series } = component();
