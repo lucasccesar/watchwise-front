@@ -217,6 +217,28 @@ describe('Profile section requests', () => {
 
 
 describe('History request context', () => {
+  it('reuses the loaded summary on filters and pagination, and refreshes it after mutations or a profile change', () => {
+    const { page, pending, profileApi, diaryApi, open } = createPage('history');
+    pending[0].next({ totalMoviesWatched: 22 });
+    pending[0].complete();
+    pending[1].next({ content: ['initial'] });
+    pending[1].complete();
+
+    page.setHistoryType('MOVIE');
+    page.currentPage.set(2);
+    page.loadSectionData();
+
+    expect(diaryApi.getDiaryPage).toHaveBeenLastCalledWith('alice', expect.objectContaining({ page: 2, type: 'MOVIE' }));
+    expect(profileApi.getAllTimeStats.mock.calls).toEqual([['alice']]);
+    expect(page.allTime()).toEqual({ totalMoviesWatched: 22 });
+
+    page.loadSectionData(true);
+    open('bob');
+    expect(profileApi.getAllTimeStats.mock.calls).toEqual([['alice'], ['alice'], ['bob']]);
+    expect(page.allTime()).toBeNull();
+  });
+
+
   it('keeps both streams on the new profile when older responses are delivered later', () => {
     const { page, pending, open } = createPage('history');
     open('bob');

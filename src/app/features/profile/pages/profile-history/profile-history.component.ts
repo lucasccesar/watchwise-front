@@ -28,6 +28,7 @@ export class ProfileHistoryComponent extends ProfileTab {
 
   protected readonly profileFiltersOpen = signal(false);
 
+  private loadedAllTimeStatsForUserId: string | null = null;
   protected readonly allTime = signal<ProfileAllTimeStats | null>(null);
 
   @ViewChild('historySummaryGrid') private historySummaryGrid?: ElementRef<HTMLElement>;
@@ -243,7 +244,10 @@ export class ProfileHistoryComponent extends ProfileTab {
     const mode = this.mode();
     if (!preserveExisting) this.resetSectionData();
     if (section === 'history' || section === 'reviews') {
-      const summary = section === 'history'
+      const shouldLoadSummary = section === 'history'
+        && (preserveExisting || this.loadedAllTimeStatsForUserId !== userId);
+      if (shouldLoadSummary) this.loadedAllTimeStatsForUserId = null;
+      const summary = shouldLoadSummary
         ? this.profileApi.getAllTimeStats(userId).pipe(
             catchError(() => of(null)),
             map((data) => ({ kind: 'summary' as const, data })),
@@ -262,8 +266,12 @@ export class ProfileHistoryComponent extends ProfileTab {
       if (summary) {
         const entries = diary.pipe(map((data) => ({ kind: 'entries' as const, data })));
         this.readCurrentSection(userId, merge(summary, entries), (response) => {
-          if (response.kind === 'summary') this.allTime.set(response.data);
-          else this.diary.set(response.data);
+          if (response.kind === 'summary') {
+            this.allTime.set(response.data);
+            if (response.data) this.loadedAllTimeStatsForUserId = userId;
+          } else {
+            this.diary.set(response.data);
+          }
         });
       } else {
         this.readCurrentSection(userId, diary, (data) => this.diary.set(data));
@@ -330,6 +338,9 @@ export class ProfileHistoryComponent extends ProfileTab {
   }
   protected resetSectionData(): void {
     this.diary.set(null);
-    this.allTime.set(null);
+    if (this.profile()?.id !== this.loadedAllTimeStatsForUserId) {
+      this.allTime.set(null);
+      this.loadedAllTimeStatsForUserId = null;
+    }
   }
 }
