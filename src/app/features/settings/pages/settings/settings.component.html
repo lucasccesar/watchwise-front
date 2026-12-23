@@ -84,22 +84,22 @@
             <app-feed-skeleton variant="rows" [compact]="true" [label]="copy.loadingRequests" />
           } @else if (followRequestsStatus() === 'error') {
             <p class="settings-empty" role="alert">{{ followRequestsError() }}</p><button class="settings-secondary-button" type="button" (click)="retryFollowRequests()" data-ww-button="secondary">{{ copy.retry }}</button>
-          } @else if (followRequests().length) {
+          } @else if (followRequests().length || followRequestsHasNext()) {
             <div class="settings-connection-list">
               @for (request of followRequests(); track request.id) {
                 <article class="settings-connection-row">
                   <a class="settings-connection-user" [routerLink]="['/users', request.username]">
                     <span class="settings-connection-avatar">@if (request.profilePicture) { <img [src]="request.profilePicture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }</span>
-                    <span><strong>{{ connectionName(request.name, request.username) }}</strong><small>@{{ request.username }} · {{ copy.requested }} {{ requestDate(request.createdAt) }}</small></span>
+                    <span><strong>{{ connectionName(request.name, request.username) }}</strong><small>@{{ request.username }}@if (request.createdAt) { · {{ copy.requested }} {{ requestDate(request.createdAt) }} }</small></span>
                   </a>
                   <div class="settings-connection-actions">
-                    <button class="settings-secondary-button" type="button" [disabled]="!!followRequestActionId()" (click)="decideFollowRequest(request, 'rejected')" data-ww-button="secondary">{{ copy.reject }}</button>
-                    <button class="settings-primary-button" type="button" [disabled]="!!followRequestActionId()" (click)="decideFollowRequest(request, 'accepted')" data-ww-button="primary">{{ copy.accept }}</button>
+                    <button class="settings-secondary-button" type="button" [disabled]="!!followRequestActionId() || loadingMoreFollowRequests()" (click)="decideFollowRequest(request, 'rejected')" data-ww-button="secondary">{{ copy.reject }}</button>
+                    <button class="settings-primary-button" type="button" [disabled]="!!followRequestActionId() || loadingMoreFollowRequests()" (click)="decideFollowRequest(request, 'accepted')" data-ww-button="primary">{{ copy.accept }}</button>
                   </div>
                 </article>
               }
             </div>
-            @if (followRequestsHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreFollowRequests()" (click)="loadMoreFollowRequests()" data-ww-button="secondary">{{ loadingMoreFollowRequests() ? copy.loading : copy.loadMoreRequests }}</button> }
+            @if (followRequestsHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreFollowRequests() || !!followRequestActionId()" (click)="loadMoreFollowRequests()" data-ww-button="secondary">{{ loadingMoreFollowRequests() ? copy.loading : copy.loadMoreRequests }}</button> }
             @if (followRequestsError()) { <p class="settings-inline-error" role="alert">{{ followRequestsError() }}</p> }
           } @else {
             <p class="settings-empty">{{ copy.emptyRequests }}</p>
@@ -112,19 +112,19 @@
             <app-feed-skeleton variant="rows" [compact]="true" [label]="copy.loadingBlocked" />
           } @else if (blockedUsersStatus() === 'error') {
             <p class="settings-empty" role="alert">{{ blockedUsersError() }}</p><button class="settings-secondary-button" type="button" (click)="retryBlockedUsers()" data-ww-button="secondary">{{ copy.retry }}</button>
-          } @else if (blockedUsers().length) {
+          } @else if (blockedUsers().length || blockedUsersHasNext()) {
             <div class="settings-connection-list">
               @for (record of blockedUsers(); track record.user.id) {
                 <article class="settings-connection-row">
                   <a class="settings-connection-user" [routerLink]="['/users', record.user.username]">
                     <span class="settings-connection-avatar">@if (record.user.profilePicture) { <img [src]="record.user.profilePicture" alt="" /> } @else { <img src="/default-user-avatar.png" alt="" /> }</span>
-                    <span><strong>{{ connectionName(record.user.name, record.user.username) }}</strong><small>@{{ record.user.username }} · {{ copy.blockedOn }} {{ requestDate(record.createdAt) }}</small></span>
+                    <span><strong>{{ connectionName(record.user.name, record.user.username) }}</strong><small>@{{ record.user.username }}@if (record.createdAt) { · {{ copy.blockedOn }} {{ requestDate(record.createdAt) }} }</small></span>
                   </a>
-                  <div class="settings-connection-actions"><button class="settings-secondary-button" type="button" [disabled]="!!blockedUserActionId()" (click)="unblockUser(record)" data-ww-button="secondary">{{ blockedUserActionId() === record.user.id ? copy.unblocking : copy.unblock }}</button></div>
+                  <div class="settings-connection-actions"><button class="settings-secondary-button" type="button" [disabled]="!!blockedUserActionId() || loadingMoreBlockedUsers()" (click)="unblockUser(record)" data-ww-button="secondary">{{ blockedUserActionId() === record.user.id ? copy.unblocking : copy.unblock }}</button></div>
                 </article>
               }
             </div>
-            @if (blockedUsersHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreBlockedUsers()" (click)="loadMoreBlockedUsers()" data-ww-button="secondary">{{ loadingMoreBlockedUsers() ? copy.loading : copy.loadMoreBlocked }}</button> }
+            @if (blockedUsersHasNext()) { <button class="settings-load-more" type="button" [disabled]="loadingMoreBlockedUsers() || !!blockedUserActionId()" (click)="loadMoreBlockedUsers()" data-ww-button="secondary">{{ loadingMoreBlockedUsers() ? copy.loading : copy.loadMoreBlocked }}</button> }
             @if (blockedUsersError()) { <p class="settings-inline-error" role="alert">{{ blockedUsersError() }}</p> }
           } @else {
             <p class="settings-empty">{{ copy.emptyBlocked }}</p>

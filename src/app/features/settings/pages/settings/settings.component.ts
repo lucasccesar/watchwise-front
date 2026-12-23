@@ -19,6 +19,7 @@ import {
 import {
   BlockedUserRecord,
   SettingsForm,
+  SettingsView,
   SettingsApiService,
   UpdateUserSettingsRequest,
   UserSettingsUpdate,
@@ -134,8 +135,6 @@ export class SettingsComponent {
     inject(ActivatedRoute).fragment.pipe(takeUntilDestroyed()).subscribe(fragment => {
       if (fragment === 'settings-imports') this.activeSection.set('imports');
     });
-    this.loadFollowRequests();
-    this.loadBlockedUsers();
     this.session.ensureUser().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
       if (!user) return;
       this.displayName.set(user.name ?? '');
@@ -154,12 +153,12 @@ export class SettingsComponent {
   }
 
   protected loadMoreFollowRequests(): void {
-    if (!this.followRequestsHasNext() || this.loadingMoreFollowRequests()) return;
+    if (!this.followRequestsHasNext() || this.loadingMoreFollowRequests() || this.followRequestActionId()) return;
     const page = this.followRequestsPage() + 1;
     this.loadingMoreFollowRequests.set(true);
     this.notificationsApi.getFollowRequests(page, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
-        this.followRequests.update((current) => [...current, ...result.content.filter((user) => !current.some((item) => item.id === user.id))]);
+        this.followRequests.update((current) => page === 1 ? result.content : [...current, ...result.content.filter((user) => !current.some((item) => item.id === user.id))]);
         this.followRequestCount.set(result.totalElements);
         this.followRequestsPage.set(result.page);
         this.followRequestsHasNext.set(result.hasNext);
@@ -173,7 +172,7 @@ export class SettingsComponent {
   }
 
   protected decideFollowRequest(request: FollowRequestUser, decision: FollowRequestDecision): void {
-    if (this.followRequestActionId()) return;
+    if (this.followRequestActionId() || this.loadingMoreFollowRequests()) return;
     this.followRequestActionId.set(request.id);
     this.followRequestsError.set('');
     const action = decision === 'accepted'
@@ -198,12 +197,12 @@ export class SettingsComponent {
   }
 
   protected loadMoreBlockedUsers(): void {
-    if (!this.blockedUsersHasNext() || this.loadingMoreBlockedUsers()) return;
+    if (!this.blockedUsersHasNext() || this.loadingMoreBlockedUsers() || this.blockedUserActionId()) return;
     const page = this.blockedUsersPage() + 1;
     this.loadingMoreBlockedUsers.set(true);
     this.settingsApi.getBlockedUsers(page, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
-        this.blockedUsers.update((current) => [...current, ...result.content.filter((item) => !current.some((entry) => entry.user.id === item.user.id))]);
+        this.blockedUsers.update((current) => page === 1 ? result.content : [...current, ...result.content.filter((item) => !current.some((entry) => entry.user.id === item.user.id))]);
         this.blockedUserCount.set(result.totalElements);
         this.blockedUsersPage.set(result.page);
         this.blockedUsersHasNext.set(result.hasNext);
@@ -217,7 +216,7 @@ export class SettingsComponent {
   }
 
   protected unblockUser(record: BlockedUserRecord): void {
-    if (this.blockedUserActionId()) return;
+    if (this.blockedUserActionId() || this.loadingMoreBlockedUsers()) return;
     this.blockedUserActionId.set(record.user.id);
     this.blockedUsersError.set('');
     this.settingsApi.unblockUser(record.user.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -336,20 +335,17 @@ export class SettingsComponent {
       if (kind === 'success') this.toasts.success(fullMessage);
       else this.toasts.error(fullMessage);
     };
-    const finishAfterRefresh = (message: string, kind: 'success' | 'error' = 'success'): void => {
-      this.loadSettings(() => finish(message, kind));
-    };
     const removeBannerAfterPatch = (): void => {
       if (!removeBanner) {
-        finishAfterRefresh(this.copy.profileUpdated);
+        finish(this.copy.profileUpdated);
         return;
       }
       this.settingsApi.removeBanner().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.markBannerRemoved();
-          finishAfterRefresh(this.copy.profileUpdatedBannerRemoved);
+          finish(this.copy.profileUpdatedBannerRemoved);
         },
-        error: (error: unknown) => finishAfterRefresh(this.errorMessage(error, this.copy.removeBannerError), 'error'),
+        error: (error: unknown) => finish(this.errorMessage(error, this.copy.removeBannerError), 'error'),
       });
     };
 
@@ -360,6 +356,11 @@ export class SettingsComponent {
     this.settingsApi.updateUser(patch).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
         this.applyUpdatedUser(updated);
+        this.displayName.set(updated.name ?? '');
+        this.username.set(updated.username);
+        this.bio.set(updated.description ?? '');
+        if (!hasLocalOnlyMedia) this.profilePhoto.set(updated.profilePicture);
+        if (!hasLocalOnlyMedia && !removeBanner) this.bannerImage.set(updated.banner);
         removeBannerAfterPatch();
       },
       error: (error: unknown) => {
@@ -523,20 +524,20 @@ export class SettingsComponent {
     });
   }
 
-  private loadSettings(onLoaded?: () => void): void {
-    this.settingsApi.getSettingsForm().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (settings) => {
-        this.applySettings(settings);
-        onLoaded?.();
-      },
+  private loadSettings(): void {
+    this.settingsApi.getSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (settings) => this.applySettings(settings),
       error: () => {
-        if (onLoaded) onLoaded();
-        else this.showUnavailable(this.copy.loadSettingsError, 'error');
+        this.followRequestsStatus.set('error');
+        this.followRequestsError.set(this.copy.loadRequestsError);
+        this.blockedUsersStatus.set('error');
+        this.blockedUsersError.set(this.copy.loadBlockedError);
+        this.showUnavailable(this.copy.loadSettingsError, 'error');
       },
     });
   }
 
-  private applySettings(settings: SettingsForm): void {
+  private applySettings(settings: SettingsView): void {
     this.settingsBaseline.set(settings);
     this.settingsLoaded.set(true);
     this.displayName.set(settings.profile.name ?? '');
@@ -562,6 +563,22 @@ export class SettingsComponent {
       preferredRegion: settings.contentPreferences.preferredRegion,
     };
     this.session.updateUser({ ...current, ...sessionUser });
+
+    const privacy = settings.privacy;
+    this.followRequests.set(privacy.pendingFollowRequests.map(item => ({ ...item, createdAt: null })));
+    this.followRequestCount.set(privacy.pendingFollowRequestsCount);
+    this.followRequestsPage.set(0);
+    this.followRequestsHasNext.set(privacy.pendingFollowRequestsCount > privacy.pendingFollowRequests.length);
+    this.followRequestsStatus.set('ready');
+
+    this.blockedUsers.set(privacy.blockedUsers.map(item => ({
+      user: { ...item, description: null, isProfilePublic: null, createdAt: null },
+      createdAt: '',
+    })));
+    this.blockedUserCount.set(privacy.blockedUsersCount);
+    this.blockedUsersPage.set(0);
+    this.blockedUsersHasNext.set(privacy.blockedUsersCount > privacy.blockedUsers.length);
+    this.blockedUsersStatus.set('ready');
   }
 
   private applyUpdatedUser(updated: UserSettingsUpdate): void {
@@ -603,6 +620,8 @@ export class SettingsComponent {
   }
 
   private markBannerRemoved(): void {
+    this.bannerImage.set(null);
+    this.removeBannerRequested.set(false);
     const baseline = this.settingsBaseline();
     if (baseline) {
       this.settingsBaseline.set({ ...baseline, profile: { ...baseline.profile, banner: null } });
