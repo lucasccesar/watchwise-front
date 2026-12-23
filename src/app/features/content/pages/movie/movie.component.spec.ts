@@ -1,6 +1,7 @@
 import '@angular/compiler';
+import { type UserListPickerOption } from '../../data-access/content-api.service';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder } from '@angular/forms';
 import { Injector, Renderer2, runInInjectionContext } from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
@@ -19,7 +20,7 @@ const other = '70000000-0000-4000-8000-000000000004';
 const movie = {
   details: { contentId: id, tmdbId: '680', type: 'MOVIE', title: 'Pulp Fiction' },
   metadata: { tmdbUrl: 'https://www.themoviedb.org/movie/680' },
-  viewerState: { playsCount: 1, latestDiaryEntryId: 'first-watch' },
+  viewerState: { playsCount: 1, latestDiaryEntryId: 'first-watch', lists: [] },
 };
 const emptyPanel = { content: [] };
 
@@ -42,6 +43,9 @@ function openMovie(hint?: string, result = of(movie), initial?: {
     getListPickerOptions: vi.fn().mockReturnValue(of(emptyPanel)),
     getFollowing: vi.fn().mockReturnValue(of(emptyPanel)),
     getDiaryEntry: vi.fn(),
+    addMovieToList: vi.fn(),
+    removeListItem: vi.fn(),
+    getListItems: vi.fn(),
   };
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: {
@@ -53,7 +57,7 @@ function openMovie(hint?: string, result = of(movie), initial?: {
     { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }), clear: vi.fn() } },
     { provide: SessionLifecycleService, useValue: lifecycle },
     { provide: ConfirmationDialogService, useValue: {} },
-    { provide: ToastNotificationsService, useValue: {} },
+    { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: DomSanitizer, useValue: {} },
     { provide: DOCUMENT, useValue: {
       baseURI: 'http://localhost/', head: {}, defaultView: { history: { state: initial?.historyState } },
@@ -238,4 +242,31 @@ describe('Movie panel requests', () => {
 
     expect(api[read]).toHaveBeenCalledTimes(2);
   });
+});
+
+const listOption = {
+  id: 'list-1', name: 'Fila', visibility: 'PRIVATE', itemScope: 'MOVIE_OR_SERIES',
+  containsContent: false, itemsCount: 2,
+} satisfies UserListPickerOption;
+
+it.each([false, true])('removes a movie with a known list-item id (just added: %s)', (justAdded) => {
+  const { api, component } = openMovie();
+  const get = vi.fn(() => of({ items: [], itemsHasNext: false }));
+  const post = vi.fn(() => of({ id: 'item-100' }));
+  const remove = vi.fn(() => of(undefined));
+  const content = new ContentApiService({ get, post, delete: remove } as unknown as HttpClient);
+  api.getListItems.mockImplementation(content.getListItems.bind(content));
+  api.addMovieToList.mockImplementation(content.addMovieToList.bind(content));
+  api.removeListItem.mockImplementation(content.removeListItem.bind(content));
+  const option = justAdded ? listOption : { ...listOption, containsContent: true, contentItemId: 'item-99' };
+  component['userLists'].set([option]);
+
+  if (justAdded) component['toggleMovieInList'](option);
+  component['toggleMovieInList'](component['userLists']()[0]);
+
+  expect(get).not.toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/lists/list-1/items/' + (justAdded ? 'item-100' : 'item-99'),
+  );
+  expect(component['userLists']()[0]).toMatchObject({ containsContent: false, contentItemId: null });
 });

@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../utils/list-picker-membership.utils';
 import { contentNavigationState, hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -595,35 +596,28 @@ export class MovieComponent implements OnInit, OnDestroy {
     ) return;
 
     if (list.containsContent) {
-      const removal = this.findMovieItemInList(list.id, this.contentId(), 1).pipe(
+      const removal = resolvePickerItemId(list, () => this.findMovieItemInList(list.id, this.contentId(), 1)).pipe(
         switchMap((itemId) =>
           itemId ? this.api.removeListItem(list.id, itemId) : throwError(() => new Error('List item not found')),
         ),
       );
       this.runAction(removal, () => {
         this.showToast(this.copy.listRemoved);
-        this.updateMovieListMembership(list, false);
+        this.updateMovieListMembership(list, false, null);
       });
       return;
     }
 
-    this.runAction(this.api.addMovieToList(list.id, this.tmdbId()), () => {
+    this.runAction(this.api.addMovieToList(list.id, this.tmdbId()), (created) => {
       this.showToast(this.copy.listAdded);
-      this.updateMovieListMembership(list, true);
+      this.updateMovieListMembership(list, true, extractCreatedListItemId(created));
     });
   }
 
-  private updateMovieListMembership(list: UserListPickerOption, containsContent: boolean): void {
-    const updateList = (current: UserListPickerOption): UserListPickerOption => {
-      if (current.id !== list.id) return current;
-      const wasInList = current.containsContent === true;
-      const countDelta = Number(containsContent) - Number(wasInList);
-      return {
-        ...current,
-        containsContent,
-        ...(current.itemsCount === undefined ? {} : { itemsCount: Math.max(0, current.itemsCount + countDelta) }),
-      };
-    };
+  private updateMovieListMembership(list: UserListPickerOption, containsContent: boolean, itemId: string | null): void {
+    const updateList = (current: UserListPickerOption): UserListPickerOption => current.id === list.id
+      ? applyPickerMembershipChange(current, containsContent, itemId)
+      : current;
 
     this.userLists.update((current) => current.map(updateList));
     this.userListsPage.update((current) => current
@@ -986,14 +980,14 @@ export class MovieComponent implements OnInit, OnDestroy {
     if (menu && event.target instanceof Node && !menu.contains(event.target) && !isWatchedMenuTrigger) menu.open = false;
   }
 
-  private runAction<T>(request: Observable<T>, success: () => void): void {
+  private runAction<T>(request: Observable<T>, success: (value: T) => void): void {
     if (this.actionPending()) return;
     this.actionPending.set(true);
     this.requestSubscriptions.add(
       request.subscribe({
-        next: () => {
+        next: (value) => {
           this.actionPending.set(false);
-          success();
+          success(value);
         },
         error: (error: unknown) => {
           this.actionPending.set(false);

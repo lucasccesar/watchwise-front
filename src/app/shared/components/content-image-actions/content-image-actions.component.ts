@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../../features/content/utils/list-picker-membership.utils';
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -186,15 +187,19 @@ export class ContentImageActionsComponent implements OnDestroy {
     if (!target || !userId || this.busyListId() || !this.canToggleList(list)) return;
     const removing = list.containsContent === true;
     this.busyListId.set(list.id);
-    const request = (this.resolvedListContentId() ? of(this.resolvedListContentId()) : this.contentReference(target)).pipe(switchMap((contentId) => removing
-      ? this.findListItem(list.id, contentId, target.type).pipe(switchMap((itemId) => itemId
-        ? this.contentApi.removeListItem(list.id, itemId)
-        : throwError(() => new Error(this.listCopy.listItemNotFound))))
-      : this.addListItem(list.id, target)));
+    const request: Observable<unknown> = removing
+      ? resolvePickerItemId(list, () => {
+          const resolvedId = this.resolvedListContentId();
+          const contentId = resolvedId ? of(resolvedId) : this.contentReference(target);
+          return contentId.pipe(switchMap(id => this.findListItem(list.id, id, target.type)));
+        }).pipe(switchMap(itemId => itemId
+          ? this.contentApi.removeListItem(list.id, itemId)
+          : throwError(() => new Error(this.listCopy.listItemNotFound))))
+      : this.addListItem(list.id, target);
     this.listRequests.add(request.subscribe({
-      next: () => {
+      next: (created) => {
         this.busyListId.set(null);
-        this.updateListMembership(list.id, !removing);
+        this.updateListMembership(list.id, !removing, extractCreatedListItemId(created));
         this.closeListPicker();
         this.toasts.success(removing ? this.listCopy.listRemoved : this.listCopy.listAdded);
       },
@@ -298,7 +303,7 @@ export class ContentImageActionsComponent implements OnDestroy {
     return this.contentApi.createEpisodeReference(target.seriesTmdbId, target.seasonNumber, target.episodeNumber).pipe(map((reference) => reference.id));
   }
 
-  private addListItem(listId: string, target: ContentListTarget): Observable<unknown> {
+  private addListItem(listId: string, target: ContentListTarget): Observable<{ id?: string }> {
     if (target.type === 'MOVIE') return this.contentApi.addMovieToList(listId, target.tmdbId);
     if (target.type === 'SERIES') return this.contentApi.addSeriesToList(listId, target.tmdbId);
     if (target.type === 'SEASON') return this.contentApi.addSeasonToList(listId, target.seriesTmdbId, target.seasonNumber);
@@ -313,9 +318,9 @@ export class ContentImageActionsComponent implements OnDestroy {
     }));
   }
 
-  private updateListMembership(listId: string, containsContent: boolean): void {
+  private updateListMembership(listId: string, containsContent: boolean, itemId: string | null): void {
     const update = (list: UserListPickerOption): UserListPickerOption => list.id === listId
-      ? { ...list, containsContent, itemsCount: Math.max(0, (list.itemsCount ?? 0) + (containsContent ? 1 : -1)) }
+      ? applyPickerMembershipChange(list, containsContent, itemId)
       : list;
     this.userLists.update((lists) => lists.map(update));
     this.userListsPage.update((page) => page ? { ...page, content: page.content.map(update) } : page);

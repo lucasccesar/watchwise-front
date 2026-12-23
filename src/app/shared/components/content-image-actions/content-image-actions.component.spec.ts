@@ -1,5 +1,6 @@
 import '@angular/compiler';
-import { HttpErrorResponse } from '@angular/common/http';
+import { ContentApiService as PickerContentApi, type UserListPickerOption } from '../../../features/content/data-access/content-api.service';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ElementRef } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ function setup(api: object = {}) {
   const element = { contains: () => false };
   const component = new ContentImageActionsComponent(
     new ElementRef(element as unknown as HTMLElement), api as never,
-    { user: () => ({ id: 'viewer' }) } as never, router as never, {} as never, lifecycle as never,
+    { user: () => ({ id: 'viewer' }) } as never, router as never, { success: vi.fn(), error: vi.fn() } as never, lifecycle as never,
     { defaultView: { innerWidth: 400, innerHeight: 800 } } as Document,
   );
   return { component, lifecycle };
@@ -90,4 +91,29 @@ describe('content list picker', () => {
 
     expect(contentPickerRightOffset(poster, trigger)).toBe(offset);
   });
+});
+
+const listOption = {
+  id: 'list-1', name: 'Fila', visibility: 'PRIVATE', itemScope: 'MOVIE_OR_SERIES',
+  containsContent: false, itemsCount: 2,
+} satisfies UserListPickerOption;
+
+it.each([false, true])('removes a poster target with a known list-item id (just added: %s)', (justAdded) => {
+  const get = vi.fn(() => of({ items: [], itemsHasNext: false }));
+  const post = vi.fn(() => of({ id: 'item-100' }));
+  const remove = vi.fn(() => of(undefined));
+  const { component } = setup(new PickerContentApi({ get, post, delete: remove } as unknown as HttpClient));
+  component.listTarget = { type: 'MOVIE', tmdbId: '123', contentId: 'content-id' };
+  component['resolvedListContentId'].set('content-id');
+  const option = justAdded ? listOption : { ...listOption, containsContent: true, contentItemId: 'item-99' };
+  component['userLists'].set([option]);
+
+  if (justAdded) component['toggleList'](option);
+  component['toggleList'](component['userLists']()[0]);
+
+  expect(get).not.toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/lists/list-1/items/' + (justAdded ? 'item-100' : 'item-99'),
+  );
+  expect(component['userLists']()[0]).toMatchObject({ containsContent: false, contentItemId: null });
 });

@@ -765,26 +765,26 @@ export class ContentApiService {
     );
   }
 
-  addMovieToList(listId: string, tmdbId: string): Observable<unknown> {
-    return this.http.post(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+  addMovieToList(listId: string, tmdbId: string): Observable<{ id?: string }> {
+    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'MOVIE', tmdbId },
     });
   }
 
-  addSeriesToList(listId: string, tmdbId: string): Observable<unknown> {
-    return this.http.post(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+  addSeriesToList(listId: string, tmdbId: string): Observable<{ id?: string }> {
+    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'SERIES', tmdbId },
     });
   }
 
-  addSeasonToList(listId: string, seriesTmdbId: string, seasonNumber: number): Observable<unknown> {
-    return this.http.post(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+  addSeasonToList(listId: string, seriesTmdbId: string, seasonNumber: number): Observable<{ id?: string }> {
+    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'SEASON', seriesTmdbId, seasonNumber },
     });
   }
 
-  addEpisodeToList(listId: string, seriesTmdbId: string, seasonNumber: number, episodeNumber: number): Observable<unknown> {
-    return this.http.post(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
+  addEpisodeToList(listId: string, seriesTmdbId: string, seasonNumber: number, episodeNumber: number): Observable<{ id?: string }> {
+    return this.http.post<{ id?: string }>(`/api/v1/lists/${encodeURIComponent(listId)}/items`, {
       content: { type: 'EPISODE', seriesTmdbId, seasonNumber, episodeNumber },
     });
   }

@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../../content/utils/list-picker-membership.utils';
 import { ListOrderLayoutComponent } from '../../components/list-order-layout/list-order-layout.component';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { TooltipWhenTruncatedDirective } from '../../../../shared/directives/tooltip-when-truncated.directive';
@@ -500,7 +501,7 @@ export class ListDetailComponent implements OnDestroy {
 
     const removing = list.containsContent === true;
     const request = removing
-      ? this.findListItem(list.id, item).pipe(
+      ? resolvePickerItemId(list, () => this.findListItem(list.id, item)).pipe(
           switchMap((itemId) => itemId
             ? this.api.removeItem(list.id, itemId)
             : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
@@ -509,11 +510,14 @@ export class ListDetailComponent implements OnDestroy {
 
     this.busyListId.set(list.id);
     this.listPickerRequests.add(request.subscribe({
-      next: () => {
+      next: (created) => {
         this.busyListId.set(null);
-        this.userLists.update((lists) => lists.map((entry) => entry.id === list.id
-          ? { ...entry, containsContent: !removing, itemsCount: Math.max(0, (entry.itemsCount ?? 0) + (removing ? -1 : 1)) }
-          : entry));
+        const itemId = extractCreatedListItemId(created);
+        const update = (entry: UserListPickerOption) => entry.id === list.id
+          ? applyPickerMembershipChange(entry, !removing, itemId)
+          : entry;
+        this.userLists.update(lists => lists.map(update));
+        this.userListsPage.update(page => page ? { ...page, content: page.content.map(update) } : page);
         if (removing && list.id === this.listId()) this.load(true);
         this.toasts.success(removing ? this.trendingCopy.listRemoved : this.trendingCopy.listAdded);
       },

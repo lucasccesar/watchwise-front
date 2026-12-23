@@ -105,6 +105,7 @@ describe('TrendingComponent', () => {
       busyListId: signal(null),
       listRequests: new Subscription(),
       userLists,
+      userListsPage: signal(null),
       contentApi,
       closeListDialog: vi.fn(),
       handleSessionError: vi.fn(() => false),

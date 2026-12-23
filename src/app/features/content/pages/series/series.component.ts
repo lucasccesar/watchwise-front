@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../utils/list-picker-membership.utils';
 import { contentNavigationState, hasOpenPopover, localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -992,31 +993,24 @@ export class SeriesComponent implements OnInit, OnDestroy {
   protected toggleSeriesInList(list: UserListPickerOption): void {
     if (this.actionPending() || (list.containsContent !== true && !this.canAddContentToList(list))) return;
     if (list.containsContent) {
-      this.runAction(this.findSeriesItemInList(list.id, this.contentId(), 1).pipe(
+      this.runAction(resolvePickerItemId(list, () => this.findSeriesItemInList(list.id, this.contentId(), 1)).pipe(
         switchMap((itemId) => itemId ? this.api.removeListItem(list.id, itemId) : throwError(() => new Error('List item not found'))),
       ), () => {
         this.showToast(this.copy.seriesListRemoved);
-        this.updateSeriesListMembership(list, false);
+        this.updateSeriesListMembership(list, false, null);
       });
       return;
     }
-    this.runAction(this.api.addSeriesToList(list.id, this.tmdbId()), () => {
+    this.runAction(this.api.addSeriesToList(list.id, this.tmdbId()), (created) => {
       this.showToast(this.copy.seriesListAdded);
-      this.updateSeriesListMembership(list, true);
+      this.updateSeriesListMembership(list, true, extractCreatedListItemId(created));
     });
   }
 
-  private updateSeriesListMembership(list: UserListPickerOption, containsContent: boolean): void {
-    const updateList = (current: UserListPickerOption): UserListPickerOption => {
-      if (current.id !== list.id) return current;
-      const wasInList = current.containsContent === true;
-      const countDelta = Number(containsContent) - Number(wasInList);
-      return {
-        ...current,
-        containsContent,
-        ...(current.itemsCount === undefined ? {} : { itemsCount: Math.max(0, current.itemsCount + countDelta) }),
-      };
-    };
+  private updateSeriesListMembership(list: UserListPickerOption, containsContent: boolean, itemId: string | null): void {
+    const updateList = (current: UserListPickerOption): UserListPickerOption => current.id === list.id
+      ? applyPickerMembershipChange(current, containsContent, itemId)
+      : current;
 
     this.userLists.update((current) => current.map(updateList));
     this.userListsPage.update((current) => current
@@ -1632,13 +1626,13 @@ export class SeriesComponent implements OnInit, OnDestroy {
     if (menu && closeMenu) menu.open = false;
   }
 
-  private runAction<T>(request: Observable<T>, success: () => void, failure?: (error: unknown) => void): void {
+  private runAction<T>(request: Observable<T>, success: (value: T) => void, failure?: (error: unknown) => void): void {
     if (this.actionPending()) return;
     this.actionPending.set(true);
     this.requests.add(request.subscribe({
-      next: () => {
+      next: (value) => {
         this.actionPending.set(false);
-        success();
+        success(value);
       },
       error: (error: unknown) => {
         this.actionPending.set(false);

@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../../content/utils/list-picker-membership.utils';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
@@ -587,8 +588,8 @@ export class WatchlistComponent implements OnDestroy {
     const tmdbId = item ? this.tmdbId(item) : null;
     if (!item || !tmdbId || (!removing && !this.canAddToList(list)) || this.busyListId()) return;
     this.busyListId.set(list.id);
-    const request = removing
-      ? (list.contentItemId ? of(list.contentItemId) : this.findCardInList(list.id, item)).pipe(
+    const request: Observable<unknown> = removing
+      ? resolvePickerItemId(list, () => this.findCardInList(list.id, item)).pipe(
           switchMap((itemId) => itemId
             ? this.contentApi.removeListItem(list.id, itemId)
             : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
@@ -597,11 +598,14 @@ export class WatchlistComponent implements OnDestroy {
         ? this.contentApi.addMovieToList(list.id, tmdbId)
         : this.contentApi.addSeriesToList(list.id, tmdbId);
     this.listRequests.add(request.subscribe({
-      next: () => {
+      next: (created) => {
         this.busyListId.set(null);
-        this.userLists.update((lists) => lists.map((candidate) => candidate.id === list.id
-          ? { ...candidate, containsContent: !removing, contentItemId: null, itemsCount: Math.max(0, (candidate.itemsCount ?? 0) + (removing ? -1 : 1)) }
-          : candidate));
+        const itemId = extractCreatedListItemId(created);
+        const update = (candidate: UserListPickerOption) => candidate.id === list.id
+          ? applyPickerMembershipChange(candidate, !removing, itemId)
+          : candidate;
+        this.userLists.update(lists => lists.map(update));
+        this.userListsPage.update(page => page ? { ...page, content: page.content.map(update) } : page);
         this.closeListDialog();
         this.toasts.success(removing ? this.trendingCopy.listRemoved : this.trendingCopy.listAdded);
       },

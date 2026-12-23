@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../../content/utils/list-picker-membership.utils';
 import { ModalFocusDirective } from '../../../../shared/directives/modal-focus.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -329,8 +330,8 @@ export class TrendingComponent implements OnInit, OnDestroy {
     const removing = list.containsContent === true;
     if (!card || (!removing && !this.canAddToList(list)) || this.busyListId()) return;
     this.busyListId.set(list.id);
-    const request = removing
-      ? (list.contentItemId ? of(list.contentItemId) : this.findCardInList(list.id, card)).pipe(
+    const request: Observable<unknown> = removing
+      ? resolvePickerItemId(list, () => this.findCardInList(list.id, card)).pipe(
           switchMap((itemId) => itemId
             ? this.contentApi.removeListItem(list.id, itemId)
             : throwError(() => new Error('O conteúdo indicado não foi encontrado na lista.'))),
@@ -339,11 +340,14 @@ export class TrendingComponent implements OnInit, OnDestroy {
         ? this.contentApi.addMovieToList(list.id, card.tmdbId)
         : this.contentApi.addSeriesToList(list.id, card.tmdbId);
     this.listRequests.add(request.subscribe({
-      next: () => {
+      next: (created) => {
         this.busyListId.set(null);
-        this.userLists.update((lists) => lists.map((item) => item.id === list.id
-          ? { ...item, containsContent: !removing, contentItemId: null, itemsCount: Math.max(0, (item.itemsCount ?? 0) + (removing ? -1 : 1)) }
-          : item));
+        const itemId = extractCreatedListItemId(created);
+        const update = (item: UserListPickerOption) => item.id === list.id
+          ? applyPickerMembershipChange(item, !removing, itemId)
+          : item;
+        this.userLists.update(lists => lists.map(update));
+        this.userListsPage.update(page => page ? { ...page, content: page.content.map(update) } : page);
         this.closeListDialog();
         this.toasts.success(removing ? this.copy.listRemoved : this.copy.listAdded);
       },

@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../utils/list-picker-membership.utils';
 import { localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -1022,31 +1023,24 @@ export class SeasonComponent implements OnDestroy {
     if (this.actionPending() || (list.containsContent !== true && !this.canAddToList(list))) return;
     this.listsOpen.set(false);
     if (list.containsContent) {
-      this.runAction(this.findSeasonItemInList(list.id, this.contentId(), 1).pipe(
+      this.runAction(resolvePickerItemId(list, () => this.findSeasonItemInList(list.id, this.contentId(), 1)).pipe(
         switchMap((itemId) => itemId ? this.api.removeListItem(list.id, itemId) : throwError(() => new Error('List item not found'))),
       ), () => {
         this.showToast(this.copy.seasonListRemoved);
-        this.updateSeasonListMembership(list, false);
+        this.updateSeasonListMembership(list, false, null);
       });
       return;
     }
-    this.runAction(this.api.addSeasonToList(list.id, this.tmdbId(), this.seasonNumber()), () => {
+    this.runAction(this.api.addSeasonToList(list.id, this.tmdbId(), this.seasonNumber()), (created) => {
       this.showToast(this.copy.seasonListAdded);
-      this.updateSeasonListMembership(list, true);
+      this.updateSeasonListMembership(list, true, extractCreatedListItemId(created));
     });
   }
 
-  private updateSeasonListMembership(list: UserListPickerOption, containsContent: boolean): void {
-    const updateList = (current: UserListPickerOption): UserListPickerOption => {
-      if (current.id !== list.id) return current;
-      const wasInList = current.containsContent === true;
-      const countDelta = Number(containsContent) - Number(wasInList);
-      return {
-        ...current,
-        containsContent,
-        ...(current.itemsCount === undefined ? {} : { itemsCount: Math.max(0, current.itemsCount + countDelta) }),
-      };
-    };
+  private updateSeasonListMembership(list: UserListPickerOption, containsContent: boolean, itemId: string | null): void {
+    const updateList = (current: UserListPickerOption): UserListPickerOption => current.id === list.id
+      ? applyPickerMembershipChange(current, containsContent, itemId)
+      : current;
 
     this.userLists.update((current) => current.map(updateList));
     this.userListsPage.update((current) => current

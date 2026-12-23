@@ -1,3 +1,4 @@
+import { applyPickerMembershipChange, extractCreatedListItemId, resolvePickerItemId } from '../../utils/list-picker-membership.utils';
 import { localContentReturnUrl } from '../../utils/content-navigation';
 import { ContentVideoModalComponent } from '../../components/content-video-modal/content-video-modal.component';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
@@ -503,16 +504,16 @@ export class EpisodeComponent implements OnDestroy {
     if (!page || this.busy() || (list.containsContent !== true && !this.canAddEpisodeToList(list))) return;
     this.busy.set(true);
     const request = list.containsContent === true
-      ? this.findEpisodeItemInList(list.id, page.details.contentId, 1).pipe(
+      ? resolvePickerItemId(list, () => this.findEpisodeItemInList(list.id, page.details.contentId, 1)).pipe(
           switchMap(itemId => itemId
             ? this.api.removeListItem(list.id, itemId)
             : throwError(() => new Error('Episode not found in the list'))),
         )
       : this.api.addEpisodeToList(list.id, this.tmdbId(), this.seasonNumber(), this.episodeNumber());
-    this.runMutation(page.details.contentId, request, () => {
+    this.runMutation<unknown>(page.details.contentId, request, (created) => {
         const containsContent = list.containsContent !== true;
         const update = (item: UserListPickerOption): UserListPickerOption => item.id === list.id
-          ? { ...item, containsContent, ...(item.itemsCount === undefined ? {} : { itemsCount: Math.max(0, item.itemsCount + (containsContent ? 1 : -1)) }) }
+          ? applyPickerMembershipChange(item, containsContent, extractCreatedListItemId(created))
           : item;
         this.userLists.update(items => items.map(update));
         this.userListsPage.update(current => current ? { ...current, content: current.content.map(update) } : current);
