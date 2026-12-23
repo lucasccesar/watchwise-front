@@ -237,16 +237,16 @@
           </nav>
         } @else if (currentPreview.totalPages > 1 && !currentJob.resolutionProgress) {
           <nav class="settings-import-pagination" [attr.aria-label]="copy.preview.pageLabel">
-            <button class="settings-secondary-button" type="button" [disabled]="busy() || previewPage() === 0" (click)="loadPreviewPage(previewPage() - 1)" data-ww-button="secondary">{{ copy.actions.previous }}</button>
-            <span>{{ copy.preview.page }} {{ previewPage() + 1 }} {{ copy.preview.of }} {{ currentPreview.totalPages }}</span>
-            <button class="settings-secondary-button" type="button" [disabled]="busy() || previewPage() + 1 >= currentPreview.totalPages" (click)="loadPreviewPage(previewPage() + 1)" data-ww-button="secondary">{{ copy.actions.next }}</button>
+            <button class="settings-secondary-button" type="button" [disabled]="busy() || previewPage() <= 1" (click)="loadPreviewPage(previewPage() - 1)" data-ww-button="secondary">{{ copy.actions.previous }}</button>
+            <span>{{ copy.preview.page }} {{ previewPage() }} {{ copy.preview.of }} {{ currentPreview.totalPages }}</span>
+            <button class="settings-secondary-button" type="button" [disabled]="busy() || !hasNextPreviewPage()" (click)="loadPreviewPage(previewPage() + 1)" data-ww-button="secondary">{{ copy.actions.next }}</button>
           </nav>
         }
       </section>
     }
 
     @if ((currentJob.state === 'COMPLETED' || currentJob.state === 'COMPLETED_WITH_WARNINGS') && !result()) {
-      <button class="settings-secondary-button settings-import-new" type="button" [disabled]="resultLoading()" (click)="loadResultPage(0)" data-ww-button="secondary">
+      <button class="settings-secondary-button settings-import-new" type="button" [disabled]="resultLoading()" (click)="loadResultPage()" data-ww-button="secondary">
         {{ resultLoading() ? copy.result.loading : copy.actions.viewResult }}
       </button>
     }
@@ -268,9 +268,9 @@
         }
         @if (currentResult.totalPages > 1) {
           <nav class="settings-import-pagination" [attr.aria-label]="copy.preview.resultPageLabel">
-            <button class="settings-secondary-button" type="button" [disabled]="resultPage() === 0" (click)="loadResultPage(resultPage() - 1)" data-ww-button="secondary">{{ copy.actions.previous }}</button>
-            <span>{{ copy.preview.page }} {{ resultPage() + 1 }} {{ copy.preview.of }} {{ currentResult.totalPages }}</span>
-            <button class="settings-secondary-button" type="button" [disabled]="resultPage() + 1 >= currentResult.totalPages" (click)="loadResultPage(resultPage() + 1)" data-ww-button="secondary">{{ copy.actions.next }}</button>
+            <button class="settings-secondary-button" type="button" [disabled]="resultPage() <= 1" (click)="loadResultPage(resultPage() - 1)" data-ww-button="secondary">{{ copy.actions.previous }}</button>
+            <span>{{ copy.preview.page }} {{ resultPage() }} {{ copy.preview.of }} {{ currentResult.totalPages }}</span>
+            <button class="settings-secondary-button" type="button" [disabled]="!hasNextResultPage()" (click)="loadResultPage(resultPage() + 1)" data-ww-button="secondary">{{ copy.actions.next }}</button>
           </nav>
         }
       </section>

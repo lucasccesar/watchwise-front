@@ -242,8 +242,8 @@ export class ImportsApiService {
     return this.http.put<ImportJob>(`${this.baseUrl}/${encodeURIComponent(importId)}/selection`, selection, { withCredentials: true });
   }
 
-  getPreview(importId: string, pageIndex = 0, size = 20): Observable<ImportPage<ImportPreviewItem>> {
-    const params = new HttpParams().set('page', this.apiPageNumber(pageIndex)).set('size', size);
+  getPreview(importId: string, page = 1, size = 20): Observable<ImportPage<ImportPreviewItem>> {
+    const params = new HttpParams().set('page', Math.max(1, page)).set('size', size);
     return this.http.get<ImportPage<ImportPreviewItem>>(`${this.baseUrl}/${encodeURIComponent(importId)}/preview`, { params, withCredentials: true });
   }
 
@@ -272,16 +272,12 @@ export class ImportsApiService {
     return this.http.post<ImportJob>(`${this.baseUrl}/${encodeURIComponent(importId)}/cancel`, null, { withCredentials: true });
   }
 
-  getResult(importId: string, pageIndex = 0, size = 20): Observable<ImportPage<ImportPreviewItem>> {
-    const params = new HttpParams().set('page', this.apiPageNumber(pageIndex)).set('size', size);
+  getResult(importId: string, page = 1, size = 20): Observable<ImportPage<ImportPreviewItem>> {
+    const params = new HttpParams().set('page', Math.max(1, page)).set('size', size);
     return this.http.get<ImportPage<ImportPreviewItem>>(`${this.baseUrl}/${encodeURIComponent(importId)}/result`, { params, withCredentials: true });
   }
 
   retry(importId: string): Observable<ImportJob> {
     return this.http.post<ImportJob>(`${this.baseUrl}/${encodeURIComponent(importId)}/retry`, null, { withCredentials: true });
-  }
-
-  private apiPageNumber(pageIndex: number): number {
-    return pageIndex <= 0 ? 0 : pageIndex + 1;
   }
 }

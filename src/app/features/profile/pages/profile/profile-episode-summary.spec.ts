@@ -29,7 +29,6 @@ function createProfilePage(summary: Record<string, unknown>, section: keyof type
   const diaryApi = {
     getDiaryPage: vi.fn().mockReturnValue(of({ content: [], page: 1, size: 30, totalElements: 0, totalPages: 0, hasNext: false })),
     getUserReviewsPage: vi.fn().mockReturnValue(of({ content: [] })),
-    getAllDiaryEntries: vi.fn().mockReturnValue(of([])),
   };
   const contentApi = { getSeasonEpisodes: vi.fn(() => of([])) };
   const profileApi = { getSummary: vi.fn().mockReturnValue(of(summary)) };
@@ -183,7 +182,9 @@ describe('Profile episode summary', () => {
     const { page, diaryApi, profileApi } = createProfilePage(summary);
 
     expect(profileApi.getSummary).toHaveBeenCalledWith('viewer', 'EPISODE');
-    expect(diaryApi.getAllDiaryEntries).not.toHaveBeenCalled();
+    expect(diaryApi.getDiaryPage).toHaveBeenCalledExactlyOnceWith('viewer', {
+      page: 1, size: 30, sortBy: 'NEWEST', type: 'EPISODE',
+    });
     expect(page.overviewRatingsSummary()).toEqual(episodeRatings);
     expect(page.overviewRatingsDistribution()).toEqual(episodeRatings.distribution);
     expect(page.recentSeriesItems()).toMatchObject([
@@ -205,7 +206,7 @@ describe('Profile episode summary', () => {
     };
     const { page, diaryApi } = createProfilePage(summary);
 
-    expect(diaryApi.getAllDiaryEntries).not.toHaveBeenCalled();
+    expect(diaryApi.getDiaryPage).toHaveBeenCalledTimes(1);
     expect(page.overviewRatingsSummary()).toBeNull();
     expect(page.overviewRatingsDistribution()).toEqual([]);
   });

@@ -236,10 +236,6 @@ export class DiaryApiService {
     return this.http.delete<void>('/api/v1/diary/bulk', { body: { ids } });
   }
 
-  getAllDiaryEntries(userId: string, hasReview?: boolean): Observable<DiaryRecord[]> {
-    return readAllPages(page => this.getDiaryPage(userId, { page, size: 1000, hasReview, sortBy: 'NEWEST' }));
-  }
-
   getReviewsSummary(userId: string): Observable<DiaryReviewsSummary> {
     return this.http.get<DiaryReviewsSummary>(
       `/api/v1/users/${encodeURIComponent(userId)}/summary/diary-reviews`,

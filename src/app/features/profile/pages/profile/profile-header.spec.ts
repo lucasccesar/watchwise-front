@@ -24,7 +24,6 @@ function createProfilePage(summary: Record<string, unknown>) {
   const diaryApi = {
     getDiaryPage: vi.fn().mockReturnValue(of({ content: [], page: 1, size: 30, totalElements: 0, totalPages: 0, hasNext: false })),
     getUserReviewsPage: vi.fn().mockReturnValue(of({ content: [] })),
-    getAllDiaryEntries: vi.fn().mockReturnValue(of([])),
   };
   const searchApi = { search: vi.fn().mockReturnValue(NEVER) };
   const profileApi = { getHeader: vi.fn(), getUser: vi.fn(), setFollow: vi.fn(), getSummary: vi.fn().mockReturnValue(of(summary)) };

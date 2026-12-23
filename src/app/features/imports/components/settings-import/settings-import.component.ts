@@ -94,8 +94,10 @@ export class SettingsImportComponent {
   protected readonly reviewPageIndex = signal(0);
   protected readonly reviewHasMore = signal(false);
   protected readonly reviewLoading = signal(false);
-  protected readonly previewPage = signal(0);
-  protected readonly resultPage = signal(0);
+  protected readonly previewPage = signal(1);
+  protected readonly resultPage = signal(1);
+  protected readonly hasNextPreviewPage = computed(() => this.previewPage() < (this.preview()?.totalPages ?? 0));
+  protected readonly hasNextResultPage = computed(() => this.resultPage() < (this.result()?.totalPages ?? 0));
   protected readonly busy = signal(false);
   protected readonly resultLoading = signal(false);
   protected readonly error = signal('');
@@ -292,7 +294,7 @@ export class SettingsImportComponent {
     return this.copy.reviewQueue.page.replace('{page}', String(this.reviewPageIndex() + 1));
   }
 
-  protected loadResultPage(page: number): void {
+  protected loadResultPage(page = 1): void {
     const job = this.job();
     if (!job || this.busy()) return;
     this.resultLoading.set(true);
@@ -592,8 +594,8 @@ export class SettingsImportComponent {
     this.preview.set(null);
     this.result.set(null);
     this.resultLoading.set(false);
-    this.previewPage.set(0);
-    this.resultPage.set(0);
+    this.previewPage.set(1);
+    this.resultPage.set(1);
     this.error.set('');
     this.editDrafts.set({});
     this.passDrafts.set({});
@@ -701,7 +703,7 @@ export class SettingsImportComponent {
     if (job.state === 'RESOLVING' && job.resolutionProgress) this.syncReviewQueue(job);
     if (this.shouldPollJob(job)) {
       this.watchForProgress(job.id);
-      if (job.state === 'RESOLVING' && !this.hasResolutionProgressCapability(job)) this.loadPreviewPage(0);
+      if (job.state === 'RESOLVING' && !this.hasResolutionProgressCapability(job)) this.loadPreviewPage(1);
       return;
     }
     this.stopPolling();
@@ -718,7 +720,7 @@ export class SettingsImportComponent {
     }
     if (job.state === 'READY') {
       if (job.resolutionProgress?.reviewRequiredCount) this.syncReviewQueue(job);
-      else this.loadPreviewPage(0);
+      else this.loadPreviewPage(1);
       return;
     }
   }
@@ -897,7 +899,7 @@ export class SettingsImportComponent {
             if (job.resolutionProgress) this.syncReviewQueue(job);
             else if (!this.hasResolutionProgressCapability(job)) {
               if (previousJob?.state !== 'RESOLVING' || job.previewVersion !== previousJob.previewVersion) {
-                this.previewPage.set(0);
+                this.previewPage.set(1);
               }
               this.loadPreviewPage(this.previewPage());
             }
@@ -931,12 +933,12 @@ export class SettingsImportComponent {
     if (job.state === 'RESOLVING' && job.resolutionProgress) this.syncReviewQueue(job);
     if (this.shouldPollJob(job)) {
       this.watchForProgress(job.id);
-      if (job.state === 'RESOLVING' && !this.hasResolutionProgressCapability(job)) this.loadPreviewPage(0);
+      if (job.state === 'RESOLVING' && !this.hasResolutionProgressCapability(job)) this.loadPreviewPage(1);
       return;
     }
     if (job.state === 'READY') {
       if (job.resolutionProgress?.reviewRequiredCount) this.syncReviewQueue(job);
-      else this.loadPreviewPage(0);
+      else this.loadPreviewPage(1);
     }
   }
 

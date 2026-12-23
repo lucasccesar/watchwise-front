@@ -4,7 +4,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { DestroyRef, Injector, runInInjectionContext, signal } from '@angular/core';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { ImportEditableField, ImportJob, ImportPreviewItem, ImportsApiService } from '../../data-access/imports-api.service';
+import { ImportEditableField, ImportJob, ImportPage, ImportPreviewItem, ImportsApiService } from '../../data-access/imports-api.service';
 import { ImportProgressMonitorService } from '../../data-access/import-progress-monitor.service';
 import { SettingsImportComponent } from './settings-import.component';
 
@@ -65,6 +65,13 @@ function componentWithApi(api: Partial<ImportsApiService>) {
     reviewItems: (() => ImportPreviewItem[]) & { set(items: ImportPreviewItem[]): void };
     reviewHasMore(): boolean;
     preview(): { items: unknown[] } | null;
+    previewPage(): number;
+    resultPage(): number;
+    hasNextPreviewPage(): boolean;
+    hasNextResultPage(): boolean;
+    loadPreviewPage(page: number): void;
+    loadResultPage(page?: number): void;
+    loadMoreReviewItems(): void;
     reviewPageIndex(): number;
     hasNextReviewPage(): boolean;
     progressProcessedItems(progress: NonNullable<ImportJob['progress']>): number;
@@ -247,7 +254,7 @@ describe('SettingsImportComponent review queue', () => {
   it('uses the paged preview fallback when the server marks a legacy job', () => {
     const api = {
       getImport: vi.fn().mockReturnValue(NEVER),
-      getPreview: vi.fn().mockReturnValue(of({ items: [], page: 0 })),
+      getPreview: vi.fn().mockReturnValue(of({ items: [], page: 1 })),
     };
     const component = componentWithApi(api);
     const job = { ...resolvingJob(), resolutionProgressAvailable: false } as ImportJob & {
@@ -257,7 +264,7 @@ describe('SettingsImportComponent review queue', () => {
 
     component.handleJob(job);
 
-    expect(api.getPreview).toHaveBeenCalledOnce();
+    expect(api.getPreview).toHaveBeenCalledExactlyOnceWith('import-1', 1);
     component.stopPolling();
   });
 
@@ -339,19 +346,53 @@ describe('SettingsImportComponent review queue', () => {
   });
 });
 
-it.each(['preview', 'result'] as const)('preserves the zero-based %s response and translates later request pages', endpoint => {
-  const get = vi.fn((_url: string, options: { params: HttpParams }) => of({
-    items: [], page: Number(options.params.get('page')) === 0 ? 0 : Number(options.params.get('page')) - 1,
+function pagedImportsApi() {
+  const get = vi.fn((url: string, { params }: { params: HttpParams }) => of<ImportPage<ImportPreviewItem>>({
+    importId: 'import-1', state: url.endsWith('/preview') ? 'READY' : 'COMPLETED',
+    previewVersion: 2, previewDigest: null, items: [], page: Math.max(1, Number(params.get('page'))),
+    size: 20, totalElements: 25, totalPages: 2,
   }));
-  const api = new ImportsApiService({ get } as unknown as HttpClient);
-  const request = endpoint === 'preview' ? api.getPreview.bind(api) : api.getResult.bind(api);
-  const pages: number[] = [];
-  request('import-1', 0).subscribe(result => pages.push(result.page));
-  request('import-1', 1).subscribe(result => pages.push(result.page));
+  return { api: new ImportsApiService({ get } as unknown as HttpClient), get };
+}
 
-  expect(get.mock.calls.map(([url, options]) => [url, options.params.get('page')])).toEqual([
-    [`/api/v1/imports/import-1/${endpoint}`, '0'],
-    [`/api/v1/imports/import-1/${endpoint}`, '2'],
-  ]);
-  expect(pages).toEqual([0, 1]);
+describe.each(['preview', 'result'] as const)('Import %s pagination', (endpoint) => {
+  it('defaults to page 1, clamps smaller values and sends later page numbers directly', () => {
+    const { api, get } = pagedImportsApi();
+    const request = endpoint === 'preview' ? api.getPreview.bind(api) : api.getResult.bind(api);
+
+    request('import-1').subscribe();
+    request('import-1', 0).subscribe();
+    request('import-1', -2).subscribe();
+    request('import-1', 2).subscribe();
+
+    const url = `/api/v1/imports/import-1/${endpoint}`;
+    expect(get.mock.calls.map(([path, { params }]) => [path, params.get('page')])).toEqual([
+      [url, '1'], [url, '1'], [url, '1'], [url, '2'],
+    ]);
+  });
+
+  it('opens page 1 and navigates to the last page and back without skipping pages', () => {
+    const { api, get } = pagedImportsApi();
+    const component = componentWithApi(api);
+    const isPreview = endpoint === 'preview';
+    const page = isPreview ? component.previewPage : component.resultPage;
+    const hasNextPage = isPreview ? component.hasNextPreviewPage : component.hasNextResultPage;
+    const loadPage = (number: number) => isPreview ? component.loadPreviewPage(number) : component.loadResultPage(number);
+    const job: ImportJob = { ...resolvingJob(), state: isPreview ? 'READY' : 'COMPLETED', resolutionProgress: null };
+
+    component.handleJob(job);
+    if (!isPreview) component.loadResultPage();
+    expect(get.mock.calls[0]?.[1].params.get('page')).toBe('1');
+    expect(page()).toBe(1);
+    expect(hasNextPage()).toBe(true);
+
+    loadPage(page() + 1);
+    expect(page()).toBe(2);
+    expect(hasNextPage()).toBe(false);
+
+    loadPage(page() - 1);
+    expect(page()).toBe(1);
+    expect(get.mock.calls.map(([, { params }]) => params.get('page'))).toEqual(['1', '2', '1']);
+    expect(component.reviewPageIndex()).toBe(0);
+  });
 });
