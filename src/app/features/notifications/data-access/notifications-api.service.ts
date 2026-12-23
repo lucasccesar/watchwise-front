@@ -99,6 +99,7 @@ export interface NotificationView {
 }
 
 export interface NotificationViewPage {
+  backdropPath?: string | null;
   content: NotificationView[];
   page: number;
   size: number;
@@ -132,12 +133,6 @@ export interface FollowRequestPage {
 export class NotificationsApiService {
   constructor(private readonly http: HttpClient) {}
 
-  getBannerBackdrop(): Observable<{ latestWatchedBackdropPath: string | null }> {
-    return this.http.get<{ latestWatchedBackdropPath: string | null }>(
-      '/api/v1/users/me/summary/latest-watched-backdrop',
-    );
-  }
-
   getView(options: { page: number; size: number; isRead?: boolean }): Observable<NotificationViewPage> {
     let params = new HttpParams().set('page', options.page).set('size', options.size);
     if (options.isRead !== undefined) params = params.set('isRead', options.isRead);
@@ -146,6 +141,13 @@ export class NotificationsApiService {
 
   markAsRead(notificationId: string): Observable<void> {
     return this.http.patch<void>(`/api/v1/notifications/${encodeURIComponent(notificationId)}/read`, {});
+  }
+
+  markAllAsRead(): Observable<{ updatedCount: number; unreadNotifications: 0 }> {
+    return this.http.patch<{ updatedCount: number; unreadNotifications: 0 }>(
+      '/api/v1/notifications/read-all',
+      null,
+    );
   }
 
   getFollowRequests(page = 1, size = 20): Observable<FollowRequestPage> {

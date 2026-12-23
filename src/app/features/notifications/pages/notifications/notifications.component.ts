@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EMPTY, Observable, Subscription, catchError, expand, finalize, from, map, mergeMap, of, reduce, switchMap, toArray } from 'rxjs';
+import { EMPTY, Subscription, expand, finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppShellStateService } from '../../../../core/ui/app-shell-state.service';
-import { AuthSessionService } from '../../../../core/session/session.service';
 import {
   NotificationView,
   NotificationViewPage,
@@ -57,7 +56,6 @@ export class NotificationsComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly shellState = inject(AppShellStateService);
-  private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -69,12 +67,6 @@ export class NotificationsComponent {
   constructor(private readonly api: NotificationsApiService) {}
 
   ngOnInit(): void {
-    if (this.session.user()) {
-      this.api.getBannerBackdrop()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({ next: (summary) => this.heroBackdropPath.set(summary.latestWatchedBackdropPath),
-          error: () => this.heroBackdropPath.set(null) });
-    }
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(query => {
       const filter = readViewOption(query.get('filter'), ['all', 'read', 'unread'] as const, 'all');
       const page = readViewPage(query.get('page'));
@@ -117,27 +109,26 @@ export class NotificationsComponent {
   protected markAllRead(): void {
     if (!this.unreadCount() || this.markingAllRead()) return;
     this.markingAllRead.set(true);
-    this.unreadPages()
+    this.api.markAllAsRead()
       .pipe(
-        switchMap(ids => from(ids).pipe(
-          mergeMap(id => this.api.markAsRead(id).pipe(
-            map(() => true),
-            catchError(() => of(false)),
-          ), 4),
-          toArray(),
-        )),
         takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.markingAllRead.set(false)),
       )
       .subscribe({
-        next: results => {
-          this.markingAllRead.set(false);
-          if (results.some(ok => !ok)) this.toasts.error(this.copy.actionError);
-          this.load(true);
+        next: ({ unreadNotifications }) => {
+          this.unreadCount.set(unreadNotifications);
+          this.shellState.hasUnreadNotifications.set(false);
+          if (this.filter() === 'unread') {
+            this.notifications.set([]);
+            this.filteredCount.set(0);
+            this.hasNext.set(false);
+          } else {
+            this.notifications.update(items => items.map(item => item.isRead ? item : { ...item, isRead: true }));
+            this.filteredCount.set(this.totalCount());
+            this.hasNext.set(this.notifications().length < this.filteredCount());
+          }
         },
-        error: () => {
-          this.markingAllRead.set(false);
-          this.toasts.error(this.copy.actionError);
-        },
+        error: () => this.toasts.error(this.copy.actionError),
       });
   }
 
@@ -149,17 +140,13 @@ export class NotificationsComponent {
       ? this.api.acceptFollowRequest(requesterId)
       : this.api.rejectFollowRequest(requesterId);
     request.pipe(
-      switchMap(() => item.isRead ? of(true) : this.api.markAsRead(item.id).pipe(
-        map(() => true),
-        catchError(() => of(false)),
-      )),
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.busyNotificationIds.delete(item.id)),
     ).subscribe({
-      next: (markedRead) => {
+      next: () => {
         this.followDecisions.update((current) => new Map(current).set(item.id, decision));
         this.toasts.success(decision === 'accepted' ? this.copy.acceptedMessage : this.copy.declinedMessage);
-        if (markedRead) this.markNotificationReadLocally(item.id);
+        this.markNotificationReadLocally(item.id);
       },
       error: () => this.toasts.error(this.copy.actionError),
     });
@@ -383,6 +370,7 @@ export class NotificationsComponent {
       }
       return [...byId.values()];
     });
+    this.heroBackdropPath.set(result.backdropPath ?? null);
     this.totalCount.set(result.totalNotifications);
     this.unreadCount.set(result.unreadNotifications);
     this.filteredCount.set(result.totalElements);
@@ -396,21 +384,6 @@ export class NotificationsComponent {
     if (this.filter() === 'unread') return { isRead: false };
     if (this.filter() === 'read') return { isRead: true };
     return {};
-  }
-
-  private unreadPages(): Observable<string[]> {
-    return this.api.getView({ page: 1, size: 50, isRead: false }).pipe(
-      expand((result) => result.hasNext
-        ? this.api.getView({ page: result.page + 1, size: 50, isRead: false })
-        : EMPTY),
-      reduce((ids, result) => {
-        for (const item of result.content) {
-          if (!item.isRead) ids.add(item.id);
-        }
-        return ids;
-      }, new Set<string>()),
-      map(ids => [...ids]),
-    );
   }
 
   private targetRoute(type: NotificationTargetType | null, id: string | null, item: NotificationView): string[] | null {

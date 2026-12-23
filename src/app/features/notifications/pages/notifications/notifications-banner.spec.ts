@@ -1,14 +1,12 @@
 import '@angular/compiler';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
 import { createQueryNavigation } from '../../../../shared/testing/query-navigation.stub';
 import { describe, expect, it, vi } from 'vitest';
-import { AuthSessionService } from '../../../../core/session/session.service';
 import { AppShellStateService } from '../../../../core/ui/app-shell-state.service';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
-import { HomeApiService } from '../../../home/data-access/home-api.service';
 import { NotificationsApiService, type NotificationView, type NotificationViewPage } from '../../data-access/notifications-api.service';
 import { NotificationsComponent } from './notifications.component';
 
@@ -41,11 +39,9 @@ const firstPage: NotificationViewPage = {
   totalNotifications: 21, unreadNotifications: 1,
 };
 
-function setup(initial = {}) {
-  const backdrop = new Subject<{ latestWatchedBackdropPath: string | null }>();
+function setup(initial = {}, httpApi?: NotificationsApiService) {
   const list = new Subject<NotificationViewPage>();
   const api = {
-    getBannerBackdrop: vi.fn(() => backdrop),
     getView: vi.fn((): Observable<NotificationViewPage> => list),
     markAsRead: vi.fn((): Observable<void> => of(undefined)),
     acceptFollowRequest: vi.fn((): Observable<void> => of(undefined)),
@@ -53,89 +49,46 @@ function setup(initial = {}) {
   };
   const toasts = { error: vi.fn(), success: vi.fn() };
   const hasUnreadNotifications = signal(false);
-  const home = { getHomeSummary: vi.fn(() => backdrop) };
   const navigation = createQueryNavigation(initial);
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { queryParamMap: navigation.queryParamMap } },
     { provide: Router, useValue: navigation },
-    { provide: AuthSessionService, useValue: { user: () => ({ id: 'viewer' }) } },
     { provide: AppShellStateService, useValue: { hasUnreadNotifications } },
-    { provide: NotificationsApiService, useValue: api },
-    { provide: HomeApiService, useValue: home },
     { provide: ToastNotificationsService, useValue: toasts },
   ] });
-  const component = runInInjectionContext(injector, () => new TestNotifications(api as unknown as NotificationsApiService));
+  const component = runInInjectionContext(injector, () => new TestNotifications(httpApi ?? api as unknown as NotificationsApiService));
   component.ngOnInit();
-  return { component, list, backdrop, api, home, injector, navigation, toasts, hasUnreadNotifications };
+  return { component, list, api, injector, navigation, toasts, hasUnreadNotifications };
 }
 
 describe('Notifications banner', () => {
-  it('uses the dedicated self endpoint and keeps an explicit null in the response', () => {
-    const response = { latestWatchedBackdropPath: null };
-    const get = vi.fn(() => of(response));
+  it.each([null, '/custom-backdrop.jpg', undefined])('reads the banner from the first notification page (%s)', path => {
+    const get = vi.fn((_url: string, _options: { params: { toString(): string } }) =>
+      of({ ...firstPage, backdropPath: path }));
     const api = new NotificationsApiService({ get } as unknown as HttpClient);
-    let result: unknown;
-    api.getBannerBackdrop().subscribe(value => { result = value; });
-    expect(result).toEqual(response);
-    expect(get).toHaveBeenCalledExactlyOnceWith('/api/v1/users/me/summary/latest-watched-backdrop');
-  });
-
-  it.each([null, '/custom-backdrop.jpg'])('publishes a late backdrop %s independently of cards', path => {
-    const { component, list, backdrop, api, home, injector } = setup();
+    const { component, injector } = setup({}, api);
     try {
-      expect(api.getBannerBackdrop).toHaveBeenCalledExactlyOnceWith();
-      expect(home.getHomeSummary).not.toHaveBeenCalled();
-      expect(api.getView).toHaveBeenCalledExactlyOnceWith({ page: 1, size: 20 });
-      expect(component.state()).toBe('loading');
-      expect(component.banner()).toBeUndefined();
-      list.next(firstPage);
+      expect(get).toHaveBeenCalledOnce();
+      const [url, options] = get.mock.calls[0];
+      expect(url).toBe('/api/v1/notifications/view');
+      expect(options.params.toString()).toBe('page=1&size=20');
       expect(component.state()).toBe('ready');
       expect(component.cards()).toEqual([item]);
-      expect(component.total()).toBe(21);
-      expect(component.unread()).toBe(1);
-      expect(component.banner()).toBeUndefined();
-      backdrop.next({ latestWatchedBackdropPath: path });
-      expect(component.banner()).toBe(path);
+      expect(component.banner()).toBe(path ?? null);
     } finally { injector.destroy(); }
   });
 
-  it('keeps the skeleton while only the backdrop is ready', () => {
-    const { component, list, backdrop, injector } = setup();
-    try {
-      backdrop.next({ latestWatchedBackdropPath: '/early-backdrop.jpg' });
-      expect(component.banner()).toBe('/early-backdrop.jpg');
-      expect(component.state()).toBe('loading');
-      expect(component.cards()).toEqual([]);
-      list.next(firstPage);
-      expect(component.state()).toBe('ready');
-    } finally { injector.destroy(); }
-  });
-
-  it('keeps loading the list if the backdrop fails', () => {
-    const { component, list, backdrop, injector } = setup();
-    try {
-      backdrop.error(new Error('backdrop unavailable'));
-      expect(component.banner()).toBeNull();
-      expect(component.state()).toBe('loading');
-      list.next(firstPage);
-      expect(component.state()).toBe('ready');
-      expect(component.cards()).toEqual([item]);
-    } finally { injector.destroy(); }
-  });
-
-  it('cancels the backdrop and list on destruction', () => {
-    const { component, list, backdrop, injector } = setup();
-    expect(backdrop.observed).toBe(true);
+  it('cancels the list on destruction', () => {
+    const { component, list, injector } = setup();
     expect(list.observed).toBe(true);
     injector.destroy();
-    expect(backdrop.observed).toBe(false);
     expect(list.observed).toBe(false);
-    backdrop.next({ latestWatchedBackdropPath: '/obsolete.jpg' });
+    list.next(firstPage);
     expect(component.banner()).toBeUndefined();
   });
 
   it('preserves pagination and filtering when returning to the unread view', () => {
-    const { component, list, backdrop, api, injector, navigation } = setup();
+    const { component, list, api, injector, navigation } = setup();
     try {
       list.next(firstPage);
       list.complete();
@@ -153,8 +106,6 @@ describe('Notifications banner', () => {
         queryParams: { filter: 'unread' }, replaceUrl: true,
       }));
       expect(api.getView).toHaveBeenLastCalledWith({ page: 1, size: 20, isRead: false });
-      expect(api.getBannerBackdrop).toHaveBeenCalledTimes(1);
-      expect(backdrop.observed).toBe(true);
     } finally { injector.destroy(); }
   });
 
@@ -193,34 +144,27 @@ describe('Notifications list', () => {
     } finally { injector.destroy(); }
   });
 
-  it.each([false, true])('updates the follow decision locally (read write failed: %s)', fail => {
+  it.each(['accepted', 'declined'] as const)('marks the follow notification locally after it is %s', decision => {
     const { component, list, api, injector, hasUnreadNotifications } = setup();
     try {
       const request: NotificationView = { ...item, type: 'FOLLOW_REQUEST', latestActor: {
         id: 'requester', name: 'Requester', username: 'requester', profilePicture: null, isProfilePublic: true,
       } };
       list.next({ ...firstPage, content: [request] });
-      list.complete();
-      if (fail) {
-        api.markAsRead.mockImplementationOnce(() => new Observable(subscriber => {
-          subscriber.error(new HttpErrorResponse({ status: 503 }));
-        }));
-      }
       api.getView.mockClear();
 
-      component.decide(request, 'accepted');
+      component.decide(request, decision);
 
-      expect(api.acceptFollowRequest).toHaveBeenCalledExactlyOnceWith('requester');
-      expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith(item.id);
-      expect(api.markAsRead).toHaveBeenCalledAfter(api.acceptFollowRequest);
-      expect(component.decision(item.id)).toBe('accepted');
+      const calls = decision === 'accepted' ? api.acceptFollowRequest : api.rejectFollowRequest;
+      expect(calls).toHaveBeenCalledExactlyOnceWith('requester');
+      expect(api.markAsRead).not.toHaveBeenCalled();
+      expect(component.decision(item.id)).toBe(decision);
       expect(api.getView).not.toHaveBeenCalled();
-      expect(component.cards()[0].isRead).toBe(!fail);
-      expect(component.unread()).toBe(fail ? 1 : 0);
-      expect(hasUnreadNotifications()).toBe(fail);
+      expect(component.cards()[0].isRead).toBe(true);
+      expect(component.unread()).toBe(0);
+      expect(hasUnreadNotifications()).toBe(false);
     } finally { injector.destroy(); }
   });
-
 
   it('clamps an out-of-range URL without fetching the pages again', () => {
     const { component, list, api, injector, navigation } = setup({ page: '3' });
@@ -245,38 +189,30 @@ describe('Notifications list', () => {
     } finally { injector.destroy(); }
   });
 
-  it('keeps up to four mark-read requests active and refreshes once after partial failure', () => {
-    const { component, list, api, injector, toasts } = setup();
+  it.each(['all', 'unread', 'read'] as const)('marks all notifications in one PATCH from the %s filter', filter => {
+    const readItem = { ...item, id: 'read', isRead: true };
+    const content = filter === 'read' ? [readItem] : filter === 'unread' ? [item] : [item, readItem];
+    const get = vi.fn(() => of({ ...firstPage, content, hasNext: false, totalElements: content.length, totalNotifications: 2 }));
+    const pending = new Subject<{ updatedCount: number; unreadNotifications: 0 }>();
+    const patch = vi.fn(() => pending);
+    const api = new NotificationsApiService({ get, patch } as unknown as HttpClient);
+    const { component: view, injector, hasUnreadNotifications } = setup({ filter }, api);
     try {
-      const unread = Array.from({ length: 8 }, (_, index) => ({ ...item, id: String(index) }));
-      list.next({ ...firstPage, content: unread, unreadNotifications: unread.length });
-      api.getView.mockReturnValueOnce(of({ ...firstPage, content: unread, hasNext: false }));
-      const pending: Subject<void>[] = [];
-      api.markAsRead.mockImplementation(() => {
-        const request = new Subject<void>();
-        pending.push(request);
-        return request;
-      });
-      component.markAll();
-      expect(pending).toHaveLength(4);
-      const fail = pending[0];
-      fail.error(new Error('temporarily unavailable'));
-      expect(pending).toHaveLength(5);
-      expect(pending.filter(request => request.observed)).toHaveLength(4);
-      expect(component.markingAll()).toBe(true);
-      expect(api.getView).toHaveBeenCalledTimes(2);
-      for (const request of pending.slice(1)) {
-        request.next();
-        request.complete();
-      }
-      for (const request of pending.slice(5)) {
-        request.next();
-        request.complete();
-      }
-      expect(pending).toHaveLength(8);
-      expect(component.markingAll()).toBe(false);
-      expect(toasts.error).toHaveBeenCalledOnce();
-      expect(api.getView).toHaveBeenCalledTimes(3);
+      get.mockClear();
+
+      view.markAll();
+      view.markAll();
+
+      expect(get).not.toHaveBeenCalled();
+      expect(patch).toHaveBeenCalledExactlyOnceWith('/api/v1/notifications/read-all', null);
+      expect(view.markingAll()).toBe(true);
+      pending.next({ updatedCount: 1, unreadNotifications: 0 });
+      pending.complete();
+      expect(view.markingAll()).toBe(false);
+      expect(view.cards()).toEqual(filter === 'unread' ? [] : content.map(card => ({ ...card, isRead: true })));
+      expect(view.filtered()).toBe(filter === 'unread' ? 0 : 2);
+      expect(view.unread()).toBe(0);
+      expect(hasUnreadNotifications()).toBe(false);
     } finally { injector.destroy(); }
   });
 
@@ -294,25 +230,20 @@ describe('Notifications list', () => {
     } finally { injector.destroy(); }
   });
 
-  it('ignores competing follow decisions and marks the notification only once', () => {
+  it('ignores competing follow decisions while the request is pending', () => {
     const { component, api, injector } = setup();
     try {
       const request: NotificationView = { ...item, type: 'FOLLOW_REQUEST', latestActor: {
         id: 'requester', name: 'Requester', username: 'requester', profilePicture: null, isProfilePublic: true,
       } };
       const accept = new Subject<void>();
-      const mark = new Subject<void>();
       api.acceptFollowRequest.mockReturnValueOnce(accept);
-      api.markAsRead.mockReturnValueOnce(mark);
       component.decide(request, 'accepted');
       component.decide(request, 'declined');
       expect(api.rejectFollowRequest).not.toHaveBeenCalled();
       accept.next();
       accept.complete();
-      component.mark(request);
-      expect(api.markAsRead).toHaveBeenCalledExactlyOnceWith(item.id);
-      mark.next();
-      mark.complete();
+      expect(api.markAsRead).not.toHaveBeenCalled();
       expect(component.decision(item.id)).toBe('accepted');
     } finally { injector.destroy(); }
   });
