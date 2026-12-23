@@ -439,20 +439,33 @@ export class SettingsComponent {
   }
 
   protected logoutHere(): void {
+    this.signOut(false);
+  }
+
+  protected logoutAllSessions(): void {
+    this.signOut(true);
+  }
+
+  private signOut(allSessions: boolean): void {
     if (this.busy()) return;
     this.busy.set(true);
     this.session.beginSignOut();
-    this.authApi.logout().pipe(
+    const request = allSessions ? this.authApi.logoutAll() : this.authApi.logout();
+    const clearSession = () => {
+      if (allSessions) this.closeDialog();
+      this.sessionLifecycle.clearAll({ navigateToLogin: true });
+    };
+    request.pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.session.endSignOut();
         this.busy.set(false);
       }),
     ).subscribe({
-      next: () => this.sessionLifecycle.clearAll({ navigateToLogin: true }),
+      next: clearSession,
       error: (error: unknown) => {
         if (error instanceof HttpErrorResponse && error.status === 401) {
-          this.sessionLifecycle.clearAll({ navigateToLogin: true });
+          clearSession();
           return;
         }
         this.toasts.error(this.copy.signOutError);

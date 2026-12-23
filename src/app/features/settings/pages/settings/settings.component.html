@@ -194,7 +194,12 @@
       @if (dialogType === 'delete') {
         <h2 id="settings-dialog-title">{{ copy.deleteAccount }}</h2><p>{{ copy.deleteConfirmation }}</p><label class="settings-field settings-delete-confirm-field"><span>{{ copy.currentPassword }}</span><input type="password" autocomplete="current-password" [value]="deleteAccountPassword()" [disabled]="busy()" (input)="deleteAccountPassword.set($any($event.target).value)" /></label><div class="settings-dialog-actions"><button class="settings-secondary-button" type="button" [disabled]="busy()" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button><button class="settings-danger-button" type="button" [disabled]="busy() || !deleteAccountPassword()" (click)="deleteAccount()" data-ww-button="danger">{{ busy() ? copy.deleting : copy.deletePermanently }}</button></div>
       } @else {
-        <h2 id="settings-dialog-title">{{ copy.signOutAll }}</h2><p>{{ copy.allSessionsUnavailable }}</p><div class="settings-dialog-actions"><button class="settings-secondary-button" type="button" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button><button class="settings-primary-button" type="button" (click)="closeDialog()" data-ww-button="primary">{{ copy.acknowledge }}</button></div>
+        <h2 id="settings-dialog-title">{{ copy.signOutAll }}</h2>
+        <p>{{ copy.signOutAllHint }}</p>
+        <div class="settings-dialog-actions">
+          <button class="settings-secondary-button" type="button" [disabled]="busy()" (click)="closeDialog()" data-ww-button="secondary">{{ copy.cancel }}</button>
+          <button class="settings-danger-button" type="button" [disabled]="busy()" (click)="logoutAllSessions()" data-ww-button="danger">{{ busy() ? copy.signingOut : copy.endAllSessions }}</button>
+        </div>
       }
     </section>
   </app-dialog-backdrop>

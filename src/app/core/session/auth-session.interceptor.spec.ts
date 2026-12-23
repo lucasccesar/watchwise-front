@@ -102,7 +102,7 @@ describe('authSessionInterceptor', () => {
 
   it.each([
     '/api/v1/auth/login?source=menu', '/api/v1/auth/refresh',
-    '/api/v1/auth/logout', '/api/v1/users/me/session', 'https://external.test/api/v1/example',
+    '/api/v1/auth/logout', '/api/v1/auth/logout-all', '/api/v1/users/me/session', 'https://external.test/api/v1/example',
   ])('does not renew on 401 from %s', (url) => {
     const { injector, http, lifecycle } = setup();
     const next = vi.fn(() => throwError(() => unauthorized));

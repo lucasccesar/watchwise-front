@@ -25,7 +25,7 @@ function createSettings() {
     beginSignOut: vi.fn(),
     endSignOut: vi.fn(),
   };
-  const authApi = { logout: vi.fn(() => of(undefined)) };
+  const authApi = { logout: vi.fn(() => of(undefined)), logoutAll: vi.fn(() => of(undefined)) };
   const lifecycle = { clearAll: vi.fn() };
   const toasts = { warning: vi.fn(), error: vi.fn() };
   const injector = Injector.create({ providers: [
@@ -79,6 +79,27 @@ describe('Settings account changes and image preview', () => {
     }
     component['logoutHere']();
     expect(lifecycle.clearAll).toHaveBeenCalledExactlyOnceWith({ navigateToLogin: true });
+  });
+
+  it.each([204, 401, 403])('handles confirmation to close all sessions with status %s', (status) => {
+    const { component, authApi, lifecycle, toasts } = createSettings();
+    if (status !== 204) {
+      authApi.logoutAll.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+    }
+    component['openDialog']('all-sessions');
+    expect(authApi.logoutAll).not.toHaveBeenCalled();
+
+    component['logoutAllSessions']();
+
+    expect(authApi.logoutAll).toHaveBeenCalledOnce();
+    if (status === 403) {
+      expect(component['dialog']()).toBe('all-sessions');
+      expect(lifecycle.clearAll).not.toHaveBeenCalled();
+      expect(toasts.error).toHaveBeenCalledOnce();
+    } else {
+      expect(component['dialog']()).toBeNull();
+      expect(lifecycle.clearAll).toHaveBeenCalledExactlyOnceWith({ navigateToLogin: true });
+    }
   });
 
   it('closes the dialog and clears session state after account deletion', () => {

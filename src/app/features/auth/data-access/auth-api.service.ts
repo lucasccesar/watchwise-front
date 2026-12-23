@@ -63,4 +63,8 @@ export class AuthApiService {
   logout(): Observable<void> {
     return this.http.post<void>('/api/v1/auth/logout', null);
   }
+
+  logoutAll(): Observable<void> {
+    return this.http.post<void>('/api/v1/auth/logout-all', null);
+  }
 }

@@ -24,6 +24,15 @@ describe('AuthApiService registration', () => {
   });
 });
 
+it('posts to the endpoint that closes all sessions', () => {
+  const http = { post: vi.fn().mockReturnValue(of(undefined)) };
+  const service = new AuthApiService(http as unknown as HttpClient);
+
+  service.logoutAll().subscribe();
+
+  expect(http.post).toHaveBeenCalledExactlyOnceWith('/api/v1/auth/logout-all', null);
+});
+
 describe('Password recovery contract', () => {
   it('uses the two public endpoints without storing the code in a URL', () => {
     const http = { post: vi.fn().mockReturnValue(of(undefined)) };
