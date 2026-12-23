@@ -415,6 +415,13 @@ export class ListsApiService {
     });
   }
 
+  addItemsBulk(listId: string, items: ListContentReference[]): Observable<{ id: string }[]> {
+    return this.http.post<{ id: string }[]>(
+      `/api/v1/lists/${encodeURIComponent(listId)}/items/bulk`,
+      { items },
+    );
+  }
+
   getEditor(listId: string): Observable<ListEditorView> {
     return this.http.get<ListEditorView>(`/api/v1/lists/${encodeURIComponent(listId)}/editor`);
   }

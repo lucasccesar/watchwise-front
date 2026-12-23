@@ -25,7 +25,7 @@ function setup(response: ReturnType<typeof of> | Subject<unknown> = of(ready(0))
   for(const page of pages) getDetail.mockReturnValueOnce(of(page));
   const api = { getEditor: vi.fn().mockReturnValue(response), getDetail,
     updateList: vi.fn().mockReturnValue(of({})), removeItem: vi.fn().mockReturnValue(of(undefined)),
-    addItem: vi.fn().mockReturnValue(of({})) };
+    addItem: vi.fn(), addItemsBulk: vi.fn().mockReturnValue(of([])) };
   const router = { navigate: vi.fn() };
   const toast = {success:vi.fn(),error:vi.fn()};
   const params = new BehaviorSubject(convertToParamMap({ listId: 'list-1' }));
@@ -99,7 +99,7 @@ describe('List editor read model', () => {
     page.submit({preventDefault(){}});
     expect(api.updateList).toHaveBeenCalledWith('list-1',{name:'Queue',description:'Example',visibility:'PRIVATE'});
     expect(api.removeItem).toHaveBeenCalledExactlyOnceWith('list-1','item-2');
-    expect(api.addItem).toHaveBeenCalledExactlyOnceWith('list-1',{type:'MOVIE',tmdbId:'200'});
+    expect(api.addItemsBulk).toHaveBeenCalledExactlyOnceWith('list-1', [{type:'MOVIE',tmdbId:'200'}]);
   });
   it('keeps the optimized route separate from paginated detail', () => {
     const http={get:vi.fn()};
@@ -109,14 +109,42 @@ describe('List editor read model', () => {
     expect(http.get.mock.calls.map(([url])=>url)).toEqual(['/api/v1/lists/list%2Fa/editor','/api/v1/lists/list%2Fa/view']);
   });
 
-  it('retries only unfinished item writes after a later addition fails', () => {
+  it('sends added content in one bulk request after deleting removed items', () => {
+    const { page, api } = setup(of(ready(1)));
+    const post = vi.fn().mockReturnValue(of([{ id: 'a' }, { id: 'b' }, { id: 'c' }]));
+    const lists = new ListsApiService({ post } as unknown as HttpClient);
+    api.addItemsBulk.mockImplementation((id, refs) => lists.addItemsBulk(id, refs));
+    page.removeItem('existing-item-1');
+    for (const tmdbId of ['101', '102', '103']) {
+      page.selectSearchResult({ type: 'MOVIE', tmdbId, title: tmdbId });
+    }
+
+    page.submit(new Event('submit'));
+
+    expect(api.removeItem).toHaveBeenCalledExactlyOnceWith('list-1', 'item-1');
+    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/lists/list-1/items/bulk', {
+      items: [
+        { type: 'MOVIE', tmdbId: '101' },
+        { type: 'MOVIE', tmdbId: '102' },
+        { type: 'MOVIE', tmdbId: '103' },
+      ],
+    });
+    expect(api.removeItem).toHaveBeenCalledBefore(post);
+    expect(api.addItem).not.toHaveBeenCalled();
+  });
+
+  it('batches at most 100 items and retries only the unfinished batch', () => {
     const { page, api, router, toast } = setup(of(ready(1)));
     page.removeItem('existing-item-1');
-    page.selectSearchResult({ type: 'MOVIE', tmdbId: '20', title: 'A' });
-    page.selectSearchResult({ type: 'MOVIE', tmdbId: '21', title: 'B' });
-    api.addItem.mockReturnValueOnce(of({ id: 'saved-20' }))
+    const refs = Array.from({ length: 101 }, (_, index) => ({
+      type: 'MOVIE',
+      tmdbId: String(index + 1000),
+    }));
+    // Inject a large draft to exercise the API boundary beyond the editor's selection cap.
+    page.selectedItems.set(refs.map(reference => ({ key: reference.tmdbId, reference })));
+    api.addItemsBulk.mockReturnValueOnce(of(refs.slice(0, 100).map(ref => ({ id: ref.tmdbId }))))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
-      .mockReturnValueOnce(of({ id: 'saved-21' }));
+      .mockReturnValueOnce(of([{ id: 'saved-tail' }]));
 
     page.submit(new Event('submit'));
     expect(toast.error).toHaveBeenCalledOnce();
@@ -124,10 +152,10 @@ describe('List editor read model', () => {
     page.submit(new Event('submit'));
 
     expect(api.removeItem).toHaveBeenCalledExactlyOnceWith('list-1', 'item-1');
-    expect(api.addItem.mock.calls).toEqual([
-      ['list-1', { type: 'MOVIE', tmdbId: '20' }],
-      ['list-1', { type: 'MOVIE', tmdbId: '21' }],
-      ['list-1', { type: 'MOVIE', tmdbId: '21' }],
+    expect(api.addItemsBulk.mock.calls).toEqual([
+      ['list-1', refs.slice(0, 100)],
+      ['list-1', [{ type: 'MOVIE', tmdbId: '1100' }]],
+      ['list-1', [{ type: 'MOVIE', tmdbId: '1100' }]],
     ]);
     expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/lists', 'list-1']);
   });
@@ -135,14 +163,14 @@ describe('List editor read model', () => {
   it('cancels a pending edit save when the route is reused for another list', () => {
     const { page, api, router, params } = setup(of(ready(1)));
     const addition = new Subject<unknown>();
-    api.addItem.mockReturnValueOnce(addition);
+    api.addItemsBulk.mockReturnValueOnce(addition);
     page.selectSearchResult({ type: 'MOVIE', tmdbId: '20', title: 'New' });
     page.submit(new Event('submit'));
     expect(addition.observed).toBe(true);
 
     api.getEditor.mockReturnValueOnce(of({ ...ready(0), name: 'Another list' }));
     params.next(convertToParamMap({ listId: 'list-2' }));
-    addition.next({ id: 'old-list-item' });
+    addition.next([{ id: 'old-list-item' }]);
 
     expect(addition.observed).toBe(false);
     expect(api.getEditor).toHaveBeenLastCalledWith('list-2');

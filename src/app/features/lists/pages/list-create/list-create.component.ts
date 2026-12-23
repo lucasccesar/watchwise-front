@@ -544,16 +544,26 @@ export class ListCreateComponent implements OnDestroy {
             return next;
           })),
         ));
-        for (const { key, reference, existingListItemId } of this.selectedItems()) {
-          if (existingListItemId || !reference) continue;
-          changes.push(defer(() => this.listsApi.addItem(listId, reference)).pipe(
+        const additions = this.selectedItems().filter(
+          (item): item is ListComposerItem & { reference: ListContentReference } =>
+            !item.existingListItemId && item.reference !== undefined,
+        );
+        for (let offset = 0; offset < additions.length; offset += 100) {
+          const batch = additions.slice(offset, offset + 100);
+          changes.push(defer(() => this.listsApi.addItemsBulk(listId, batch.map(item => item.reference))).pipe(
             tap(created => {
-              if (typeof created !== 'object' || !created || !('id' in created) || typeof created.id !== 'string' || !created.id) return;
-              const id = created.id;
-              this.originalItemIds.update(current => new Set(current).add(id));
-              this.selectedItems.update(items => items.map(item =>
-                item.key === key ? { ...item, existingListItemId: id } : item,
-              ));
+              if (!Array.isArray(created)) return;
+              const assignedIds = new Map<string, string>();
+              batch.forEach((item, index) => {
+                const id = created[index]?.id;
+                if (typeof id === 'string' && id) assignedIds.set(item.key, id);
+              });
+              if (!assignedIds.size) return;
+              this.originalItemIds.update(current => new Set([...current, ...assignedIds.values()]));
+              this.selectedItems.update(items => items.map(item => {
+                const id = assignedIds.get(item.key);
+                return id ? { ...item, existingListItemId: id } : item;
+              }));
             }),
           ));
         }
