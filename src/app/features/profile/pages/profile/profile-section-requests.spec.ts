@@ -13,9 +13,8 @@ import { ContentApiService } from '../../../content/data-access/content-api.serv
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { ListsApiService } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService } from '../../../picks/data-access/picks-api.service';
-import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
-import { ProfileApiService } from '../../data-access/profile-api.service';
+import { ProfileApiService, type ProfileHeader } from '../../data-access/profile-api.service';
 import { ProfileShellState } from '../../state/profile-shell.state';
 import { ProfileShellComponent } from '../profile-shell/profile-shell.component';
 import { ProfileCollectionsComponent } from '../profile-collections/profile-collections.component';
@@ -45,7 +44,11 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
     pending.push(response);
     return response;
   });
+  const denied = new Set<string>();
   const profileApi = {
+    getHeader: vi.fn((username: string) => of<ProfileHeader>({
+      id: username, username, blockRelationship: 'NONE', access: denied.has(username) ? 'PRIVATE' : 'VISIBLE',
+    })),
     getUser: vi.fn((id: string) => of<{ id: string; username: string; isProfilePublic?: boolean; viewerRelation?: string }>({ id, username: id })),
     getEpisodeMap: read(),
     getEpisodeGrid: read(),
@@ -55,10 +58,6 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
   const diaryApi = { getDiaryPage: read(), getSeriesInProgress: read() };
   const watchlistApi = { getView: read() };
   const listsApi = { getUserListsView: read() };
-  const denied = new Set<string>();
-  const searchApi = { search: vi.fn((username: string) => of({
-    users: [{ id: username, username, profileDetailsVisible: !denied.has(username) }],
-  })) };
   const injector = Injector.create({providers: [
     { provide: ActivatedRoute, useValue: {
       paramMap: params, data: routeData, queryParamMap,
@@ -73,7 +72,6 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
     { provide: ListsApiService, useValue: listsApi },
     { provide: WatchlistApiService, useValue: watchlistApi },
     { provide: PicksApiService, useValue: picksApi },
-    { provide: SearchApiService, useValue: searchApi },
     { provide: ContentApiService, useValue: {} },
     { provide: ToastNotificationsService, useValue: { success: vi.fn(), error: vi.fn() } },
     { provide: ConfirmationDialogService, useValue: {} },
@@ -86,7 +84,7 @@ function createPage(section: keyof typeof sectionComponents, seriesTmdbId?: stri
     const url = `/users/${username}/${section}` + (seriesTmdbId ? `/${seriesTmdbId}` : '');
     routeEvents.next(new NavigationEnd(1, url, url));
   };
-  return { page, routeData, profileApi, listsApi, searchApi, diaryApi, pending, denied, open, injector, params, queryParamMap };
+  return { page, routeData, profileApi, listsApi, diaryApi, pending, denied, open, injector, params, queryParamMap };
 }
 
 describe('Profile section requests', () => {
@@ -173,10 +171,10 @@ describe('Profile section requests', () => {
     expect(page.picks()).toBeNull();
   });
 
-  it('checks the fresh profile response when visibility changed after search', () => {
+  it('checks the fresh header response before reading a private profile section', () => {
     const { page, profileApi, pending, open } = createPage('picks');
-    profileApi.getUser.mockReturnValueOnce(of({
-      id: 'bob', username: 'bob', isProfilePublic: false, viewerRelation: 'NOT_FOLLOWING',
+    profileApi.getHeader.mockReturnValueOnce(of({
+      id: 'bob', username: 'bob', access: 'PRIVATE', blockRelationship: 'NONE',
     }));
     open('bob');
     expect(page.status()).toBe('private');
@@ -195,16 +193,16 @@ describe('Profile section requests', () => {
     expect(page.watchlistGenreOptions()).toEqual(['Drama']);
   });
 
-  it('cancels identity resolution on exit before it can request a dependent profile', () => {
-    const { profileApi, searchApi, pending, open, injector } = createPage('picks');
-    const delayed = new Subject<{ users: { id: string; username: string; profileDetailsVisible: boolean }[] }>();
-    searchApi.search.mockReturnValueOnce(delayed);
+  it('cancels the header on exit before it can request the next section', () => {
+    const { profileApi, pending, open, injector } = createPage('picks');
+    const delayed = new Subject<ProfileHeader>();
+    profileApi.getHeader.mockReturnValueOnce(delayed);
     open('bob');
     expect(delayed.observed).toBe(true);
     injector.destroy();
     expect(delayed.observed).toBe(false);
-    delayed.next({ users: [{ id: 'bob', username: 'bob', profileDetailsVisible: true }] });
-    expect(profileApi.getUser).toHaveBeenCalledExactlyOnceWith('alice');
+    delayed.next({ id: 'bob', username: 'bob', access: 'VISIBLE', blockRelationship: 'NONE' });
+    expect(profileApi.getUser).not.toHaveBeenCalled();
     expect(pending).toHaveLength(1);
   });
 

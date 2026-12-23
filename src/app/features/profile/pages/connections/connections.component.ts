@@ -9,7 +9,6 @@ import {
   FollowingUser,
 } from '../../../content/data-access/content-api.service';
 import { ProfileApiService } from '../../data-access/profile-api.service';
-import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { AuthSessionService } from '../../../../core/session/session.service';
 import { FeedSkeletonComponent } from '../../../../shared/components/page-skeleton/skeletons/feed-skeleton.component';
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
@@ -32,7 +31,6 @@ export class ConnectionsComponent {
   private readonly router = inject(Router, { optional: true });
   private readonly contentApi = inject(ContentApiService);
   private readonly profileApi = inject(ProfileApiService);
-  private readonly searchApi = inject(SearchApiService);
   private readonly session = inject(AuthSessionService);
   private readonly toasts = inject(ToastNotificationsService);
   private readonly shellState = inject(ProfileShellState, { optional: true });
@@ -208,11 +206,11 @@ export class ConnectionsComponent {
         const viewerId = viewer?.id ?? null;
         const cached = this.shellState?.connectionId(viewerId, username);
         if (cached) return of(cached);
-        return this.searchApi.search(username, 'USER').pipe(
-          map(results => {
-            const id = results.users.find(user => user.username.toLocaleLowerCase('pt-BR') === normalizedUsername)?.id ?? null;
-            if (id) this.shellState?.rememberConnectionId(viewerId, username, id);
-            return id;
+        return this.profileApi.getHeader(username.replace(/^@/, '')).pipe(
+          map(header => {
+            if (header.access === 'UNAVAILABLE' || !header.id) return null;
+            this.shellState?.rememberConnectionId(viewerId, username, header.id);
+            return header.id;
           }),
         );
       }),

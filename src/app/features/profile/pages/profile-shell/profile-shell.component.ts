@@ -12,8 +12,7 @@ import { SharePreviewComponent, type ShareCardModel } from '../../../../shared/c
 import { ToastNotificationsService } from '../../../../shared/components/toast-notifications/toast-notifications.service';
 import { profileMessages } from '../../../../shared/i18n/catalogs/profile.messages';
 import { tmdbImageUrl } from '../../../../shared/utils/tmdb-image-url';
-import { SearchApiService, type SearchUserView } from '../../../search-content/data-access/search-api.service';
-import { ProfileApiService, type ProfileIdentity } from '../../data-access/profile-api.service';
+import { ProfileApiService } from '../../data-access/profile-api.service';
 import { ProfileShellState, normalizeProfileUsername, type ProfileFollowState, type ProfileShellSection, type ResolvedProfile } from '../../state/profile-shell.state';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -47,7 +46,6 @@ export class ProfileShellComponent {
   private readonly session = inject(AuthSessionService);
   private readonly lifecycle = inject(SessionLifecycleService);
   private readonly profileApi = inject(ProfileApiService);
-  private readonly searchApi = inject(SearchApiService);
   private readonly toasts = inject(ToastNotificationsService);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
@@ -212,11 +210,9 @@ export class ProfileShellComponent {
     this.lookupStarted = true;
     this.state.setUnresolved('loading');
     const isOwnProgress = section === 'progress' && !routeUsername;
-    const request = section === 'profile'
-      ? this.getHeader(username)
-      : isOwnProgress && viewerId && UUID.test(viewerId)
-        ? this.getOwnProgressProfile(viewerId, username)
-        : this.searchForProfile(username, isOwnProgress);
+    const request = isOwnProgress && viewerId && UUID.test(viewerId)
+      ? this.getOwnProgressProfile(viewerId, username)
+      : this.getHeader(username, isOwnProgress);
     this.lookup = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         if (!this.isCurrent(key, viewerId)) return;
@@ -235,13 +231,16 @@ export class ProfileShellComponent {
     });
   }
 
-  private getHeader(username: string): Observable<ResolvedProfile | null> {
-    return this.profileApi.getHeader(username).pipe(map(header => header.access === 'UNAVAILABLE' ? null : {
-      identity: header,
-      followState: followState(header.ownedByViewer, header.viewerFollowStatus),
-      status: header.access === 'PRIVATE' ? 'private' : 'ready',
-      foundUser: null,
-      followsViewer: header.followsViewer ?? false,
+  private getHeader(username: string, ownProgress = false): Observable<ResolvedProfile | null> {
+    return this.profileApi.getHeader(username.replace(/^@/, '')).pipe(map(header => {
+      if (header.access === 'UNAVAILABLE' || (ownProgress && !header.ownedByViewer)) return null;
+      return {
+        identity: header,
+        followState: followState(header.ownedByViewer, header.viewerFollowStatus),
+        status: header.access === 'PRIVATE' ? 'private' : 'ready',
+        foundUser: null,
+        followsViewer: header.followsViewer ?? false,
+      };
     }));
   }
 
@@ -255,46 +254,11 @@ export class ProfileShellComponent {
         if (profile?.id?.toLowerCase() !== userId.toLowerCase()
           || normalizeProfileUsername(profile?.username ?? '') !== normalizeProfileUsername(username)
           || profile.viewerRelation !== 'SELF' || profile.isContentRestrictedByBlock) {
-          return this.searchForProfile(username, true);
+          return this.getHeader(username, true);
         }
         return of({ identity: profile, followState: 'SELF', status: 'ready', foundUser: null, followsViewer: false } satisfies ResolvedProfile);
       }),
     );
-  }
-
-  private searchForProfile(username: string, ownProgress: boolean): Observable<ResolvedProfile | null> {
-    const handle = username.replace(/^@/, '');
-    return this.searchApi.search(handle, 'USER').pipe(
-      switchMap(results => {
-        const found = results.users.find(user => normalizeProfileUsername(user.username) === normalizeProfileUsername(handle));
-        if (!found || (ownProgress && !found.ownedByViewer)) return of(null);
-        return this.profileApi.getUser(found.id).pipe(
-          map(profile => ({
-            ...this.searchIdentity(found, profile),
-            status: !found.profileDetailsVisible || profile.isContentRestrictedByBlock
-              || (profile.isProfilePublic === false && !found.ownedByViewer && profile.viewerRelation !== 'FOLLOWING')
-              ? 'private' : 'ready',
-          } satisfies ResolvedProfile)),
-          catchError((error: unknown) => {
-            if ((!found.profileDetailsVisible && !(error instanceof HttpErrorResponse && error.status === 401))
-              || (error instanceof HttpErrorResponse && error.status === 403)) {
-              return of(this.searchIdentity(found, null));
-            }
-            throw error;
-          }),
-        );
-      }),
-    );
-  }
-
-  private searchIdentity(found: SearchUserView, identity: ProfileIdentity | null): ResolvedProfile {
-    return {
-      identity,
-      foundUser: found,
-      followState: followState(found.ownedByViewer, found.viewerFollowStatus),
-      followsViewer: found.followsViewer,
-      status: 'private',
-    };
   }
 
   private isCurrent(key: string | null, viewerId: string | undefined): boolean {

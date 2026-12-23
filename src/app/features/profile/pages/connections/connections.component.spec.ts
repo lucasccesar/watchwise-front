@@ -16,27 +16,29 @@ const viewer = { id: 'viewer', username: 'Viewer' };
 const peer = { id: 'peer', username: 'peer', name: 'Peer', profilePicture: null } as FollowingUser;
 const page = { content: [peer], page: 1, size: 20, totalElements: 1, totalPages: 1, hasNext: false };
 
-function open(username: string, initialPage = page, initialQuery = {}, state = new ProfileShellState()) {
+function open(username: string, initialPage = page, initialQuery = {}, state = new ProfileShellState(), mode = 'following') {
   const params = new BehaviorSubject(convertToParamMap({ username }));
-  const data = new BehaviorSubject({ connectionsMode: 'following' });
+  const data = new BehaviorSubject({ connectionsMode: mode });
   const mutation = new Subject<void>();
   const setFollow = vi.fn(() => mutation);
   const getFollowing = vi.fn((_userId: string, _page: number): Observable<ContentPageResult<FollowingUser>> => of(initialPage));
   const navigation = createQueryNavigation(initialQuery);
   const search = vi.fn(() => of({ users: [{ id: 'other', username: 'other' }] }));
   const getUser = vi.fn();
+  const getHeader = vi.fn((handle: string) => of({ id: 'other', username: handle, access: 'VISIBLE' }));
+  const getFollowers = vi.fn(() => of(initialPage));
   const injector = Injector.create({ providers: [
     { provide: ActivatedRoute, useValue: { parent: { paramMap: params }, data, queryParamMap: navigation.queryParamMap } },
     { provide: Router, useValue: navigation },
     { provide: AuthSessionService, useValue: { user: () => viewer, ensureUser: () => of(viewer) } },
     { provide: SearchApiService, useValue: { search } },
-    { provide: ContentApiService, useValue: { getFollowing } },
-    { provide: ProfileApiService, useValue: { setFollow, getUser } },
+    { provide: ContentApiService, useValue: { getFollowing, getFollowers } },
+    { provide: ProfileApiService, useValue: { setFollow, getUser, getHeader } },
     { provide: ToastNotificationsService, useValue: { error: vi.fn() } },
     { provide: ProfileShellState, useValue: state },
   ] });
   const component = runInInjectionContext(injector, () => new ConnectionsComponent());
-  return { component, setFollow, mutation, params, getFollowing, navigation, search, getUser, destroy: () => injector.destroy() };
+  return { component, setFollow, mutation, params, getFollowing, navigation, search, getUser, getHeader, getFollowers, destroy: () => injector.destroy() };
 }
 
 describe('ConnectionsComponent following ownership', () => {
@@ -119,13 +121,24 @@ describe('ConnectionsComponent following ownership', () => {
     work.destroy();
   });
 
-  it('resolves a cold entry by search alone and reuses that ID on subsequent pages', () => {
+  it('resolves cold followers via the profile header before requesting the first page', () => {
+    const work = open('ana', page, {}, new ProfileShellState(), 'followers');
+    expect(work.getHeader).toHaveBeenCalledExactlyOnceWith('ana');
+    expect(work.getFollowers).toHaveBeenCalledExactlyOnceWith('other', 1);
+    expect(work.getHeader).toHaveBeenCalledBefore(work.getFollowers);
+    expect(work.search).not.toHaveBeenCalled();
+    expect(work.getUser).not.toHaveBeenCalled();
+    work.destroy();
+  });
+
+  it('reuses the id returned by the header on subsequent connection pages', () => {
     const state = new ProfileShellState();
     const work = open('other', { ...page, totalPages: 2, hasNext: true }, {}, state);
     state.selectRoute(viewer.id, 'other', 'following');
     work.component['goToPage'](2);
     expect(work.getFollowing.mock.calls).toEqual([['other', 1], ['other', 2]]);
-    expect(work.search).toHaveBeenCalledExactlyOnceWith('other', 'USER');
+    expect(work.getHeader).toHaveBeenCalledExactlyOnceWith('other');
+    expect(work.search).not.toHaveBeenCalled();
     expect(work.getUser).not.toHaveBeenCalled();
     expect(state.identity()).toBeNull();
     work.destroy();

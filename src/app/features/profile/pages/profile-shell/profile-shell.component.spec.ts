@@ -73,13 +73,14 @@ describe('Profile shell identity reads', () => {
     } finally { work.destroy(); }
   });
 
-  it('keeps the authorized search and getUser path on cold subtab entry', () => {
-    const work = open('watchlist');
+  it.each(['lists', 'history', 'watchlist'])('uses one header request on cold entry to %s', (section) => {
+    const work = open(section);
     try {
-      expect(work.search).toHaveBeenCalledExactlyOnceWith('alice', 'USER');
-      expect(work.getUser).toHaveBeenCalledExactlyOnceWith('other');
       work.navigate('profile');
-      expect(work.getHeader).not.toHaveBeenCalled();
+      expect(work.getHeader).toHaveBeenCalledExactlyOnceWith('alice');
+      expect(work.search).not.toHaveBeenCalled();
+      expect(work.getUser).not.toHaveBeenCalled();
+      expect(work.state.identity()).toBe(header);
       expect(work.state.status()).toBe('ready');
     } finally { work.destroy(); }
   });

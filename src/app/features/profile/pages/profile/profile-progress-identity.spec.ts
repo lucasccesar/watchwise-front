@@ -14,7 +14,6 @@ import { ContentApiService } from '../../../content/data-access/content-api.serv
 import { DiaryApiService } from '../../../diary/data-access/diary-api.service';
 import { ListsApiService } from '../../../lists/data-access/lists-api.service';
 import { PicksApiService } from '../../../picks/data-access/picks-api.service';
-import { SearchApiService } from '../../../search-content/data-access/search-api.service';
 import { WatchlistApiService } from '../../../watchlist/data-access/watchlist-api.service';
 import { ProfileApiService } from '../../data-access/profile-api.service';
 import { ProfileShellState } from '../../state/profile-shell.state';
@@ -22,7 +21,7 @@ import { ProfileShellComponent } from '../profile-shell/profile-shell.component'
 import { ProfileProgressComponent } from '../profile-progress/profile-progress.component';
 
 const sessionPath = '/api/v1/users/me/session';
-const searchPath = '/api/v1/search/view';
+const headerPath = '/api/v1/users/profile-header';
 const ownId = '207831da-53d5-4683-8522-c10a219040bc';
 const otherId = '408a82d4-8326-43d1-9305-c173d8688610';
 const viewer = { id: ownId, username: 'viewer', email: 'viewer@example.test' };
@@ -42,18 +41,23 @@ function harness(options: {
   returnedProfile?: Observable<unknown>;
   candidateProfile?: Observable<unknown>;
   visible?: boolean;
-  searchOwn?: boolean;
+  headerOwn?: boolean;
+  unavailable?: boolean;
   empty?: boolean;
   restore?: Observable<unknown>[];
   refresh?: Observable<unknown>;
 } = {}) {
   const get = vi.fn((url: string, request?: { params: HttpParams }) => {
     if (url === sessionPath) return options.restore?.shift() ?? of(viewer);
-    if (url === searchPath) {
-      const username = request?.params.get('q');
+    if (url === headerPath) {
+      const username = request?.params.get('username');
       const own = username === 'viewer';
-      return of({ users: [{ id: own ? ownId : otherId, username, ownedByViewer: options.searchOwn ?? own,
-        profileDetailsVisible: options.visible ?? true, followsViewer: !own }] });
+      return of({
+        id: own ? ownId : otherId, username, ownedByViewer: options.headerOwn ?? own,
+        access: options.unavailable ? 'UNAVAILABLE' : options.visible === false ? 'PRIVATE' : 'VISIBLE',
+        blockRelationship: options.unavailable ? 'BLOCKS_VIEWER' : 'NONE',
+        followsViewer: !own,
+      });
     }
     if (url === ownPath) return options.returnedProfile ?? of(ownProfile);
     if (url === otherPath) return options.candidateProfile ?? options.returnedProfile ?? of({
@@ -82,7 +86,6 @@ function harness(options: {
     { provide: DestroyRef, useValue: { onDestroy: () => () => undefined } },
     { provide: AuthSessionService, useValue: session },
     { provide: SessionLifecycleService, useValue: { clearAll: vi.fn() } },
-    { provide: SearchApiService, useValue: new SearchApiService(http) },
     { provide: ProfileApiService, useValue: new ProfileApiService(http) },
     { provide: DiaryApiService, useValue: new DiaryApiService(http) },
     ProfileShellState,
@@ -131,11 +134,11 @@ describe('identidade na rota de Progresso', () => {
     expect(app.paths()).toEqual([sessionPath]);
   });
 
-  it.each(['', 'not-a-uuid'])('usa a busca quando a sessão não tem UUID utilizável (%s)', (id) => {
+  it.each(['', 'not-a-uuid'])('usa o cabeçalho quando a sessão não tem UUID utilizável (%s)', (id) => {
     const app = harness();
     app.session.updateUser({ ...viewer, id });
     app.open();
-    expect(app.paths()).toEqual([searchPath, ownPath, ownPath + '/series-in-progress']);
+    expect(app.paths()).toEqual([headerPath, ownPath + '/series-in-progress']);
   });
 
   it.each([
@@ -147,7 +150,7 @@ describe('identidade na rota de Progresso', () => {
     const app = harness({ candidateProfile: result });
     app.session.updateUser({ ...viewer, id: otherId });
     app.open();
-    expect(app.paths()).toEqual([otherPath, searchPath, ownPath, ownPath + '/series-in-progress']);
+    expect(app.paths()).toEqual([otherPath, headerPath, ownPath + '/series-in-progress']);
     expect(app.state.identity()?.id).toBe(ownId);
   });
 
@@ -163,11 +166,11 @@ describe('identidade na rota de Progresso', () => {
     expect(page['progress']()).toBeNull();
   });
 
-  it('recusa um perfil de terceiro retornado pela busca de contingência do Progresso próprio', () => {
-    const app = harness({ searchOwn: false, candidateProfile: of(ownProfile) });
+  it('recusa um perfil de terceiro retornado pelo cabeçalho de contingência do Progresso próprio', () => {
+    const app = harness({ headerOwn: false, candidateProfile: of(ownProfile) });
     app.session.updateUser({ ...viewer, id: otherId });
     const page = app.open();
-    expect(app.paths()).toEqual([otherPath, searchPath]);
+    expect(app.paths()).toEqual([otherPath, headerPath]);
     expect(page['status']()).toBe('error');
     expect(page['progress']()).toBeNull();
   });
@@ -191,24 +194,24 @@ describe('identidade na rota de Progresso', () => {
     const app = harness({ username: 'other', visible });
     app.session.updateUser(viewer);
     app.open();
-    expect(app.paths()).toEqual([searchPath, otherPath, ...(visible ? [otherPath + '/series-in-progress'] : [])]);
+    expect(app.paths()).toEqual([headerPath, ...(visible ? [otherPath + '/series-in-progress'] : [])]);
     expect(app.state.status()).toBe(visible ? 'ready' : 'private');
     expect(app.state.followState()).toBe('NOT_FOLLOWING');
   });
 
   it('mantém a restrição do backend para perfis indisponíveis por bloqueio', () => {
-    const app = harness({ username: 'other', visible: false, returnedProfile: httpError(403) });
+    const app = harness({ username: 'other', unavailable: true });
     app.session.updateUser(viewer);
     app.open();
-    expect(app.state.status()).toBe('private');
-    expect(app.paths()).toEqual([searchPath, otherPath]);
+    expect(app.state.status()).toBe('error');
+    expect(app.paths()).toEqual([headerPath]);
   });
 
   it('continua resolvendo pelo nome numa rota de Perfil explícita, mesmo para o titular', () => {
     const app = harness({ username: 'viewer' });
     app.session.updateUser(viewer);
     app.open();
-    expect(app.paths()).toEqual([searchPath, ownPath, ownPath + '/series-in-progress']);
+    expect(app.paths()).toEqual([headerPath, ownPath + '/series-in-progress']);
   });
 
   it('mantém o titular e os parâmetros nas mudanças de página, ordenação e direção', () => {
@@ -226,6 +229,6 @@ describe('identidade na rota de Progresso', () => {
       [ownPath + '/series-in-progress', '1', '6', 'REMAINING_EPISODES', 'DESC'],
       [ownPath + '/series-in-progress', '1', '6', 'REMAINING_EPISODES', 'ASC'],
     ]);
-    expect(app.paths()).not.toContain(searchPath);
+    expect(app.paths()).not.toContain(headerPath);
   });
 });

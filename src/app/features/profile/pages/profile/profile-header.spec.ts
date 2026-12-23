@@ -95,7 +95,7 @@ describe('Profile overview header', () => {
     const header = new Subject<typeof visible>();
     profileApi.getHeader.mockReturnValue(header);
     open();
-    expect(profileApi.getHeader).toHaveBeenCalledExactlyOnceWith('@VIEWER');
+    expect(profileApi.getHeader).toHaveBeenCalledExactlyOnceWith('VIEWER');
     expect(searchApi.search).not.toHaveBeenCalled();
     expect(profileApi.getUser).not.toHaveBeenCalled();
     expect(profileApi.getSummary).not.toHaveBeenCalled();
